@@ -278,6 +278,18 @@ export function Onboarding() {
   ) : null;
 }
 
+/**
+ * The route entered while offline, held until the user navigates away from it
+ * while online. Onboarding doesn't redirect a held route, even after the
+ * connection returns.
+ */
+function useOfflineEntryPath(pathname: string, canMutate: boolean) {
+  const [offlinePath, setOfflinePath] = useState<string | null>(null);
+  const held = !canMutate || pathname === offlinePath ? pathname : null;
+  if (held !== offlinePath) setOfflinePath(held);
+  return held;
+}
+
 function AccountOnboarding({ userId }: { userId: string }) {
   const pathname = useLocation({ select: (location) => location.pathname });
   useEffect(() => () => stopOnboarding(), []);
@@ -289,6 +301,7 @@ function AccountOnboarding({ userId }: { userId: string }) {
   });
   const initialized = useRef(false);
   const canMutate = useCanMutate();
+  const offlinePath = useOfflineEntryPath(pathname, canMutate);
   const state = useOnboarding();
   const dialog = useDialogStore((value) => value.dialog);
   const sidebar = useSidebar();
@@ -335,7 +348,7 @@ function AccountOnboarding({ userId }: { userId: string }) {
   }, [state.step, state.consentResult]);
 
   if (state.step && state.step !== "next-steps" && pathname !== "/")
-    return <Navigate to="/" replace />;
+    return pathname === offlinePath ? null : <Navigate to="/" replace />;
 
   if (!state.step || !canMutate) return null;
   const instruction = state.instruction
