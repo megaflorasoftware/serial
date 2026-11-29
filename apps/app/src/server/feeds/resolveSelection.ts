@@ -1,7 +1,7 @@
 import { discoveredFeedSchema } from "@serial/feed-discovery/validation";
 import { combinePublicationRows } from "@serial/feed-discovery";
 import { normalizePublicationUrl } from "@serial/standard-site";
-import { discoverFeedOriginsForImport, discoverFeeds } from "./discovery";
+import { discoverFeedOriginsForImport, discoverFeedsForAdd } from "./discovery";
 import { PublicationGoneError } from "./importErrors";
 import { pacedImportFind } from "./imports";
 import {
@@ -37,7 +37,11 @@ function isCombinedSelection(
   );
 }
 
-/** Selected rows are hints. Names, PDS endpoints, and origin associations come from fresh server reads. */
+/**
+ * Selected rows are hints. Names, PDS endpoints, and origin associations come
+ * from fresh server reads. A rediscovery the limits turn away throws
+ * `DiscoveryBusyError`.
+ */
 export async function resolveFeedSelection(
   userId: string,
   url: string,
@@ -47,7 +51,7 @@ export async function resolveFeedSelection(
     const rss = await fetchNewFeedDetails(url);
     if (rss.length) return rss;
     // Old extension installs post only the HTTP URL shown by discovery.
-    const discovered = await discoverFeeds(userId, url);
+    const discovered = await discoverFeedsForAdd(userId, url);
     const row = discovered.find(
       (candidate) =>
         candidate.url === url ||
@@ -129,7 +133,10 @@ async function resolveSelectedFeed(
       ]);
       read = discovered.read;
     } else
-      publicationDiscovery = await discoverFeeds(userId, publication.siteUrl);
+      publicationDiscovery = await discoverFeedsForAdd(
+        userId,
+        publication.siteUrl,
+      );
     const matching = publicationDiscovery.find((row) =>
       row.origins?.some(
         (origin) =>
@@ -148,7 +155,7 @@ async function resolveSelectedFeed(
     // client-provided alternate with the full ingestion budget.
     const rows =
       publicationDiscovery ??
-      (await discoverFeeds(userId, rssDetails.siteUrl ?? rss.locator));
+      (await discoverFeedsForAdd(userId, rssDetails.siteUrl ?? rss.locator));
     const verified = rows
       .flatMap((row) => row.origins ?? [])
       .find(

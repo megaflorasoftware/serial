@@ -1,5 +1,6 @@
 import { discoveredFeedSchema } from "@serial/feed-discovery/schema";
 import { DISCOVERY_QUERY_LIMIT } from "@serial/feed-discovery";
+import { ORPCError } from "@orpc/server";
 import { and, eq, inArray, notInArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import {
@@ -39,6 +40,7 @@ import { getEffectivePlanConfig } from "~/server/subscriptions/plans";
 import { createFeedsForUser } from "~/server/feeds/create";
 import {
   discoverFeeds as discoverFeedsForUrl,
+  DiscoveryBusyError,
   streamDiscoverFeeds,
 } from "~/server/feeds/discovery";
 import {
@@ -78,6 +80,11 @@ export const create = protectedProcedure
       database: context.db,
       userId: context.user.id,
       ...input,
+    }).catch((error: unknown) => {
+      // The reader sees this message; oRPC hides that of any plain error.
+      if (error instanceof DiscoveryBusyError)
+        throw new ORPCError("TOO_MANY_REQUESTS", { message: error.message });
+      throw error;
     });
     await publishReconciliationInvalidation(
       context.user.id,

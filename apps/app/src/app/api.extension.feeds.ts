@@ -12,6 +12,7 @@ import {
 } from "~/server/reconciliation/invalidation";
 import { authenticatedExtensionUser } from "~/server/auth/extensionRequest";
 import { createFeedsForUser } from "~/server/feeds/create";
+import { DiscoveryBusyError } from "~/server/feeds/discovery";
 import { db } from "~/server/db";
 import { fetchAndInsertFeedData } from "~/server/rss/fetchFeeds";
 import { captureException } from "~/server/logger";
@@ -74,6 +75,8 @@ export async function addExtensionFeed(request: Request) {
     if (message === "Feed already exists" || message === FEED_ORIGIN_CONFLICT) {
       return jsonResponse({ error: message }, 409);
     }
+    if (error instanceof DiscoveryBusyError)
+      return jsonResponse({ error: message }, 429);
     return jsonResponse({ error: "Unable to add the Feed" }, 400);
   }
 }

@@ -361,6 +361,23 @@ async function discoverWebsite(
 
 type DiscoveryUpdate = (rows: DiscoveredFeed[]) => void;
 
+/**
+ * A discovery the limits turned away before it read anything: the user's
+ * slots or the server's were all taken, or the user had used up their
+ * allowance. It is worth another try in a moment.
+ */
+export class DiscoveryBusyError extends Error {
+  constructor() {
+    super("Serial is busy checking other feeds. Try again in a moment.");
+  }
+}
+
+/** A search the limits turned away finds nothing. */
+function nothingWhileBusy(error: unknown): DiscoveredFeed[] {
+  if (error instanceof DiscoveryBusyError) return [];
+  throw error;
+}
+
 async function runDiscovery(
   userId: string,
   query: string,
@@ -370,7 +387,7 @@ async function runDiscovery(
   const input = classifyDiscoveryInput(query);
   if (!input || callerSignal?.aborted) return [];
   const lease = captureLimiter.acquire(userId, "discovery");
-  if (!lease.ok) return [];
+  if (!lease.ok) throw new DiscoveryBusyError();
   const deadline = Date.now() + DISCOVERY_TOTAL_BUDGET_MS;
   const controller = new AbortController();
   const timeout = setTimeout(
@@ -488,6 +505,15 @@ async function runDiscovery(
 
 /** Completed-array consumers retain the short interactive probing budgets. */
 export function discoverFeeds(userId: string, query: string) {
+  return runDiscovery(userId, query).catch(nothingWhileBusy);
+}
+
+/**
+ * Add's discovery, on the same budgets. One the limits turn away throws
+ * `DiscoveryBusyError` instead of finding nothing, which would leave Add
+ * creating a Feed the reader may already have.
+ */
+export function discoverFeedsForAdd(userId: string, query: string) {
   return runDiscovery(userId, query);
 }
 
@@ -518,11 +544,13 @@ export async function* streamDiscoverFeeds(
       wake?.();
     },
     signal,
-  ).then((rows) => {
-    latest = rows;
-    done = true;
-    wake?.();
-  });
+  )
+    .catch(nothingWhileBusy)
+    .then((rows) => {
+      latest = rows;
+      done = true;
+      wake?.();
+    });
   try {
     while (!done) {
       if (changed) {
