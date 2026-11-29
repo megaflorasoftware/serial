@@ -20,3 +20,8 @@ export function normalizeJetstreamEndpoint(value: string) {
 export function isLegacyJetstream(service: string) {
   return new URL(service).pathname === "/subscribe";
 }
+
+/** The host a service runs on: a v1 service is its host's `/subscribe`. */
+export function jetstreamHost(service: string) {
+  return service.replace(/\/subscribe$/, "");
+}

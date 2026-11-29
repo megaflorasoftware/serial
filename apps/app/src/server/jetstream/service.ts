@@ -13,8 +13,10 @@ import {
   disconnectStream,
   distrustOriginCoverage,
   ensureStream,
+  followStream,
   holdStream,
   saveCheckpoint,
+  storedStreamService,
 } from "./store";
 import { recoverOrigin } from "./recovery";
 import { RecoveryDeferredError } from "./deferred";
@@ -34,7 +36,7 @@ import type { StreamIntake } from "./intake";
 import type { StreamEvent } from "./protocol";
 import type { StreamDatabase, StreamSettings } from "./store";
 import { ALL_CONTENT_STATUS_KEYS } from "~/lib/reconciliation/invalidation";
-import { isLegacyJetstream } from "~/lib/jetstream-endpoint";
+import { isLegacyJetstream, jetstreamHost } from "~/lib/jetstream-endpoint";
 import { env } from "~/env";
 import { workerPool } from "~/lib/workerPool";
 
@@ -60,18 +62,49 @@ export function legacyResumeLeavesGap(
   );
 }
 
-async function configuration() {
+/**
+ * The configured host, on the protocol its checkpoint follows. A
+ * configuration that names `/subscribe` is v1; otherwise a probe asks. A v2
+ * answer moves a v1 checkpoint once the stream reads it. A v1 answer, or no
+ * answer, leaves the protocol the checkpoint holds in place.
+ */
+async function streamService(database: StreamDatabase) {
+  const endpoint = normalizeService(env.ATPROTO_JETSTREAM_ENDPOINT);
+  let answer: string;
+  try {
+    answer = await resolveStreamService(endpoint);
+  } catch (error) {
+    const stored = await storedStreamService(database);
+    if (!stored || jetstreamHost(stored) !== jetstreamHost(endpoint))
+      throw error;
+    return stored;
+  }
+  if (!isLegacyJetstream(answer)) return answer;
+  const state = await followStream(
+    database,
+    answer,
+    isLegacyJetstream(endpoint),
+  );
+  return state.service;
+}
+
+function configure(service: string) {
   const settings: StreamSettings = {
-    service: await resolveStreamService(env.ATPROTO_JETSTREAM_ENDPOINT),
+    service,
     backgroundEnabled: env.BACKGROUND_REFRESH_ENABLED,
   };
   return {
     settings,
     transport: createStreamTransport({
-      service: settings.service,
+      service,
       apiKey: env.ATPROTO_JETSTREAM_API_KEY,
     }),
   };
+}
+type StreamConfiguration = ReturnType<typeof configure>;
+
+async function configuration(database: StreamDatabase) {
+  return configure(await streamService(database));
 }
 
 export async function publishStreamUpdate(update: CommittedUpdate) {
@@ -104,7 +137,7 @@ export async function publishStreamUpdate(update: CommittedUpdate) {
 
 async function establishBoundary(
   database: StreamDatabase,
-  config: Awaited<ReturnType<typeof configuration>>,
+  config: StreamConfiguration,
   signal: AbortSignal,
 ) {
   const state = await ensureStream(database, config.settings.service);
@@ -122,6 +155,7 @@ async function establishBoundary(
           .where(
             and(
               eq(atprotoStreamState.id, "primary"),
+              eq(atprotoStreamState.service, config.settings.service),
               isNull(atprotoStreamState.seq),
             ),
           ),
@@ -160,7 +194,7 @@ export async function refreshStreamOrigin(
   fetchable: FetchableOrigin,
   options: { drain?: boolean } = {},
 ): Promise<StreamRefresh> {
-  const config = await configuration();
+  const config = await configuration(database);
   const signal = AbortSignal.timeout(50_000);
   const updates: CommittedUpdate[] = [];
   const ids = { id: fetchable.feed.id, originId: fetchable.origin.id };
@@ -244,7 +278,7 @@ export async function startStreamWorker(
   shutdown: AbortSignal,
 ) {
   if (!env.BACKGROUND_REFRESH_ENABLED) return;
-  let configured: Awaited<ReturnType<typeof configuration>> | undefined;
+  let configured: StreamConfiguration | undefined;
   let retries = 0;
   while (!shutdown.aborted && !configured) {
     let operation = "origins";
@@ -256,7 +290,7 @@ export async function startStreamWorker(
         continue;
       }
       operation = "configuration";
-      configured = await configuration();
+      configured = await configuration(database);
     } catch (error) {
       createStreamReporter(
         normalizeService(env.ATPROTO_JETSTREAM_ENDPOINT),
@@ -266,9 +300,8 @@ export async function startStreamWorker(
     }
   }
   if (!configured) return;
-  const config = configured;
+  let config = configured;
   const owner = randomUUID();
-  const service = config.settings.service;
   // Only the instance consuming the stream drains its retries.
   const lease = { held: false };
 
@@ -286,7 +319,7 @@ export async function startStreamWorker(
     }
   }
   const reportUnapplied = createRepeatedReport(
-    config.transport.report,
+    (error, operation) => config.transport.report(error, operation),
     "event-apply",
   );
   /**
@@ -319,13 +352,19 @@ export async function startStreamWorker(
         .catch((error: unknown) => config.transport.report(error, "intake"));
       const checkpoint = intake.checkpoint();
       if (checkpoint !== undefined)
-        await saveCheckpoint(database, owner, checkpoint);
+        await saveCheckpoint(
+          database,
+          config.settings.service,
+          owner,
+          checkpoint,
+        );
     } catch (error) {
       config.transport.report(error, "checkpoint");
     }
   }
   /** A stale legacy cursor is a rejected one: resume at the tip and recover every origin. */
   async function trustedBoundary(signal: AbortSignal) {
+    const { service } = config.settings;
     const stored = await ensureStream(database, service);
     if (
       stored.seq !== null &&
@@ -334,6 +373,15 @@ export async function startStreamWorker(
       await declareStreamGap(database, owner, new Date());
     await establishBoundary(database, config, signal);
     return ensureStream(database, service);
+  }
+
+  /**
+   * A v1 answer holds only until the next reconnect, since one misrouted
+   * probe gives it too. A v2 answer is remembered and costs nothing here.
+   */
+  async function reconfigure() {
+    const service = await streamService(database);
+    if (service !== config.settings.service) config = configure(service);
   }
 
   /** A write the loop outlives: its failure is reported and the next connection redoes it. */
@@ -347,19 +395,34 @@ export async function startStreamWorker(
 
   async function consume() {
     let attempt = 0;
+    // An attempt that ended makes the next one a reconnect.
+    let reconnecting = false;
     while (!shutdown.aborted) {
       const connection = new AbortController();
       const signal = AbortSignal.any([shutdown, connection.signal]);
       let heartbeat: ReturnType<typeof setInterval> | undefined;
       let intake: StreamIntake | undefined;
       try {
-        lease.held = await claimStream(database, service, owner, new Date());
+        if (reconnecting) await reconfigure();
+        reconnecting = false;
+        lease.held = await claimStream(
+          database,
+          config.settings.service,
+          owner,
+          new Date(),
+        );
         if (!lease.held) {
           await delay(10_000, undefined, { signal });
           continue;
         }
         heartbeat = setInterval(() => {
-          void holdStream(database, owner, new Date(), intake?.checkpoint())
+          void holdStream(
+            database,
+            config.settings.service,
+            owner,
+            new Date(),
+            intake?.checkpoint(),
+          )
             .then((held) => {
               lease.held = held;
               if (!held) connection.abort();
@@ -421,6 +484,7 @@ export async function startStreamWorker(
         }
         if (!signal.aborted) throw new StreamFailure("connection-closed");
       } catch (error) {
+        reconnecting = true;
         if (signal.aborted) continue;
         config.transport.report(error, "consumer");
         if (error instanceof StreamFailure && error.status === 400)

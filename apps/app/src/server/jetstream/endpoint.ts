@@ -6,17 +6,24 @@ import { retryAfter } from "~/server/http/retryAfter";
 
 const services = new Map<string, Promise<string>>();
 
-/** Detect custom v1 hosts once; availability/authentication failures never downgrade. */
+/**
+ * Detects a custom host's protocol; availability and authentication failures
+ * never downgrade. A v2 answer holds for the life of the process. A v1 answer
+ * does not: one misrouted request gives it too, so the next caller asks again.
+ */
 export function resolveStreamService(endpoint: string): Promise<string> {
   const service = normalizeService(endpoint);
   if (isLegacyJetstream(service)) return Promise.resolve(service);
   const existing = services.get(service);
   if (existing) return existing;
-  const resolution = probeV2(service).catch((error: unknown) => {
-    services.delete(service);
-    throw error;
-  });
+  const resolution = probeV2(service);
   services.set(service, resolution);
+  void resolution.then(
+    (resolved) => {
+      if (isLegacyJetstream(resolved)) services.delete(service);
+    },
+    () => services.delete(service),
+  );
   return resolution;
 }
 

@@ -1,4 +1,15 @@
-import { and, asc, eq, gt, inArray, isNull, lt, or, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  eq,
+  gt,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  or,
+  sql,
+} from "drizzle-orm";
 import {
   documentBelongsToPublication,
   parseDocumentRecord,
@@ -31,6 +42,7 @@ import type { PlanConfig } from "../subscriptions/plans";
 import type { StreamBatch, StreamEvent } from "./protocol";
 import type { FeedDatabase } from "../feeds/origins";
 import type { db } from "../db";
+import { isLegacyJetstream, jetstreamHost } from "~/lib/jetstream-endpoint";
 
 export const ORIGIN_PAGE_SIZE = 50;
 export type StreamDatabase = typeof db;
@@ -107,7 +119,87 @@ export function eligible(
     manual,
   });
 }
-export async function ensureStream(database: StreamDatabase, service: string) {
+/**
+ * The service a checkpoint on `stored` follows once this process resolved
+ * `service`. Another host is refused. On the same host a v1 answer leaves the
+ * checkpoint's protocol in place, since one misrouted probe gives it too. A
+ * configuration that names v1, or a probe that found v2, moves it.
+ */
+function followedService(stored: string, service: string, named: boolean) {
+  if (stored === service) return stored;
+  if (jetstreamHost(stored) !== jetstreamHost(service))
+    throw new CheckpointHostError();
+  return isLegacyJetstream(service) && !named ? stored : service;
+}
+
+/**
+ * The stream moves to the other protocol on its host. No position the old
+ * one gave can be read on the new one, so every one is dropped: the
+ * checkpoint resumes at the new tip, as after a gap, and each origin the
+ * stream touched scans its repository again. The covered origins become due
+ * so that happens at their next refresh. Every origin's recovery claim
+ * ends, so an attempt still on the old protocol writes nothing more.
+ */
+async function switchStreamProtocol(
+  database: StreamDatabase,
+  from: string,
+  to: string,
+  now: Date,
+) {
+  await runDatabaseWrite(database, () =>
+    database.transaction(
+      async (tx) => {
+        const moved = await tx
+          .update(atprotoStreamState)
+          .set({
+            service: to,
+            generation: sql`${atprotoStreamState.generation} + 1`,
+            connected: false,
+            seq: null,
+          })
+          .where(
+            and(
+              eq(atprotoStreamState.id, "primary"),
+              eq(atprotoStreamState.service, from),
+            ),
+          )
+          .returning({ id: atprotoStreamState.id });
+        if (!moved.length) return;
+        await makeStreamOriginsDue(tx, now);
+        await tx
+          .update(feedOriginAtproto)
+          .set({
+            streamService: to,
+            streamSeq: null,
+            streamMode: "direct",
+            publicationSeq: null,
+            accountSeq: null,
+            repositorySeq: null,
+            identitySeq: null,
+            workOwner: null,
+            workUntil: null,
+          })
+          .where(isNotNull(feedOriginAtproto.streamService));
+        await tx
+          .update(feedOriginAtprotoDocuments)
+          .set({ eventSeq: null })
+          .where(isNotNull(feedOriginAtprotoDocuments.eventSeq));
+      },
+      { behavior: "immediate" },
+    ),
+  );
+}
+
+/**
+ * Reads the checkpoint, creating it for `service` on first use, and moves it
+ * to the other protocol when `followedService` says so. `named` is whether
+ * the configuration names v1.
+ */
+export async function followStream(
+  database: StreamDatabase,
+  service: string,
+  named = false,
+): Promise<StreamState> {
   const normalized = normalizeService(service);
   await runDatabaseWrite(database, () =>
     database
@@ -115,13 +207,35 @@ export async function ensureStream(database: StreamDatabase, service: string) {
       .values({ id: "primary", service: normalized })
       .onConflictDoNothing(),
   );
-  const state = (await database
-    .select()
+  const read = async () =>
+    (await database
+      .select()
+      .from(atprotoStreamState)
+      .where(eq(atprotoStreamState.id, "primary"))
+      .get())!;
+  const state = await read();
+  const followed = followedService(state.service, normalized, named);
+  if (followed === state.service) return state;
+  await switchStreamProtocol(database, state.service, followed, new Date());
+  return read();
+}
+
+/** The checkpoint, which must follow `service`. */
+export async function ensureStream(database: StreamDatabase, service: string) {
+  const state = await followStream(database, service);
+  if (state.service !== normalizeService(service))
+    throw new CheckpointHostError();
+  return state;
+}
+
+/** The service the checkpoint follows, once there is one. */
+export async function storedStreamService(database: StreamDatabase) {
+  const row = await database
+    .select({ service: atprotoStreamState.service })
     .from(atprotoStreamState)
     .where(eq(atprotoStreamState.id, "primary"))
-    .get())!;
-  if (state.service !== normalized) throw new CheckpointHostError();
-  return state;
+    .get();
+  return row?.service;
 }
 /** The stored checkpoint moved forward to `checkpoint`; it never moves back. */
 function advancedCheckpoint(checkpoint: number) {
@@ -130,10 +244,12 @@ function advancedCheckpoint(checkpoint: number) {
 
 /**
  * Takes or renews the lease. The worker's checkpoint rides along, so saving
- * progress costs no statement of its own.
+ * progress costs no statement of its own. A worker that follows another
+ * service than the checkpoint, after it moved protocol, holds nothing.
  */
 export async function holdStream(
   database: StreamDatabase,
+  service: string,
   owner: string,
   now: Date,
   checkpoint?: number,
@@ -151,6 +267,7 @@ export async function holdStream(
       .where(
         and(
           eq(atprotoStreamState.id, "primary"),
+          eq(atprotoStreamState.service, normalizeService(service)),
           or(
             isNull(atprotoStreamState.leaseUntil),
             lt(atprotoStreamState.leaseUntil, now),
@@ -169,7 +286,7 @@ export async function claimStream(
   now: Date,
 ) {
   await ensureStream(database, service);
-  return holdStream(database, owner, now);
+  return holdStream(database, service, owner, now);
 }
 
 const currentStreamGeneration = sql`(select ${atprotoStreamState.generation} from ${atprotoStreamState} where ${atprotoStreamState.id} = 'primary')`;
@@ -205,6 +322,7 @@ function streamOwnedBy(owner: string) {
 /** Saves the owner's progress without extending its lease, as a connection ends. */
 export async function saveCheckpoint(
   database: StreamDatabase,
+  service: string,
   owner: string,
   checkpoint: number,
 ) {
@@ -212,7 +330,12 @@ export async function saveCheckpoint(
     database
       .update(atprotoStreamState)
       .set({ seq: advancedCheckpoint(checkpoint) })
-      .where(streamOwnedBy(owner)),
+      .where(
+        and(
+          streamOwnedBy(owner),
+          eq(atprotoStreamState.service, normalizeService(service)),
+        ),
+      ),
   );
 }
 

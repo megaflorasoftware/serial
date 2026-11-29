@@ -55,6 +55,11 @@ it.each([404, 501, 401, 403, 429, 503])(
         expect(await resolveStreamService(service)).toBe(
           `${service}/subscribe`,
         );
+        // One misrouted request gives this answer too, so it is asked again.
+        expect(await resolveStreamService(service)).toBe(
+          `${service}/subscribe`,
+        );
+        expect(attempts).toBe(2);
       } else if ([401, 403].includes(status)) {
         expect(await resolveStreamService(service)).toBe(service);
       } else {

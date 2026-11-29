@@ -1,0 +1,331 @@
+import { createServer } from "node:http";
+import { setTimeout as delay } from "node:timers/promises";
+import { WebSocketServer } from "ws";
+import { afterEach, expect, it, vi } from "vitest";
+import { eq } from "drizzle-orm";
+import { createBookmarkTestDatabase } from "../bookmarks/database";
+import type { StreamTransport } from "~/server/jetstream/transport";
+import { resolveStreamService } from "~/server/jetstream/endpoint";
+import { ensureStream } from "~/server/jetstream/store";
+import { startStreamWorker } from "~/server/jetstream/service";
+import { insertFeedWithOrigins } from "~/server/feeds/origins";
+import { retryStream } from "~/server/jetstream/transport";
+import {
+  atprotoStreamState,
+  feedOriginAtproto,
+  feedOriginAtprotoDocuments,
+  feedOrigins,
+  user,
+} from "~/server/db/schema";
+
+const state = vi.hoisted(() => ({
+  endpoint: "",
+  transports: [] as string[],
+  opened: [] as string[],
+  /** A v1 connection delivers one position and then ends. */
+  legacyDrops: false,
+}));
+vi.mock("~/env", () => ({
+  env: {
+    get ATPROTO_JETSTREAM_ENDPOINT() {
+      return state.endpoint;
+    },
+    BACKGROUND_REFRESH_ENABLED: true,
+  },
+}));
+vi.mock("~/server/jetstream/transport", () => ({
+  createStreamTransport: ({ service }: { service: string }) => {
+    state.transports.push(service);
+    return {
+      service,
+      hasReplay: false,
+      report: vi.fn(),
+      tip: async () => 1,
+      recover() {
+        throw new Error("No recovery in this fixture");
+      },
+      async *stream(_after: number, signal: AbortSignal) {
+        state.opened.push(service);
+        if (state.legacyDrops && service.endsWith("/subscribe")) {
+          yield { events: [], lastCursor: 1 };
+          return;
+        }
+        // The connection opens and delivers nothing until it is closed.
+        await new Promise((resolve) =>
+          signal.addEventListener("abort", resolve),
+        );
+      },
+    } as unknown as StreamTransport;
+  },
+  retryStream: vi.fn(() => delay(5)),
+}));
+vi.mock("~/server/api/publisher", () => ({ publisher: { publish: vi.fn() } }));
+vi.mock("~/server/subscriptions/helpers", () => ({
+  getUserPlanId: async () => "pro",
+}));
+vi.mock("~/server/logger", () => ({
+  captureException: vi.fn(),
+  logMessage: vi.fn(),
+  logWarning: vi.fn(),
+  logError: vi.fn(),
+}));
+
+let fixture: Awaited<ReturnType<typeof createBookmarkTestDatabase>> | undefined;
+let closeHost: (() => Promise<void>) | undefined;
+afterEach(async () => {
+  await closeHost?.();
+  await fixture?.cleanup();
+  closeHost = fixture = undefined;
+  state.transports = [];
+  state.opened = [];
+  state.legacyDrops = false;
+});
+
+/** A v2 host whose first upgrade is misrouted to a 404, as a proxy might once. */
+async function hostWithOneMisroute() {
+  const server = createServer();
+  const sockets = new WebSocketServer({
+    noServer: true,
+    handleProtocols: () => "xrpc.v1.json",
+  });
+  let upgrades = 0;
+  server.on("upgrade", (request, socket, head) => {
+    if (upgrades++ === 0) {
+      socket.end("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n");
+      return;
+    }
+    sockets.handleUpgrade(request, socket, head, (ws) => ws.close());
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  if (!address || typeof address === "string") throw new Error();
+  closeHost = () =>
+    new Promise<void>((resolve) =>
+      sockets.close(() => server.close(() => resolve())),
+    );
+  return `http://127.0.0.1:${address.port}`;
+}
+
+/** A reader whose Feed follows one Publication, so the worker connects. */
+async function followedOrigin(database: NonNullable<typeof fixture>["database"]) {
+  const now = new Date();
+  await database.insert(user).values({
+    id: "reader",
+    name: "Reader",
+    email: "reader@example.com",
+    emailVerified: true,
+    createdAt: now,
+    updatedAt: now,
+  });
+  const feed = await insertFeedWithOrigins(database, {
+    userId: "reader",
+    isActive: true,
+    details: {
+      name: "Publication",
+      platform: "website",
+      imageUrl: "",
+      origins: [
+        {
+          kind: "atproto",
+          locator: "at://did:plc:alice/site.standard.publication/site",
+        },
+      ],
+    },
+  });
+  return feed.origins[0]!.id;
+}
+
+it("resumes on v2 after a restart when the first probe on a fresh database was misrouted", async () => {
+  fixture = await createBookmarkTestDatabase();
+  const service = await hostWithOneMisroute();
+  // First process: the misrouted probe answers v1 and the fresh checkpoint takes it.
+  await ensureStream(fixture.database, await resolveStreamService(service));
+  // Restart: a new process probes again and the host answers v2.
+  vi.resetModules();
+  const restarted = await import("~/server/jetstream/endpoint");
+  const resolved = await restarted.resolveStreamService(service);
+  expect(resolved).toBe(service);
+  await expect(ensureStream(fixture.database, resolved)).resolves.toMatchObject(
+    { service },
+  );
+});
+
+it("connects the worker on v2 once a v2 host stops misrouting its probe", async () => {
+  fixture = await createBookmarkTestDatabase();
+  const database = fixture.database;
+  const service = await hostWithOneMisroute();
+  state.endpoint = service;
+  await followedOrigin(database);
+  // A healthy v2 checkpoint from before this process started.
+  await database
+    .insert(atprotoStreamState)
+    .values({ id: "primary", service, seq: "1" });
+  const shutdown = new AbortController();
+  const worker = startStreamWorker(database, shutdown.signal);
+  try {
+    await vi.waitFor(() => expect(state.opened).toEqual([service]), {
+      timeout: 3000,
+    });
+  } finally {
+    shutdown.abort();
+    await worker;
+  }
+});
+
+it("asks again at a reconnect after a misrouted probe, and moves to v2", async () => {
+  fixture = await createBookmarkTestDatabase();
+  const database = fixture.database;
+  const service = await hostWithOneMisroute();
+  state.endpoint = service;
+  state.legacyDrops = true;
+  await followedOrigin(database);
+  const shutdown = new AbortController();
+  const worker = startStreamWorker(database, shutdown.signal);
+  try {
+    // The fresh checkpoint starts on v1, whose connection ends; the
+    // reconnect's probe finds v2.
+    await vi.waitFor(() => expect(state.opened.at(-1)).toBe(service), {
+      timeout: 3000,
+    });
+  } finally {
+    shutdown.abort();
+    await worker;
+  }
+  expect(state.transports).toEqual([`${service}/subscribe`, service]);
+  expect(await database.select().from(atprotoStreamState)).toMatchObject([
+    { service, seq: null, generation: 1 },
+  ]);
+});
+
+it("keeps the checkpoint's protocol when the probe gets no answer", async () => {
+  fixture = await createBookmarkTestDatabase();
+  const database = fixture.database;
+  const server = createServer();
+  server.on("upgrade", (_request, socket) => {
+    socket.end("HTTP/1.1 503 Unavailable\r\nContent-Length: 0\r\n\r\n");
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  closeHost = () => new Promise<void>((resolve) => server.close(() => resolve()));
+  const address = server.address();
+  if (!address || typeof address === "string") throw new Error();
+  const service = `http://127.0.0.1:${address.port}`;
+  state.endpoint = service;
+  await followedOrigin(database);
+  await database
+    .insert(atprotoStreamState)
+    .values({ id: "primary", service: `${service}/subscribe`, seq: "1" });
+  const shutdown = new AbortController();
+  const worker = startStreamWorker(database, shutdown.signal);
+  try {
+    await vi.waitFor(
+      () => expect(state.opened).toEqual([`${service}/subscribe`]),
+      { timeout: 3000 },
+    );
+  } finally {
+    shutdown.abort();
+    await worker;
+  }
+});
+
+it("moves a v2 checkpoint to v1, losing every position it held, once the configuration names /subscribe on the same host", async () => {
+  fixture = await createBookmarkTestDatabase();
+  const database = fixture.database;
+  const service = "https://jetstream.example.com";
+  state.endpoint = `${service}/subscribe`;
+  const originId = await followedOrigin(database);
+  // A covered origin with positions from the v2 stream.
+  await database
+    .update(feedOriginAtproto)
+    .set({
+      initialized: true,
+      streamService: service,
+      streamSeq: "50",
+      streamMode: "live",
+      publicationSeq: "10",
+      accountSeq: "20",
+      repositorySeq: "30",
+      identitySeq: "40",
+    })
+    .where(eq(feedOriginAtproto.originId, originId));
+  await database.insert(feedOriginAtprotoDocuments).values({
+    originId,
+    uri: "at://did:plc:alice/site.standard.document/post",
+    cid: "post",
+    status: "ready",
+    eventSeq: "45",
+  });
+  await database
+    .update(feedOrigins)
+    .set({ nextFetchAt: new Date(Date.now() + 6 * 60 * 60 * 1000) })
+    .where(eq(feedOrigins.id, originId));
+  await database
+    .insert(atprotoStreamState)
+    .values({ id: "primary", service, seq: "50" });
+  const shutdown = new AbortController();
+  const worker = startStreamWorker(database, shutdown.signal);
+  try {
+    // The worker takes the new protocol's tip as its boundary.
+    await vi.waitFor(
+      () => expect(state.opened).toEqual([`${service}/subscribe`]),
+      { timeout: 3000 },
+    );
+  } finally {
+    shutdown.abort();
+    await worker;
+  }
+  expect(state.transports).toEqual([`${service}/subscribe`]);
+  expect(await database.select().from(atprotoStreamState)).toMatchObject([
+    { service: `${service}/subscribe`, seq: null, generation: 1 },
+  ]);
+  // The origin scans its repository at its next refresh, which is now.
+  const origin = (await database
+    .select()
+    .from(feedOriginAtproto)
+    .where(eq(feedOriginAtproto.originId, originId))
+    .get())!;
+  expect(origin).toMatchObject({
+    streamService: `${service}/subscribe`,
+    streamSeq: null,
+    streamMode: "direct",
+    publicationSeq: null,
+    accountSeq: null,
+    repositorySeq: null,
+    identitySeq: null,
+  });
+  expect(
+    (await database.select().from(feedOriginAtprotoDocuments))[0]?.eventSeq,
+  ).toBeNull();
+  const schedule = (await database
+    .select()
+    .from(feedOrigins)
+    .where(eq(feedOrigins.id, originId))
+    .get())!;
+  expect(schedule.nextFetchAt!.getTime()).toBeLessThanOrEqual(Date.now());
+});
+
+it("refuses a checkpoint on another host even when the configuration names /subscribe", async () => {
+  fixture = await createBookmarkTestDatabase();
+  const database = fixture.database;
+  state.endpoint = "https://jetstream.example.com/subscribe";
+  await followedOrigin(database);
+  await database
+    .insert(atprotoStreamState)
+    .values({ id: "primary", service: "https://other.example.com", seq: "50" });
+  vi.mocked(retryStream).mockClear();
+  const shutdown = new AbortController();
+  const worker = startStreamWorker(database, shutdown.signal);
+  try {
+    // The worker is refused, waits, and is refused again.
+    await vi.waitFor(
+      () => expect(vi.mocked(retryStream).mock.calls.length).toBeGreaterThan(1),
+      { timeout: 3000 },
+    );
+  } finally {
+    shutdown.abort();
+    await worker;
+  }
+  expect(state.opened).toEqual([]);
+  expect(await database.select().from(atprotoStreamState)).toMatchObject([
+    { service: "https://other.example.com", seq: "50", generation: 0 },
+  ]);
+});
