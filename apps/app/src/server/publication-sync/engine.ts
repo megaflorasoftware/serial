@@ -430,6 +430,11 @@ async function syncInRun(input: SyncInput): Promise<PublicationSyncResult> {
   /** Feeds found that still wait for a first fetch the run had no time for. */
   let fetchesLeft = false;
   /**
+   * The repository moved after the run verified its listing, so a record
+   * missing from it may be back. Local deletes wait for the next check.
+   */
+  let listingMoved = false;
+  /**
    * Ends finding's waits for discovery once the run is out of time or done
    * finding, so a wait the run gave up on never takes a slot later.
    */
@@ -517,6 +522,14 @@ async function syncInRun(input: SyncInput): Promise<PublicationSyncResult> {
       throw new Error(
         "Atmosphere subscriptions changed while reading them. Try syncing again.",
       );
+    /**
+     * The verified listing still proves a record gone right before a local
+     * delete. Once the revision has moved, no later delete asks again.
+     */
+    const listingStillStands = async () => {
+      listingMoved ||= (await store.latestRev()) !== rev;
+      return !listingMoved;
+    };
     const remoteByPublication = groupByPublication(remote);
     const previousByPublication = groupByPublication(previous);
     const localByPublication = new Map<string, number>();
@@ -691,6 +704,10 @@ async function syncInRun(input: SyncInput): Promise<PublicationSyncResult> {
         mustReconcile = true;
         return false;
       }
+      // Nor does one the repository has moved past, since the user may have
+      // subscribed again. Nothing failed: the next check lists again.
+      if (action === "remove-local" && !(await listingStillStands()))
+        return false;
       try {
         // Most refreshes reach this fast path: no per-publication SQL or network calls.
         if (
@@ -930,7 +947,11 @@ async function syncInRun(input: SyncInput): Promise<PublicationSyncResult> {
     // nothing left but retries waiting for their time. An invalid record is
     // part of that snapshot: the same revision yields it again.
     const finishedRev =
-      mustReconcile || !observedCompleteSnapshot || wroteRecords || fetchesLeft
+      mustReconcile ||
+      !observedCompleteSnapshot ||
+      wroteRecords ||
+      fetchesLeft ||
+      listingMoved
         ? null
         : rev;
     // The digest describes the listing at the stored revision and means

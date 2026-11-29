@@ -14,6 +14,8 @@ import { listingDigest } from "~/server/publication-sync/check";
 import {
   atprotoConnections,
   atprotoSubscriptionMirror,
+  contentCategories,
+  feedCategories,
   feedOrigins,
   feeds,
   user,
@@ -384,6 +386,88 @@ describe("publication subscription sync", () => {
     // The next check reads the revision and trusts the same listing.
     expect(await run()).toMatchObject({ status: "completed", removed: 1 });
     expect(await fixture.database.select().from(feeds)).toHaveLength(1);
+  });
+  it("keeps the Feed when its publication is subscribed again before the run deletes it", async () => {
+    const feedFor = async (name: string) =>
+      fixture.database
+        .select({ id: feeds.id })
+        .from(feeds)
+        .innerJoin(feedOrigins, eq(feedOrigins.feedId, feeds.id))
+        .where(eq(feedOrigins.locator, publication(name)))
+        .get();
+    records = [record("kept")];
+    await method("import");
+    await run();
+    const kept = (await feedFor("kept"))!;
+    // Per-Feed state the user built up in Serial.
+    const [tag] = await fixture.database
+      .insert(contentCategories)
+      .values({ userId: "owner", name: "Reading" })
+      .returning();
+    await fixture.database
+      .insert(feedCategories)
+      .values({ feedId: kept.id, categoryId: tag!.id });
+
+    // In another client the user unsubscribes, and subscribes to a second
+    // publication. The next run lists this.
+    records = [record("arriving")];
+    rev++;
+    // While the run resolves the second publication, which is after its
+    // listing and its revision re-check, the user subscribes to "kept" again
+    // in that client. The new record has a new rkey.
+    resolveFeed.mockImplementation(async (_userId, uri) => {
+      if (uri === publication("arriving")) {
+        records.push(record("kept", "resubscribed"));
+        rev++;
+      }
+      return details(uri);
+    });
+    const undone = await run();
+
+    // The record exists upstream when the run commits, so the Feed and its
+    // tag stay.
+    expect(await feedFor("kept")).toEqual({ id: kept.id });
+    expect(
+      await fixture.database
+        .select()
+        .from(feedCategories)
+        .where(eq(feedCategories.feedId, kept.id)),
+    ).toHaveLength(1);
+    expect(undone).toMatchObject({ removed: 0 });
+
+    // The next run sees the new record and keeps the same Feed.
+    expect(await run()).toMatchObject({ imported: 0, removed: 0 });
+    expect(await feedFor("kept")).toEqual({ id: kept.id });
+  });
+  it("defers a run's local deletes quietly once the revision moves, and deletes them at the next check", async () => {
+    records = [record("one"), record("two"), record("three")];
+    await method("import");
+    await run();
+    records = [];
+    rev++;
+    let reads = 0;
+    vi.mocked(store.latestRev).mockImplementation(async () => {
+      // Another app writes elsewhere in the repository after the check's
+      // read and the run's re-check, before the first delete.
+      if (++reads === 3) rev++;
+      return String(rev);
+    });
+    expect(await run()).toMatchObject({
+      status: "completed",
+      removed: 0,
+      failed: 0,
+      deferred: 0,
+    });
+    // Once the revision moved, the other deletes did not ask again.
+    expect(reads).toBe(3);
+    expect(await fixture.database.select().from(feeds)).toHaveLength(3);
+    // No revision is stored, so the next check lists again and deletes.
+    expect(
+      (await fixture.database.select().from(atprotoConnections).get())!
+        .subscriptionRepoRev,
+    ).toBeNull();
+    expect(await run()).toMatchObject({ status: "completed", removed: 3 });
+    expect(await fixture.database.select().from(feeds)).toHaveLength(0);
   });
   it("rejects concurrent runs and stops committing after settings change", async () => {
     records = [record("one")];
