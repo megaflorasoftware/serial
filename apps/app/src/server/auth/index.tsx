@@ -30,6 +30,7 @@ import {
   TRUSTED_ORIGINS_SET,
 } from "~/server/auth/constants";
 import { ATPROTO_ROUTES } from "~/server/auth/atproto/config";
+import { SESSION_EXPIRES_IN_SECONDS } from "~/server/auth/session";
 import { atprotoPlugin } from "~/server/auth/atproto/plugin";
 import {
   classifyAuthRequest,
@@ -246,6 +247,9 @@ export const auth = betterAuth({
     provider: "sqlite",
   }),
   trustedOrigins: Array.from(TRUSTED_ORIGINS_SET),
+  session: {
+    expiresIn: SESSION_EXPIRES_IN_SECONDS,
+  },
   // Rate limiting rides Better Auth's defaults (production-only, built-in
   // 3-per-10s specials on sign-in/sign-up/change-password/change-email).
   // The atproto plugin declares stricter per-path rules on its own
