@@ -24,7 +24,7 @@ export const RETENTION_TRACKED_SPAN_MS =
   (LAST_RETENTION_WINDOW + 1) * RETENTION_WINDOW_MS;
 
 /** "Signed up in the last N months" cohorts, measured in windows. */
-export const RETENTION_COHORT_WINDOWS = [3, 6, 9] as const;
+const RETENTION_COHORT_WINDOWS = [3, 6, 9] as const;
 
 type CohortWindow = (typeof RETENTION_COHORT_WINDOWS)[number];
 

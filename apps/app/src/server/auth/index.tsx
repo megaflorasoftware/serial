@@ -30,8 +30,8 @@ import {
   TRUSTED_ORIGINS_SET,
 } from "~/server/auth/constants";
 import { ATPROTO_ROUTES } from "~/server/auth/atproto/config";
-import { SESSION_EXPIRES_IN_SECONDS } from "~/server/auth/session";
 import { atprotoPlugin } from "~/server/auth/atproto/plugin";
+import { SESSION_EXPIRES_IN_SECONDS } from "~/server/auth/session";
 import {
   classifyAuthRequest,
   classifyCompletedAuth,

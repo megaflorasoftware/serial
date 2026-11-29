@@ -144,6 +144,33 @@ describe("admin retention", () => {
     expect(points[0]).toMatchObject({ total6mo: 1, total9mo: 2 });
   });
 
+  it("excludes users exactly at a cohort's age limit", () => {
+    const edge = signedUp("edge", 90);
+    const older = signedUp("older", 200);
+    const points = stats(
+      [edge, older],
+      [usedBetween(edge, 0, 90), usedBetween(older, 0, 0)],
+    );
+
+    expect(points[0]?.retention3mo).toBeUndefined();
+    expect(points[0]).toMatchObject({ retention6mo: 100, retention9mo: 100 });
+    expect(points[1]).toMatchObject({
+      retention6mo: 100,
+      retention9mo: 50,
+      active9mo: 1,
+      total9mo: 2,
+    });
+  });
+
+  it("counts a session that starts before signup from window 0", () => {
+    const user = signedUp("a", 100);
+    const points = stats([user], [usedBetween(user, -2, 3)]);
+
+    expect(points).toHaveLength(LAST_RETENTION_WINDOW + 1);
+    expect(points[0]).toMatchObject({ activeUsers: 1, totalUsers: 1 });
+    expect(points[1]).toMatchObject({ activeUsers: 0, totalUsers: 1 });
+  });
+
   it("ignores sessions for unknown users", () => {
     const user = signedUp("a", 100);
     const [month0] = stats(
