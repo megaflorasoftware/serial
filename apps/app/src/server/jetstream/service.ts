@@ -22,7 +22,7 @@ import { drainDueOrigins, processOriginDocuments } from "./process";
 import { sweepReferenceSnapshots } from "./reference-snapshots";
 import { createStreamTransport, retryStream } from "./transport";
 import { normalizeService, sequence, StreamFailure } from "./protocol";
-import { createStreamReporter } from "./report";
+import { createRepeatedReport, createStreamReporter } from "./report";
 import { resolveStreamService } from "./endpoint";
 import { startStreamIntake } from "./intake";
 import { hostUnreachable } from "./reachability";
@@ -285,12 +285,27 @@ export async function startStreamWorker(
       void unused;
     }
   }
+  const reportUnapplied = createRepeatedReport(
+    config.transport.report,
+    "event-apply",
+  );
+  /**
+   * An event one origin cannot store would otherwise end every connection at
+   * the same place. That origin leaves the stream's coverage and recovers at
+   * its next refresh, and the stream reads on. If it cannot be marked either,
+   * the connection ends before progress passes the event.
+   */
+  async function distrustUnapplied(originId: number, error: unknown) {
+    reportUnapplied(error);
+    await distrustOriginCoverage(database, [originId], new Date());
+  }
   const openIntake = () =>
     startStreamIntake({
       database,
       apply: (events: StreamEvent[]) =>
         acceptBatch(database, { events }, config.settings, {
           onOrigins: processOrigins,
+          onOriginFailure: distrustUnapplied,
         }),
       distrust: (originIds) =>
         distrustOriginCoverage(database, originIds, new Date()),

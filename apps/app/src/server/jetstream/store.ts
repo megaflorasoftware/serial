@@ -819,6 +819,11 @@ export async function acceptBatch(
     originId?: number;
     manual?: boolean;
     onOrigins?: (originIds: number[]) => Promise<void>;
+    /**
+     * Hears an origin the event could not be applied to, and the batch reads
+     * on. Without it that failure ends the batch.
+     */
+    onOriginFailure?: (originId: number, error: unknown) => Promise<void>;
   } = {},
 ) {
   for (const event of batch.events) {
@@ -858,15 +863,20 @@ export async function acceptBatch(
           plan = planFor(row, settings);
           plans.set(row.account.id, plan);
         }
-        await acceptOriginEvent(
-          database,
-          row.origin.id,
-          event,
-          await plan,
-          settings,
-          options.originId !== undefined,
-          Boolean(options.manual),
-        );
+        try {
+          await acceptOriginEvent(
+            database,
+            row.origin.id,
+            event,
+            await plan,
+            settings,
+            options.originId !== undefined,
+            Boolean(options.manual),
+          );
+        } catch (error) {
+          if (!options.onOriginFailure) throw error;
+          await options.onOriginFailure(row.origin.id, error);
+        }
       }
       await options.onOrigins?.(rows.map((row) => row.origin.id));
       after = rows.at(-1)!.origin.id;

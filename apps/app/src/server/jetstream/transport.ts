@@ -24,7 +24,7 @@ import {
   StreamFailure,
   streamFailure,
 } from "./protocol";
-import { createStreamReporter } from "./report";
+import { createRepeatedReport, createStreamReporter } from "./report";
 import {
   forgetOutage,
   hostUnreachable,
@@ -49,8 +49,6 @@ const MAX_BUFFER_BYTES = 8 * 1024 * 1024;
 /** Past this the socket stops reading, so the host holds what it has not sent. */
 const PAUSE_BUFFER_BYTES = MAX_BUFFER_BYTES / 2;
 const MAX_STASHED_RECORDS = 4096;
-/** A run of unreadable messages reports this often, not once each. */
-const UNREADABLE_REPORT_INTERVAL_MS = 60_000;
 
 /**
  * The SDK parses frames with `JSON.parse`, which rounds 64-bit integers. Each
@@ -323,13 +321,7 @@ export function createStreamTransport(input: {
     decompressor: blockDecompressor,
   });
   const legacySdk = new JetstreamV1({ service });
-  let unreadableReportedAt = Number.NEGATIVE_INFINITY;
-  function reportUnreadable(error: unknown) {
-    const now = Date.now();
-    if (now - unreadableReportedAt < UNREADABLE_REPORT_INTERVAL_MS) return;
-    unreadableReportedAt = now;
-    report(error, "message-decode");
-  }
+  const reportUnreadable = createRepeatedReport(report, "message-decode");
   /**
    * Passes over an event that cannot be read: it is reported, and
    * `onUnreadable` hears its publisher when the event still names one.
