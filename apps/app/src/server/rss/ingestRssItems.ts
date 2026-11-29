@@ -9,7 +9,7 @@ import {
 import { writeIncomingObservations } from "./writeItems";
 import type { readFeedHttp } from "./feedHttp";
 import type { StoredItemState } from "./itemIdentity";
-import type { RSSContent } from "./types";
+import type { LegacyItemInputs, LegacyReading, RSSContent } from "./types";
 import type { db } from "../db";
 import type { DatabaseFeed } from "../db/schema";
 
@@ -39,30 +39,40 @@ function lastPerUrl(stated: StatedItem[]) {
   return [...new Map(stated.map((entry) => [entry.url, entry])).values()];
 }
 
+/** Stored before observations existed, with the hash the previous ingest left. */
+function predatesObservations(stored: StoredItemState | undefined) {
+  return stored?.observed === false && stored.contentHash !== null;
+}
+
 /** The feed states what is already stored: no body is compared, only hashes. */
 function isSettled(
   { item, digest }: StatedItem,
   stored: StoredItemState | undefined,
+  legacy: Map<string, LegacyItemInputs>,
 ) {
   if (!stored) return false;
   // Where only another origin observed the item, this is the feed's first word on it.
   if (stored.observed) return stored.rssDigest === digest;
   // Stored before observations existed: left alone until its publisher edits it.
+  const previous = legacy.get(item.id);
   return (
+    previous !== undefined &&
     stored.contentHash !== null &&
-    stored.contentHash === legacyItemHash(item, stored.thumbnail)
+    stored.contentHash === legacyItemHash(item, previous, stored.thumbnail)
   );
 }
 
 /**
  * Brings a parsed feed's items into storage. Only the items the feed states
  * differently are sanitized, read in full, looked up and written. An unchanged
- * feed costs the narrow read of what is stored.
+ * feed costs the narrow read of what is stored. The document is read the
+ * previous way only while the feed states an item from before observations.
  */
 export async function ingestRssItems(
   database: typeof db,
   feed: Pick<DatabaseFeed, "id" | "platform">,
   items: RSSContent[],
+  legacyReading: LegacyReading,
   readPage?: typeof readFeedHttp,
 ) {
   const stated = lastPerUrl(items.flatMap(statedItem));
@@ -72,8 +82,13 @@ export async function ingestRssItems(
     feed.id,
     stated.map((entry) => entry.url),
   );
+  const legacy = stated.some((entry) =>
+    predatesObservations(stored.get(entry.url)),
+  )
+    ? await legacyReading()
+    : new Map<string, LegacyItemInputs>();
   const changed = stated.flatMap((entry) => {
-    if (isSettled(entry, stored.get(entry.url))) return [];
+    if (isSettled(entry, stored.get(entry.url), legacy)) return [];
     const observation = observationOf(entry.item);
     return observation ? [{ digest: entry.digest, observation }] : [];
   });

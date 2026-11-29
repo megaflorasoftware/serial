@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { and, eq, like } from "drizzle-orm";
 import { createBookmarkTestDatabase } from "../bookmarks/database";
-import type { RSSContent } from "~/server/rss/types";
+import type { LegacyReading, RSSContent } from "~/server/rss/types";
 import type { readFeedHttp } from "~/server/rss/feedHttp";
 import {
   feedItemAliases,
@@ -18,7 +18,7 @@ import {
 import { computeItemHash } from "~/server/rss/hash";
 import { ingestRssItems } from "~/server/rss/ingestRssItems";
 import { rssItemDigest, rssObservation } from "~/server/rss/itemObservation";
-import { withLegacyInputs } from "~/server/rss/legacyItemHash";
+import { readLegacyInputs } from "~/server/rss/legacyItemHash";
 import { parseSyndicationFeed } from "~/server/rss/syndication";
 import { writeObservedItems } from "~/server/rss/writeItems";
 
@@ -83,8 +83,15 @@ function post(path: string, overrides: Partial<RSSContent> = {}): RSSContent {
   };
 }
 
-function ingest(items: RSSContent[]) {
-  return ingestRssItems(fixture.database, feed, items, readPage);
+/** Every stored item here is observed unless a test stores one from before. */
+const noLegacyItems: LegacyReading = () =>
+  Promise.reject(new Error("An observed item read the previous parser"));
+
+function ingest(
+  items: RSSContent[],
+  legacyReading: LegacyReading = noLegacyItems,
+) {
+  return ingestRssItems(fixture.database, feed, items, legacyReading, readPage);
 }
 
 const storedItems = () =>
@@ -298,15 +305,11 @@ const LEGACY_FEED = (body: string) => `<?xml version="1.0" encoding="UTF-8"?>
 ]]></content:encoded></item>
 </channel></rss>`;
 
-/** The items as the website parser hands them on: read both ways, then bounded. */
-async function parsedWithLegacy(body: string) {
+/** The feed as the website parser hands it on: bounded, and readable the previous way. */
+function ingestLegacyFeed(body: string) {
   const text = LEGACY_FEED(body);
-  return boundFeedItems(
-    await withLegacyInputs(
-      text,
-      parseSyndicationFeed(text, "https://example.com/feed").items,
-    ),
-  );
+  const { items } = parseSyndicationFeed(text, "https://example.com/feed");
+  return ingest(boundFeedItems(items), () => readLegacyInputs(text, items));
 }
 
 /** A row as the ingest before Feed origins stored it: the previous parser's reading and its hash. */
@@ -336,7 +339,7 @@ it.each(["", "https://example.com/looked-up.png"])(
     await storeLegacyItem(thumbnail);
     const [before] = await storedItems();
     const transaction = vi.spyOn(fixture.database, "transaction");
-    expect((await ingest(await parsedWithLegacy("Body"))).items).toEqual([]);
+    expect((await ingestLegacyFeed("Body")).items).toEqual([]);
     expect(transaction).not.toHaveBeenCalled();
     expect(await storedItems()).toEqual([before]);
     expect(await rssObservations()).toEqual([]);
@@ -356,7 +359,7 @@ it.each([
       MAX_ITEM_CONTENT_BYTES,
     );
     const transaction = vi.spyOn(fixture.database, "transaction");
-    expect((await ingest(await parsedWithLegacy(body))).items).toEqual([]);
+    expect((await ingestLegacyFeed(body)).items).toEqual([]);
     expect(transaction).not.toHaveBeenCalled();
     expect(await rssObservations()).toEqual([]);
   },
@@ -365,7 +368,7 @@ it.each([
 it("converts an item from before observations once its publisher edits it", async () => {
   await storeLegacyItem("");
   const [before] = await storedItems();
-  const written = await ingest(await parsedWithLegacy("Edited"));
+  const written = await ingestLegacyFeed("Edited");
   expect(written.items).toMatchObject([{ id: before!.id }]);
   expect(await storedItems()).toMatchObject([
     { id: before!.id, content: "<p>Edited</p>" },

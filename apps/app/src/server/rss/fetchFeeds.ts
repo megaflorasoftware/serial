@@ -14,7 +14,7 @@ import { getCachedFeedResult, setCachedFeedResult } from "./feedCache";
 import { fetchNebulaFeedData, fetchNebulaFeedDetails } from "./parsers/nebula";
 import { fetchPeerTubeFeedData } from "./parsers/peertube";
 import { fetchUnknownRssFeed } from "./parsers/unknown";
-import { fetchWebsiteFeedData } from "./parsers/website";
+import { fetchLegacyInputs, fetchWebsiteFeedData } from "./parsers/website";
 import {
   fetchYouTubeFeedData,
   fetchYouTubeFeedDetails,
@@ -516,7 +516,13 @@ export async function* fetchAndInsertFeedData(
           );
           const written = unchanged
             ? { items: [], removedItemIds: [] }
-            : await ingestRssItems(context.db, feed, items);
+            : await ingestRssItems(
+                context.db,
+                feed,
+                items,
+                // Another reader's parsed feed keeps no document to read.
+                data.legacyReading ?? (() => fetchLegacyInputs(origin.locator)),
+              );
           return {
             itemsDigest,
             written: {

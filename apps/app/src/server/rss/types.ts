@@ -72,6 +72,13 @@ export type LegacyItemInputs = {
   content: { lead: string; trail: string } | { text: string };
 };
 
+/**
+ * What the previous website parser read for each item, by item id. It reads
+ * the whole document again, so an ingest asks for it only when the feed
+ * states an item stored before observations existed.
+ */
+export type LegacyReading = () => Promise<Map<string, LegacyItemInputs>>;
+
 export type RSSContent = {
   id: string;
   // type: ContentType;
@@ -89,7 +96,6 @@ export type RSSContent = {
   tags?: string[];
   content?: string;
   contentSnippet?: string;
-  legacy?: LegacyItemInputs;
   source?: {
     title?: string;
     description?: string;
@@ -131,6 +137,8 @@ export type FeedFetchMetadata = {
 
 export type RSSFeedWithMetadata = RSSFeed & {
   fetchMetadata: FeedFetchMetadata;
+  /** Reads the fetched document the previous way. Never cached. */
+  legacyReading?: LegacyReading;
 };
 
 export type NotModifiedResult = {

@@ -8,9 +8,9 @@ import type { LegacyItemInputs, RSSContent } from "./types";
  * Items stored before Feed origins existed carry a hash of what the previous
  * website parser read from the feed. That parser kept whitespace, authors and
  * thumbnails differently from the current one, so its hash cannot be rebuilt
- * from a parsed item alone. The previous parser's reading therefore travels
- * beside each item, small enough to cache, and such an item is recognised as
- * unchanged without reading or rewriting it.
+ * from a parsed item alone. While a feed states such an item, its document is
+ * read the previous way too, and the item is recognised as unchanged without
+ * reading or rewriting it.
  */
 const previousParser = new Parser({
   customFields: {
@@ -52,17 +52,6 @@ const previousItemSchema = z.object({
     .optional(),
 });
 type PreviousItem = z.infer<typeof previousItemSchema>;
-
-export const legacyItemInputsSchema = z.object({
-  title: z.string(),
-  author: z.string(),
-  publishedDate: z.string(),
-  thumbnail: z.string().optional(),
-  content: z.union([
-    z.object({ lead: z.string(), trail: z.string() }),
-    z.object({ text: z.string() }),
-  ]),
-}) satisfies z.ZodType<LegacyItemInputs>;
 
 /** How much of the previous body may be carried when it is not the current body plus whitespace. */
 const MAX_CARRIED_BODY_CHARACTERS = 1024;
@@ -132,33 +121,41 @@ async function previousItemsById(feedText: string) {
   }
 }
 
-/** Attaches the previous parser's reading to each item it also read. */
-export async function withLegacyInputs(
+/**
+ * The previous parser's reading of each item it also read, by item id. The
+ * items are as parsed, before the bound, so the previous body is found around
+ * the whole current one.
+ */
+export async function readLegacyInputs(
   feedText: string,
   items: RSSContent[],
-): Promise<RSSContent[]> {
+): Promise<Map<string, LegacyItemInputs>> {
   const previous = await previousItemsById(feedText);
-  return items.map((item) => {
-    const before = previous.get(item.id);
-    const content =
-      before &&
-      carriedBody(
-        longest(before["content:encoded"], before.content, before.description),
-        item.content ?? "",
-      );
-    if (!before || !content) return item;
-    const thumbnail = previousFeedThumbnail(before);
-    return {
-      ...item,
-      legacy: {
+  return new Map(
+    items.flatMap((item) => {
+      const before = previous.get(item.id);
+      const content =
+        before &&
+        carriedBody(
+          longest(
+            before["content:encoded"],
+            before.content,
+            before.description,
+          ),
+          item.content ?? "",
+        );
+      if (!before || !content) return [];
+      const thumbnail = previousFeedThumbnail(before);
+      const legacy: LegacyItemInputs = {
         title: before.title,
         author: before.creator ?? "",
         publishedDate: before.pubDate || before.isoDate || before.updated || "",
         ...(thumbnail === undefined ? {} : { thumbnail }),
         content,
-      },
-    };
-  });
+      };
+      return [[item.id, legacy] as const];
+    }),
+  );
 }
 
 /**
@@ -166,9 +163,11 @@ export async function withLegacyInputs(
  * came from the feed when the feed had one and from a page lookup otherwise;
  * the stored thumbnail stands in for that lookup, which is not repeated.
  */
-export function legacyItemHash(item: RSSContent, storedThumbnail: string) {
-  const { legacy } = item;
-  if (!legacy) return null;
+export function legacyItemHash(
+  item: RSSContent,
+  legacy: LegacyItemInputs,
+  storedThumbnail: string,
+) {
   return computeItemHash({
     contentId: item.id,
     title: legacy.title,
