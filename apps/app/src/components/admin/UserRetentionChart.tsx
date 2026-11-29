@@ -20,10 +20,6 @@ const chartConfig = {
     label: "All Users",
     color: "hsl(var(--chart-3))",
   },
-  retention1mo: {
-    label: "Last 1 Month",
-    color: "hsl(var(--chart-1))",
-  },
   retention3mo: {
     label: "Last 3 Months",
     color: "hsl(var(--chart-2))",
@@ -62,7 +58,6 @@ export function UserRetentionChart() {
     if (!mo1) return 100;
     const allValues = [
       mo1.retentionRate,
-      mo1.retention1mo,
       mo1.retention3mo,
       mo1.retention6mo,
       mo1.retention9mo,
@@ -172,14 +167,6 @@ export function UserRetentionChart() {
                 stroke="var(--color-retentionRate)"
                 strokeWidth={2}
                 dot={false}
-              />
-              <Line
-                dataKey="retention1mo"
-                type="monotone"
-                stroke="var(--color-retention1mo)"
-                strokeWidth={2}
-                dot={false}
-                connectNulls={false}
               />
               <Line
                 dataKey="retention3mo"
