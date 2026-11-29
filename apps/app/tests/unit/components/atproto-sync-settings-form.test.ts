@@ -7,6 +7,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { OnboardingSyncSlide } from "~/components/onboarding/OnboardingSyncSlide";
 import { AtprotoConnectionPane } from "~/components/connections/AtprotoConnection";
+import { ATPROTO_PERMISSIONS_NOTICE } from "~/components/connections/AtprotoSyncSettingsForm";
 
 const {
   saveSettings,
@@ -162,6 +163,35 @@ it("restores all actions and keeps edits when Back returns from consent via bfca
   expect(exportOption.disabled).toBe(false);
   expect(exportOption.getAttribute("aria-checked")).toBe("true");
   expect(saveSettings).toHaveBeenCalledOnce();
+});
+
+it("enables Save for a saved write method whose grant lost write, and saves it again through consent", async () => {
+  const saved = { method: "export", importAsInactive: false };
+  connectionStatus.mockResolvedValue({
+    ...connectedStatus,
+    hasWriteScope: true,
+    syncPreferences: saved,
+  });
+  const granted = await renderPane();
+  expect(granted.container.textContent).not.toContain(
+    ATPROTO_PERMISSIONS_NOTICE,
+  );
+  expect(granted.save.disabled).toBe(true);
+
+  connectionStatus.mockResolvedValue({
+    ...connectedStatus,
+    syncPreferences: saved,
+  });
+  saveSettings.mockResolvedValue({ saved: false, consentUrl: "#consent" });
+  const { container, save } = await renderPane();
+  expect(container.textContent).toContain(ATPROTO_PERMISSIONS_NOTICE);
+  expect(save.disabled).toBe(false);
+  await act(async () => {
+    submit(container);
+    await vi.waitFor(() => expect(window.location.hash).toBe("#consent"));
+  });
+  expect(saveSettings).toHaveBeenCalledOnce();
+  expect(saveSettings.mock.calls[0]![0]).toEqual(saved);
 });
 
 it("locks Disconnect during Save and restores both actions if Save fails", async () => {

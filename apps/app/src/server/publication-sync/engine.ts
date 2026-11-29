@@ -91,7 +91,10 @@ const FETCH_CONCURRENCY = 4;
 /** A run starts no work after this. The next run continues at once. */
 const RUN_DEADLINE_MS = 60_000;
 
-/** The PDS did not take a subscription write. The write is still owed. */
+/**
+ * The PDS did not take a subscription write, or the grant no longer allows
+ * one. The write is still owed.
+ */
 class SubscriptionWriteError extends Error {}
 
 /** A lost claim ends the run as it always did; any other failure is the write's. */
@@ -364,13 +367,12 @@ async function syncInRun(input: SyncInput): Promise<PublicationSyncResult> {
   }
   const connection = await claimSubscriptionSync(database, userId);
   if (!connection) return { ...counts, status: "busy" };
+  /** A write needs the claim and a grant that still covers writing. */
+  const authorizeWrite = () =>
+    assertSubscriptionSyncCurrent(database, connection, true);
   const store =
     input.dependencies?.store ??
-    createPublicSubscriptionStore({
-      did: connection.did,
-      authorizeWrite: () =>
-        assertSubscriptionSyncCurrent(database, connection, true),
-    });
+    createPublicSubscriptionStore({ did: connection.did, authorizeWrite });
   let retryAt = null as Date | null;
   const retryAfter = (next: Date) => {
     retryAt = earliest(retryAt, next);
@@ -715,7 +717,9 @@ async function syncInRun(input: SyncInput): Promise<PublicationSyncResult> {
         await renewSubscriptionSync(database, connection);
         if (found && "error" in found) throw found.error;
         if (writesRecord) {
-          await assertSubscriptionSyncCurrent(database, connection, true);
+          // A grant without write fails the write as a refusal does, so the
+          // checks in between stay idle while it waits.
+          await writeSubscription(authorizeWrite);
           // A Feed may have been deleted while reading the PDS listing.
           const current = await database
             .select({ id: feedOrigins.feedId })
@@ -739,7 +743,7 @@ async function syncInRun(input: SyncInput): Promise<PublicationSyncResult> {
             for (const record of records) {
               // Recheck the grant after each delete before authorizing the next.
               // react-doctor-disable-next-line react-doctor/async-await-in-loop
-              await assertSubscriptionSyncCurrent(database, connection, true);
+              await writeSubscription(authorizeWrite);
               // Each delete uses the current grant and the previous observed CID.
               // react-doctor-disable-next-line react-doctor/async-await-in-loop
               await writeSubscription(() => store.remove(record));

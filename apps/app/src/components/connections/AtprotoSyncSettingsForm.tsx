@@ -100,6 +100,9 @@ export function AtprotoSyncSettingsForm({
     method !== savedPreferences.method ||
     importAsInactive !== savedPreferences.importAsInactive;
   const needsConsent = syncMethodNeedsWriteScope(method) && !hasWriteScope;
+  // A saved write method whose grant lost write saves again unchanged:
+  // consent restores the grant.
+  const submittable = onboarding || dirty || needsConsent;
 
   return (
     // This client-only settings form submits through the shared oRPC mutation.
@@ -164,10 +167,7 @@ export function AtprotoSyncSettingsForm({
           </ToggleGroupItem>
         </ToggleGroup>
       </div>
-      <Button
-        type="submit"
-        disabled={disabled || saving || (!onboarding && !dirty)}
-      >
+      <Button type="submit" disabled={disabled || saving || !submittable}>
         {saving ? (
           <Loader2Icon className="animate-spin" size={16} />
         ) : onboarding ? (

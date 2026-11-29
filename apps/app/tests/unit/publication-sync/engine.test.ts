@@ -960,22 +960,24 @@ describe("failures that end or wait", () => {
   });
 
   it("reruns in full after a failure that has no retry time of its own", async () => {
-    await addLocal("one");
+    const local = await addLocal("one");
     await method("export");
-    // The grant is checked before any write is attempted.
-    await fixture.database
-      .update(atprotoConnections)
-      .set({ scopes: "atproto" });
+    // The Feed goes while the run reads the listing, so its export fails
+    // before any write is attempted.
+    vi.mocked(store.list).mockImplementationOnce(async () => {
+      await fixture.database.delete(feeds).where(eq(feeds.id, local.id));
+      return { records: [...records], invalidRecordUris: [] };
+    });
     expect(await run()).toMatchObject({ failed: 1, exported: 0 });
     expect(store.create).not.toHaveBeenCalled();
     expect(await stored()).toMatchObject({
       subscriptionRepoRev: null,
       subscriptionRetryAt: null,
+      subscriptionWriteFailures: 0,
     });
-    await fixture.database
-      .update(atprotoConnections)
-      .set({ scopes: "atproto include:site.standard.authSocial" });
-    expect(await run()).toMatchObject({ exported: 1 });
+    vi.mocked(store.list).mockClear();
+    expect(await run()).toMatchObject({ status: "completed", failed: 0 });
+    expect(store.list).toHaveBeenCalledTimes(1);
   });
 
   it("waits to retry a refused export, with checks idle until then", async () => {
