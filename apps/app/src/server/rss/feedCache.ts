@@ -1,6 +1,5 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import { legacyItemInputsSchema } from "./legacyItemHash";
 import type { FeedFetchMetadata, RSSFeedWithMetadata } from "./types";
 import { getKV } from "~/server/kv";
 
@@ -35,7 +34,6 @@ const rssContentSchema = z.object({
   tags: z.array(z.string()).optional(),
   content: z.string().optional(),
   contentSnippet: z.string().optional(),
-  legacy: legacyItemInputsSchema.optional(),
   source: z
     .object({
       title: z.string().optional(),
@@ -87,7 +85,7 @@ const cachedFeedResultSchema = z.union([
 export type CachedFeedResult =
   | {
       status: "success";
-      data: Omit<RSSFeedWithMetadata, "id">;
+      data: Omit<RSSFeedWithMetadata, "id" | "legacyReading">;
     }
   | {
       status: "empty";

@@ -14,7 +14,7 @@ import { getCachedFeedResult, setCachedFeedResult } from "./feedCache";
 import { fetchNebulaFeedData, fetchNebulaFeedDetails } from "./parsers/nebula";
 import { fetchPeerTubeFeedData } from "./parsers/peertube";
 import { fetchUnknownRssFeed } from "./parsers/unknown";
-import { fetchWebsiteFeedData } from "./parsers/website";
+import { fetchLegacyInputs, fetchWebsiteFeedData } from "./parsers/website";
 import {
   fetchYouTubeFeedData,
   fetchYouTubeFeedDetails,
@@ -278,11 +278,14 @@ async function writeOriginFetchState(
     );
 }
 
-/** What a fetch that ingested a parsed feed leaves on its origin. */
+/**
+ * What a fetch that ingested a parsed feed leaves on its origin. Without an
+ * `itemsDigest` the origin keeps the one it had, as after a failed ingest.
+ */
 function fetchedState(
   now: Date,
   fetchMetadata: FeedFetchMetadata,
-  itemsDigest: string,
+  itemsDigest: string | null,
 ): FetchStateUpdate {
   return {
     lastFetchedAt: now,
@@ -496,7 +499,8 @@ export async function* fetchAndInsertFeedData(
       /**
        * Brings a parsed feed into storage. A feed that parses as it did when
        * last ingested in full has no item to read or write. `itemsDigest`
-       * identifies what was ingested, for the origin to keep.
+       * identifies what was ingested, for the origin to keep. It is null when
+       * some item could not be judged, so the next fetch ingests again.
        */
       const writeItems = async (data: RSSFeedWithMetadata) => {
         const items = boundFeedItems(data.items);
@@ -515,10 +519,16 @@ export async function* fetchAndInsertFeedData(
             },
           );
           const written = unchanged
-            ? { items: [], removedItemIds: [] }
-            : await ingestRssItems(context.db, feed, items);
+            ? { items: [], removedItemIds: [], ingestedInFull: true }
+            : await ingestRssItems(
+                context.db,
+                feed,
+                items,
+                // Another reader's parsed feed keeps no document to read.
+                data.legacyReading ?? (() => fetchLegacyInputs(origin.locator)),
+              );
           return {
-            itemsDigest,
+            itemsDigest: written.ingestedInFull ? itemsDigest : null,
             written: {
               feedItems: written.items,
               removedItemIds: written.removedItemIds,

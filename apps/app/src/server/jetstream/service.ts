@@ -14,7 +14,9 @@ import {
   distrustOriginCoverage,
   ensureStream,
   holdStream,
+  moveStreamProtocol,
   saveCheckpoint,
+  storedStreamService,
 } from "./store";
 import { recoverOrigin } from "./recovery";
 import { RecoveryDeferredError } from "./deferred";
@@ -22,8 +24,8 @@ import { drainDueOrigins, processOriginDocuments } from "./process";
 import { sweepReferenceSnapshots } from "./reference-snapshots";
 import { createStreamTransport, retryStream } from "./transport";
 import { normalizeService, sequence, StreamFailure } from "./protocol";
-import { createStreamReporter } from "./report";
-import { resolveStreamService } from "./endpoint";
+import { createRepeatedReport, createStreamReporter } from "./report";
+import { acceptsV2, resolveStreamService } from "./endpoint";
 import { startStreamIntake } from "./intake";
 import { hostUnreachable } from "./reachability";
 import type { RecoveryOutcome } from "./recovery";
@@ -34,7 +36,7 @@ import type { StreamIntake } from "./intake";
 import type { StreamEvent } from "./protocol";
 import type { StreamDatabase, StreamSettings } from "./store";
 import { ALL_CONTENT_STATUS_KEYS } from "~/lib/reconciliation/invalidation";
-import { isLegacyJetstream } from "~/lib/jetstream-endpoint";
+import { isLegacyJetstream, jetstreamHost } from "~/lib/jetstream-endpoint";
 import { env } from "~/env";
 import { workerPool } from "~/lib/workerPool";
 
@@ -60,18 +62,53 @@ export function legacyResumeLeavesGap(
   );
 }
 
-async function configuration() {
+/**
+ * The service refreshes, recovery and a lease claim follow: the checkpoint's
+ * own on the configured host, so they never probe and never move it. Only
+ * before there is a checkpoint does the configuration decide, with a probe
+ * unless it names `/subscribe`.
+ */
+async function followedService(database: StreamDatabase) {
+  const endpoint = normalizeService(env.ATPROTO_JETSTREAM_ENDPOINT);
+  const stored = await storedStreamService(database);
+  // Another host's checkpoint is refused when the stream next reads it.
+  if (stored !== undefined)
+    return jetstreamHost(stored) === jetstreamHost(endpoint)
+      ? stored
+      : endpoint;
+  return resolveStreamService(endpoint);
+}
+
+/**
+ * The protocol the lease holder connects with. A configuration that names
+ * `/subscribe` moves a v2 checkpoint to v1, and a v2 endpoint that opens a
+ * connection moves a v1 checkpoint to v2. Any other probe answer, or none,
+ * leaves the checkpoint's protocol in place; a v2 checkpoint asks nothing.
+ */
+async function connectionService(stored: string) {
+  const endpoint = normalizeService(env.ATPROTO_JETSTREAM_ENDPOINT);
+  if (isLegacyJetstream(endpoint)) return endpoint;
+  if (!isLegacyJetstream(stored)) return stored;
+  return (await acceptsV2(endpoint).catch(() => false)) ? endpoint : stored;
+}
+
+function configure(service: string) {
   const settings: StreamSettings = {
-    service: await resolveStreamService(env.ATPROTO_JETSTREAM_ENDPOINT),
+    service,
     backgroundEnabled: env.BACKGROUND_REFRESH_ENABLED,
   };
   return {
     settings,
     transport: createStreamTransport({
-      service: settings.service,
+      service,
       apiKey: env.ATPROTO_JETSTREAM_API_KEY,
     }),
   };
+}
+type StreamConfiguration = ReturnType<typeof configure>;
+
+async function configuration(database: StreamDatabase) {
+  return configure(await followedService(database));
 }
 
 export async function publishStreamUpdate(update: CommittedUpdate) {
@@ -104,7 +141,7 @@ export async function publishStreamUpdate(update: CommittedUpdate) {
 
 async function establishBoundary(
   database: StreamDatabase,
-  config: Awaited<ReturnType<typeof configuration>>,
+  config: StreamConfiguration,
   signal: AbortSignal,
 ) {
   const state = await ensureStream(database, config.settings.service);
@@ -122,6 +159,7 @@ async function establishBoundary(
           .where(
             and(
               eq(atprotoStreamState.id, "primary"),
+              eq(atprotoStreamState.service, config.settings.service),
               isNull(atprotoStreamState.seq),
             ),
           ),
@@ -160,7 +198,7 @@ export async function refreshStreamOrigin(
   fetchable: FetchableOrigin,
   options: { drain?: boolean } = {},
 ): Promise<StreamRefresh> {
-  const config = await configuration();
+  const config = await configuration(database);
   const signal = AbortSignal.timeout(50_000);
   const updates: CommittedUpdate[] = [];
   const ids = { id: fetchable.feed.id, originId: fetchable.origin.id };
@@ -244,7 +282,7 @@ export async function startStreamWorker(
   shutdown: AbortSignal,
 ) {
   if (!env.BACKGROUND_REFRESH_ENABLED) return;
-  let configured: Awaited<ReturnType<typeof configuration>> | undefined;
+  let configured: StreamConfiguration | undefined;
   let retries = 0;
   while (!shutdown.aborted && !configured) {
     let operation = "origins";
@@ -256,7 +294,7 @@ export async function startStreamWorker(
         continue;
       }
       operation = "configuration";
-      configured = await configuration();
+      configured = await configuration(database);
     } catch (error) {
       createStreamReporter(
         normalizeService(env.ATPROTO_JETSTREAM_ENDPOINT),
@@ -266,9 +304,8 @@ export async function startStreamWorker(
     }
   }
   if (!configured) return;
-  const config = configured;
+  let config = configured;
   const owner = randomUUID();
-  const service = config.settings.service;
   // Only the instance consuming the stream drains its retries.
   const lease = { held: false };
 
@@ -285,12 +322,27 @@ export async function startStreamWorker(
       void unused;
     }
   }
+  const reportUnapplied = createRepeatedReport(
+    (error, operation) => config.transport.report(error, operation),
+    "event-apply",
+  );
+  /**
+   * An event one origin cannot store would otherwise end every connection at
+   * the same place. That origin leaves the stream's coverage and recovers at
+   * its next refresh, and the stream reads on. If it cannot be marked either,
+   * the connection ends before progress passes the event.
+   */
+  async function distrustUnapplied(originId: number, error: unknown) {
+    reportUnapplied(error);
+    await distrustOriginCoverage(database, [originId], new Date());
+  }
   const openIntake = () =>
     startStreamIntake({
       database,
       apply: (events: StreamEvent[]) =>
         acceptBatch(database, { events }, config.settings, {
           onOrigins: processOrigins,
+          onOriginFailure: distrustUnapplied,
         }),
       distrust: (originIds) =>
         distrustOriginCoverage(database, originIds, new Date()),
@@ -304,13 +356,19 @@ export async function startStreamWorker(
         .catch((error: unknown) => config.transport.report(error, "intake"));
       const checkpoint = intake.checkpoint();
       if (checkpoint !== undefined)
-        await saveCheckpoint(database, owner, checkpoint);
+        await saveCheckpoint(
+          database,
+          config.settings.service,
+          owner,
+          checkpoint,
+        );
     } catch (error) {
       config.transport.report(error, "checkpoint");
     }
   }
   /** A stale legacy cursor is a rejected one: resume at the tip and recover every origin. */
   async function trustedBoundary(signal: AbortSignal) {
+    const { service } = config.settings;
     const stored = await ensureStream(database, service);
     if (
       stored.seq !== null &&
@@ -319,6 +377,28 @@ export async function startStreamWorker(
       await declareStreamGap(database, owner, new Date());
     await establishBoundary(database, config, signal);
     return ensureStream(database, service);
+  }
+
+  /** A failed attempt may have met a checkpoint another worker moved. */
+  async function refollow() {
+    const service = await followedService(database);
+    if (service !== config.settings.service) config = configure(service);
+  }
+
+  /**
+   * Only the lease holder moves the checkpoint to the other protocol, as it
+   * connects, so differently configured instances cannot move it back and
+   * forth on every refresh.
+   */
+  async function settleProtocol() {
+    const current = config.settings.service;
+    const target = await connectionService(current);
+    if (target === current) return;
+    if (
+      !(await moveStreamProtocol(database, owner, current, target, new Date()))
+    )
+      throw new StreamFailure("connection-ownership");
+    config = configure(target);
   }
 
   /** A write the loop outlives: its failure is reported and the next connection redoes it. */
@@ -332,19 +412,34 @@ export async function startStreamWorker(
 
   async function consume() {
     let attempt = 0;
+    // An attempt that ended makes the next one a reconnect.
+    let reconnecting = false;
     while (!shutdown.aborted) {
       const connection = new AbortController();
       const signal = AbortSignal.any([shutdown, connection.signal]);
       let heartbeat: ReturnType<typeof setInterval> | undefined;
       let intake: StreamIntake | undefined;
       try {
-        lease.held = await claimStream(database, service, owner, new Date());
+        if (reconnecting) await refollow();
+        reconnecting = false;
+        lease.held = await claimStream(
+          database,
+          config.settings.service,
+          owner,
+          new Date(),
+        );
         if (!lease.held) {
           await delay(10_000, undefined, { signal });
           continue;
         }
         heartbeat = setInterval(() => {
-          void holdStream(database, owner, new Date(), intake?.checkpoint())
+          void holdStream(
+            database,
+            config.settings.service,
+            owner,
+            new Date(),
+            intake?.checkpoint(),
+          )
             .then((held) => {
               lease.held = held;
               if (!held) connection.abort();
@@ -364,6 +459,7 @@ export async function startStreamWorker(
           await delay(10_000, undefined, { signal });
           continue;
         }
+        await settleProtocol();
         const state = await trustedBoundary(signal);
         // The followed set loads once a connection opens, before its first
         // event, so attempts that never connect read nothing.
@@ -406,6 +502,7 @@ export async function startStreamWorker(
         }
         if (!signal.aborted) throw new StreamFailure("connection-closed");
       } catch (error) {
+        reconnecting = true;
         if (signal.aborted) continue;
         config.transport.report(error, "consumer");
         if (error instanceof StreamFailure && error.status === 400)

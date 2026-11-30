@@ -1,6 +1,12 @@
 import { resolveFeedSelection } from "./resolveSelection";
+import { FeedImportSkippedError } from "./importErrors";
+import { commitFeedImport, prepareFeedImport } from "./imports";
+import { readOriginEvidence } from "./revalidationEvidence";
+import type { PreparedFeedImport } from "./imports";
+import type { FeedDatabase } from "./origins";
 import type { db as defaultDatabase } from "~/server/db";
 import type { DiscoveredFeed } from "@serial/feed-discovery";
+import type { NewFeedDetails } from "~/server/rss/types";
 import {
   verifyContentCategoriesOwnedByUser,
   verifyViewsOwnedByUser,
@@ -14,6 +20,61 @@ import {
   requestSyncForFeedChange,
 } from "~/server/publication-sync/requests";
 import { wakeRequestedSync } from "~/server/publication-sync/wake";
+
+/** A source the check cannot read shares no articles, so it verifies nothing. */
+const readEvidenceOrNone: typeof readOriginEvidence = (origin, includeItems) =>
+  readOriginEvidence(origin, includeItems).catch(() => ({
+    origin,
+    itemUrls: new Set<string>(),
+  }));
+
+/**
+ * A publication Add found no RSS Feed for, because discovery ran out of time,
+ * could not read the site or found no declaration there, may still be one the
+ * reader follows by RSS. The import's check against their Feeds on the same
+ * site finds the one whose articles overlap, for the publication to join.
+ * Without exactly one, Add creates the Atmosphere-only Feed as it always has.
+ */
+async function prepareSameSiteJoin(
+  database: FeedDatabase,
+  userId: string,
+  details: NewFeedDetails,
+): Promise<PreparedFeedImport | undefined> {
+  if (details.origins.some((origin) => origin.kind !== "atproto"))
+    return undefined;
+  try {
+    const prepared = await prepareFeedImport(database, userId, details, {
+      readOriginEvidence: readEvidenceOrNone,
+    });
+    return prepared.target && prepared;
+  } catch (error) {
+    if (error instanceof FeedImportSkippedError) return undefined;
+    throw error;
+  }
+}
+
+/**
+ * Joins the Feed the same-site check found, checked again under the write
+ * lock as an import's is, or adds the Feed as Add always has.
+ */
+function addFeed(
+  transaction: FeedDatabase,
+  input: {
+    userId: string;
+    details: NewFeedDetails;
+    sameSiteJoin?: PreparedFeedImport;
+    isActive: boolean;
+  },
+) {
+  return input.sameSiteJoin
+    ? commitFeedImport(
+        transaction,
+        input.userId,
+        input.sameSiteJoin,
+        input.isActive,
+      )
+    : createOrReuseFeed(transaction, input);
+}
 
 export async function createFeedsForUser(input: {
   database: typeof defaultDatabase;
@@ -30,7 +91,16 @@ export async function createFeedsForUser(input: {
     input.selection,
   );
   if (!newFeedDetails.length) throw new Error("Unsupported feed URL");
+  // The same-site check reads sources, so it finishes before the write transaction begins.
+  const sameSiteJoins = await Promise.all(
+    newFeedDetails.map((details) =>
+      prepareSameSiteJoin(input.database, input.userId, details),
+    ),
+  );
 
+  // Read after the same-site check's source reads, so the budget describes the
+  // account just before the write rather than seconds earlier.
+  // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
   const { remainingSlots, maxActiveFeeds } = await getFeedsActivationBudget(
     input.database,
     input.userId,
@@ -61,12 +131,13 @@ export async function createFeedsForUser(input: {
     let newFeedCount = 0;
     const results = [];
     const changedFeeds = [];
-    for (const newFeed of newFeedDetails) {
+    for (const [index, newFeed] of newFeedDetails.entries()) {
       // Each lookup must see earlier inserts, and reused Feeds must not consume slots.
       // react-doctor-disable-next-line react-doctor/async-await-in-loop
-      const result = await createOrReuseFeed(transaction, {
+      const result = await addFeed(transaction, {
         userId: input.userId,
         details: newFeed,
+        sameSiteJoin: sameSiteJoins[index],
         isActive: newFeedCount < remainingSlots,
       });
       if (result.created || result.attached) changedFeeds.push(result.feed);

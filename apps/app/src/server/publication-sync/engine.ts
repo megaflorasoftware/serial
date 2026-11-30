@@ -19,6 +19,7 @@ import {
   renewSubscriptionSync,
   scheduleUnchangedSince,
   SubscriptionSyncChangedError,
+  SubscriptionWriteGrantError,
   syncClaimCondition,
 } from "./state";
 import type { SyncCheck, SyncCheckRow } from "./check";
@@ -91,7 +92,10 @@ const FETCH_CONCURRENCY = 4;
 /** A run starts no work after this. The next run continues at once. */
 const RUN_DEADLINE_MS = 60_000;
 
-/** The PDS did not take a subscription write. The write is still owed. */
+/**
+ * The PDS did not take a subscription write, or the grant no longer allows
+ * one. The write is still owed.
+ */
 class SubscriptionWriteError extends Error {}
 
 /** A lost claim ends the run as it always did; any other failure is the write's. */
@@ -100,6 +104,21 @@ async function writeSubscription<T>(write: () => Promise<T>) {
     return await write();
   } catch (error) {
     if (error instanceof SubscriptionSyncChangedError) throw error;
+    throw new SubscriptionWriteError("Subscription write failed", {
+      cause: error,
+    });
+  }
+}
+
+/**
+ * The check before a write. Only a grant without write is the write's
+ * failure; a lost claim or a failed read keeps its own handling.
+ */
+async function checkWriteGrant(check: () => Promise<void>) {
+  try {
+    await check();
+  } catch (error) {
+    if (!(error instanceof SubscriptionWriteGrantError)) throw error;
     throw new SubscriptionWriteError("Subscription write failed", {
       cause: error,
     });
@@ -364,13 +383,12 @@ async function syncInRun(input: SyncInput): Promise<PublicationSyncResult> {
   }
   const connection = await claimSubscriptionSync(database, userId);
   if (!connection) return { ...counts, status: "busy" };
+  /** A write needs the claim and a grant that still covers writing. */
+  const authorizeWrite = () =>
+    assertSubscriptionSyncCurrent(database, connection, true);
   const store =
     input.dependencies?.store ??
-    createPublicSubscriptionStore({
-      did: connection.did,
-      authorizeWrite: () =>
-        assertSubscriptionSyncCurrent(database, connection, true),
-    });
+    createPublicSubscriptionStore({ did: connection.did, authorizeWrite });
   let retryAt = null as Date | null;
   const retryAfter = (next: Date) => {
     retryAt = earliest(retryAt, next);
@@ -427,6 +445,11 @@ async function syncInRun(input: SyncInput): Promise<PublicationSyncResult> {
   let observedCompleteSnapshot = true;
   /** Feeds found that still wait for a first fetch the run had no time for. */
   let fetchesLeft = false;
+  /**
+   * The repository moved after the run verified its listing, so a record
+   * missing from it may be back. Local deletes wait for the next check.
+   */
+  let listingMoved = false;
   /**
    * Ends finding's waits for discovery once the run is out of time or done
    * finding, so a wait the run gave up on never takes a slot later.
@@ -515,6 +538,14 @@ async function syncInRun(input: SyncInput): Promise<PublicationSyncResult> {
       throw new Error(
         "Atmosphere subscriptions changed while reading them. Try syncing again.",
       );
+    /**
+     * The verified listing still proves a record gone right before a local
+     * delete. Once the revision has moved, no later delete asks again.
+     */
+    const listingStillStands = async () => {
+      listingMoved ||= (await store.latestRev()) !== rev;
+      return !listingMoved;
+    };
     const remoteByPublication = groupByPublication(remote);
     const previousByPublication = groupByPublication(previous);
     const localByPublication = new Map<string, number>();
@@ -689,6 +720,10 @@ async function syncInRun(input: SyncInput): Promise<PublicationSyncResult> {
         mustReconcile = true;
         return false;
       }
+      // Nor does one the repository has moved past, since the user may have
+      // subscribed again. Nothing failed: the next check lists again.
+      if (action === "remove-local" && !(await listingStillStands()))
+        return false;
       try {
         // Most refreshes reach this fast path: no per-publication SQL or network calls.
         if (
@@ -715,7 +750,9 @@ async function syncInRun(input: SyncInput): Promise<PublicationSyncResult> {
         await renewSubscriptionSync(database, connection);
         if (found && "error" in found) throw found.error;
         if (writesRecord) {
-          await assertSubscriptionSyncCurrent(database, connection, true);
+          // A grant without write fails the write as a refusal does, so the
+          // checks in between stay idle while it waits.
+          await checkWriteGrant(authorizeWrite);
           // A Feed may have been deleted while reading the PDS listing.
           const current = await database
             .select({ id: feedOrigins.feedId })
@@ -739,7 +776,7 @@ async function syncInRun(input: SyncInput): Promise<PublicationSyncResult> {
             for (const record of records) {
               // Recheck the grant after each delete before authorizing the next.
               // react-doctor-disable-next-line react-doctor/async-await-in-loop
-              await assertSubscriptionSyncCurrent(database, connection, true);
+              await checkWriteGrant(authorizeWrite);
               // Each delete uses the current grant and the previous observed CID.
               // react-doctor-disable-next-line react-doctor/async-await-in-loop
               await writeSubscription(() => store.remove(record));
@@ -926,7 +963,11 @@ async function syncInRun(input: SyncInput): Promise<PublicationSyncResult> {
     // nothing left but retries waiting for their time. An invalid record is
     // part of that snapshot: the same revision yields it again.
     const finishedRev =
-      mustReconcile || !observedCompleteSnapshot || wroteRecords || fetchesLeft
+      mustReconcile ||
+      !observedCompleteSnapshot ||
+      wroteRecords ||
+      fetchesLeft ||
+      listingMoved
         ? null
         : rev;
     // The digest describes the listing at the stored revision and means

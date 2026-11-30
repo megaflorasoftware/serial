@@ -6,12 +6,13 @@ import { newRssFeedDetails } from "../types";
 import { readFeedHttp } from "../feedHttp";
 import { boundFeedItems } from "../feedBounds";
 import { FeedParseError, parseSyndicationFeed } from "../syndication";
-import { withLegacyInputs } from "../legacyItemHash";
+import { readLegacyInputs } from "../legacyItemHash";
 import type {
   ConditionalHeaders,
   FeedFetchMetadata,
   FeedFetchResult,
   FetchableOrigin,
+  LegacyItemInputs,
   NewFeedDetails,
 } from "../types";
 import { captureException, logError, logWarning } from "~/server/logger";
@@ -35,6 +36,27 @@ export async function getWebsiteFeedIfMatches(
     siteUrl: data.siteUrl,
     description: data.description,
   });
+}
+
+/**
+ * Reads the document the previous way for a Feed served another reader's
+ * parsed feed, which keeps no document: the Feed fetches it. A document that
+ * cannot be fetched or read gives no reading, and its legacy items wait for a
+ * fetch that can read it.
+ */
+export async function fetchLegacyInputs(
+  locator: string,
+): Promise<Map<string, LegacyItemInputs> | null> {
+  try {
+    const response = await readFeedHttp(locator);
+    if (!response.ok) return null;
+    return await readLegacyInputs(
+      response.text,
+      parseSyndicationFeed(response.text, locator).items,
+    );
+  } catch {
+    return null;
+  }
 }
 
 export async function fetchWebsiteFeedData(
@@ -63,9 +85,6 @@ export async function fetchWebsiteFeedData(
       ...parseHttpHeaders(feedResponse),
       ...data.fetchMetadata,
     };
-    const items = boundFeedItems(
-      await withLegacyInputs(feedResponse.text, data.items),
-    );
 
     return {
       id: feed.id,
@@ -73,8 +92,9 @@ export async function fetchWebsiteFeedData(
       imageUrl: data.imageUrl,
       description: data.description,
       url: data.siteUrl ?? new URL(origin.locator).origin,
-      items,
+      items: boundFeedItems(data.items),
       fetchMetadata,
+      legacyReading: () => readLegacyInputs(feedResponse.text, data.items),
     };
   } catch (e) {
     if (e instanceof FeedParseError) {

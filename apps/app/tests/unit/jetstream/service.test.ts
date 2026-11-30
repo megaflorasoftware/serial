@@ -17,13 +17,21 @@ import {
   feeds,
   user,
 } from "~/server/db/schema";
-import { StreamFailure } from "~/server/jetstream/protocol";
-import { declareStreamGap, disconnectStream } from "~/server/jetstream/store";
+import {
+  CheckpointHostError,
+  StreamFailure,
+} from "~/server/jetstream/protocol";
+import {
+  declareStreamGap,
+  disconnectStream,
+  distrustOriginCoverage,
+} from "~/server/jetstream/store";
 import { resolveStreamService } from "~/server/jetstream/endpoint";
 import { refreshUserFeeds } from "~/server/rss/refreshUserFeeds";
 import { STREAM_HOST_RECHECK_MS } from "~/server/rss/fetchFeeds";
 import { publisher } from "~/server/api/publisher";
 import { captureException } from "~/server/logger";
+import { errorChain } from "~/server/errorChain";
 
 const state = vi.hoisted(() => ({
   transport: undefined as StreamTransport | undefined,
@@ -43,6 +51,7 @@ vi.mock("~/server/jetstream/store", async (original) => {
     ...actual,
     declareStreamGap: vi.fn(actual.declareStreamGap),
     disconnectStream: vi.fn(actual.disconnectStream),
+    distrustOriginCoverage: vi.fn(actual.distrustOriginCoverage),
   };
 });
 vi.mock("~/server/jetstream/transport", () => ({
@@ -873,6 +882,231 @@ it("follows a Publication created mid-stream and replays every event it skipped,
     ).toHaveLength(2);
     expect((await database.select().from(atprotoStreamState))[0]?.seq).toBe(
       "4",
+    );
+  } finally {
+    shutdown.abort();
+  }
+});
+
+/** A live, covered origin following `did`, on a schedule six hours out. */
+async function coveredOrigin(
+  database: NonNullable<typeof fixture>["database"],
+  service: string,
+  did: string,
+) {
+  const locator = `at://${did}/site.standard.publication/site`;
+  const feed = await insertFeedWithOrigins(database, {
+    userId: "reader",
+    isActive: true,
+    details: {
+      name: did,
+      platform: "website",
+      imageUrl: "",
+      origins: [{ kind: "atproto", locator }],
+    },
+  });
+  const originId = feed.origins[0]!.id;
+  await database
+    .update(feedOriginAtproto)
+    .set({
+      initialized: true,
+      streamService: service,
+      streamSeq: "1",
+      streamMode: "live",
+      publicationRecord: {
+        uri: locator,
+        cid: "pub",
+        value: { name: did, url: "https://example.com" },
+      },
+      // Keep document processing, and its network calls, out of this test.
+      repositoryActive: false,
+    })
+    .where(eq(feedOriginAtproto.originId, originId));
+  await database
+    .update(feedOrigins)
+    .set({ nextFetchAt: new Date(Date.now() + 6 * 60 * 60 * 1000) })
+    .where(eq(feedOrigins.id, originId));
+  return originId;
+}
+
+/**
+ * Two covered origins and a stream that delivers an event for each, then
+ * another for Bob's. Every write of a document for Alice's origin is refused.
+ */
+async function streamWithUnwritableOrigin() {
+  fixture = await createBookmarkTestDatabase();
+  const database = fixture.database;
+  const service = "https://jetstream.example.com";
+  const shutdown = new AbortController();
+  const now = new Date();
+  await database.insert(user).values({
+    id: "reader",
+    name: "Reader",
+    email: "reader@example.com",
+    emailVerified: true,
+    createdAt: now,
+    updatedAt: now,
+  });
+  const alice = await coveredOrigin(database, service, "did:plc:alice");
+  await coveredOrigin(database, service, "did:plc:bob");
+  await database
+    .insert(atprotoStreamState)
+    .values({ id: "primary", service, seq: "1" });
+  // A lasting, non-busy write failure on one origin's documents: every
+  // attempt to stage anything for Alice's origin is refused the same way.
+  await fixture.client.execute(`
+    CREATE TRIGGER refuse_alice BEFORE INSERT ON serial_feed_origin_atproto_document
+    WHEN NEW.origin_id = ${alice}
+    BEGIN SELECT RAISE(ABORT, 'refused for this origin'); END
+  `);
+  const resumedFrom: Array<number | undefined> = [];
+  const report = vi.fn();
+  state.transport = {
+    service,
+    hasReplay: false,
+    recover: vi.fn(),
+    tip: vi.fn(async () => 1),
+    report,
+    async *stream(after, _signal, _dids, onOpen) {
+      resumedFrom.push(after);
+      // Bound the reconnect loop a connection that keeps failing falls into.
+      if (resumedFrom.length > 3) {
+        shutdown.abort();
+        return;
+      }
+      await onOpen?.();
+      yield {
+        events: [
+          documentEvent(2, "did:plc:alice", "poison"),
+          documentEvent(3, "did:plc:bob", "b"),
+        ],
+        lastCursor: 3,
+      };
+      yield { events: [documentEvent(4, "did:plc:bob", "c")], lastCursor: 4 };
+      shutdown.abort();
+    },
+  };
+  const reported = (operation: string) =>
+    report.mock.calls
+      .filter(([, reportedOperation]) => reportedOperation === operation)
+      .map(([error]) => error as unknown);
+  return { database, alice, shutdown, resumedFrom, reported };
+}
+
+it("reads past an event one origin can never store, without holding back other origins or the checkpoint", async () => {
+  const { database, alice, shutdown, resumedFrom, reported } =
+    await streamWithUnwritableOrigin();
+  try {
+    await startStreamWorker(database, shutdown.signal);
+    expect({
+      // Bob's events, in the same batch and the next one, are applied.
+      documents: (await database.select().from(feedOriginAtprotoDocuments))
+        .map(
+          (document) =>
+            `${document.uri.split("/").at(-1)}@${document.eventSeq}`,
+        )
+        .sort(),
+      // The stream reads on in one connection, without failing it...
+      resumedFrom,
+      connectionFailures: reported("consumer").map((error) =>
+        errorChain(error)
+          .map((entry) => (entry as { code?: string }).code)
+          .find(Boolean),
+      ),
+      // ...and saves a position past the event.
+      checkpoint: (await database.select().from(atprotoStreamState))[0]!.seq,
+    }).toEqual({
+      documents: ["b@3", "c@4"],
+      resumedFrom: [1],
+      connectionFailures: [],
+      checkpoint: "4",
+    });
+    expect(reported("event-apply")).toHaveLength(1);
+    // Alice's origin leaves the stream's coverage and refreshes now.
+    const aliceSchedule = (await database
+      .select()
+      .from(feedOrigins)
+      .where(eq(feedOrigins.id, alice))
+      .get())!;
+    expect(aliceSchedule.nextFetchAt!.getTime()).toBeLessThanOrEqual(
+      Date.now(),
+    );
+  } finally {
+    shutdown.abort();
+  }
+});
+
+it("ends the connection before passing an event whose origin cannot be sent through recovery", async () => {
+  const { database, shutdown, resumedFrom, reported } =
+    await streamWithUnwritableOrigin();
+  vi.mocked(distrustOriginCoverage).mockRejectedValueOnce(
+    new Error("database unavailable"),
+  );
+  try {
+    await startStreamWorker(database, shutdown.signal);
+    // The first connection fails at the event and saves nothing past it.
+    // The next one marks the origin and reads on.
+    expect(resumedFrom).toEqual([1, 1]);
+    expect(reported("consumer")).toHaveLength(1);
+    expect((await database.select().from(atprotoStreamState))[0]?.seq).toBe(
+      "4",
+    );
+  } finally {
+    shutdown.abort();
+  }
+});
+
+it("ends the connection at an origin that follows another service instead of passing over it", async () => {
+  fixture = await createBookmarkTestDatabase();
+  const database = fixture.database;
+  const service = "https://jetstream.example.com";
+  const shutdown = new AbortController();
+  const now = new Date();
+  await database.insert(user).values({
+    id: "reader",
+    name: "Reader",
+    email: "reader@example.com",
+    emailVerified: true,
+    createdAt: now,
+    updatedAt: now,
+  });
+  // The checkpoint moved on; this origin still names the old service.
+  await coveredOrigin(database, `${service}/subscribe`, "did:plc:alice");
+  await database
+    .insert(atprotoStreamState)
+    .values({ id: "primary", service, seq: "1" });
+  const resumedFrom: Array<number | undefined> = [];
+  const report = vi.fn();
+  state.transport = {
+    service,
+    hasReplay: false,
+    recover: vi.fn(),
+    tip: vi.fn(async () => 1),
+    report,
+    async *stream(after, _signal, _dids, onOpen) {
+      resumedFrom.push(after);
+      if (resumedFrom.length > 1) {
+        shutdown.abort();
+        return;
+      }
+      await onOpen?.();
+      yield {
+        events: [documentEvent(2, "did:plc:alice", "post")],
+        lastCursor: 2,
+      };
+    },
+  };
+  try {
+    await startStreamWorker(database, shutdown.signal);
+    const reported = (operation: string) =>
+      report.mock.calls
+        .filter(([, reportedOperation]) => reportedOperation === operation)
+        .map(([error]) => error as unknown);
+    expect(reported("consumer")).toEqual([expect.any(CheckpointHostError)]);
+    expect(reported("event-apply")).toEqual([]);
+    expect(resumedFrom).toEqual([1, 1]);
+    expect((await database.select().from(atprotoStreamState))[0]?.seq).toBe(
+      "1",
     );
   } finally {
     shutdown.abort();

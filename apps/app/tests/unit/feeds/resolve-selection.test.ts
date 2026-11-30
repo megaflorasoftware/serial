@@ -8,7 +8,7 @@ import {
 } from "~/server/feeds/resolveSelection";
 import {
   discoverFeedOriginsForImport,
-  discoverFeeds,
+  discoverFeedsForAdd,
 } from "~/server/feeds/discovery";
 import { resolvePublication } from "~/server/feeds/publications";
 import {
@@ -20,7 +20,7 @@ import { fetchNewFeedDetails } from "~/server/rss/fetchFeeds";
 import { newRssFeedDetails } from "~/server/rss/types";
 
 vi.mock("~/server/feeds/discovery", () => ({
-  discoverFeeds: vi.fn(),
+  discoverFeedsForAdd: vi.fn(),
   discoverFeedOriginsForImport: vi.fn(),
 }));
 vi.mock("~/server/feeds/publications", async (original) => ({
@@ -66,7 +66,7 @@ const selection = (rssUrl: string): DiscoveredFeed => ({
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(resolvePublication).mockResolvedValue(publication);
-  vi.mocked(discoverFeeds).mockResolvedValue([]);
+  vi.mocked(discoverFeedsForAdd).mockResolvedValue([]);
   vi.mocked(discoverFeedOriginsForImport).mockResolvedValue({
     rows: [],
     read: discoveryRead,
@@ -123,7 +123,7 @@ describe("resolving a selected publication", () => {
 
   it("reuses Atmosphere discovery when it verifies RSS alternates", async () => {
     const rssUrl = "https://example.com/feed.xml";
-    vi.mocked(discoverFeeds).mockResolvedValue([
+    vi.mocked(discoverFeedsForAdd).mockResolvedValue([
       {
         url: rssUrl,
         title: "Example feed",
@@ -153,7 +153,7 @@ describe("resolving a selected publication", () => {
       origins: [{ kind: "atproto", locator: publicationUri }],
     });
 
-    expect(discoverFeeds).toHaveBeenCalledOnce();
+    expect(discoverFeedsForAdd).toHaveBeenCalledOnce();
     expect(
       resolved?.origins.find((origin) => origin.kind === "rss")
         ?.alternateLocators,
@@ -162,7 +162,7 @@ describe("resolving a selected publication", () => {
 
   it("retains legacy URL-only Atmosphere discovery", async () => {
     vi.mocked(fetchNewFeedDetails).mockResolvedValue([]);
-    vi.mocked(discoverFeeds).mockResolvedValue([
+    vi.mocked(discoverFeedsForAdd).mockResolvedValue([
       {
         url: publication.siteUrl,
         siteUrl: publication.siteUrl,

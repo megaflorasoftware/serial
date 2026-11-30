@@ -1,4 +1,15 @@
-import { and, asc, eq, gt, inArray, isNull, lt, or, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  eq,
+  gt,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  or,
+  sql,
+} from "drizzle-orm";
 import {
   documentBelongsToPublication,
   parseDocumentRecord,
@@ -31,6 +42,7 @@ import type { PlanConfig } from "../subscriptions/plans";
 import type { StreamBatch, StreamEvent } from "./protocol";
 import type { FeedDatabase } from "../feeds/origins";
 import type { db } from "../db";
+import { jetstreamHost } from "~/lib/jetstream-endpoint";
 
 export const ORIGIN_PAGE_SIZE = 50;
 export type StreamDatabase = typeof db;
@@ -123,6 +135,76 @@ export async function ensureStream(database: StreamDatabase, service: string) {
   if (state.service !== normalized) throw new CheckpointHostError();
   return state;
 }
+
+/**
+ * The lease holder moves the stream to the other protocol on its host. No
+ * position the old one gave can be read on the new one, so every one is
+ * dropped: the checkpoint resumes at the new tip, as after a gap, and each
+ * origin the stream touched scans its repository again. The covered origins
+ * become due so that happens at their next refresh. Every origin's recovery
+ * claim ends, so an attempt still on the old protocol writes nothing more.
+ * False when the owner no longer holds the lease or the stream moved first.
+ */
+export async function moveStreamProtocol(
+  database: StreamDatabase,
+  owner: string,
+  from: string,
+  to: string,
+  now: Date,
+) {
+  if (jetstreamHost(from) !== jetstreamHost(to))
+    throw new CheckpointHostError();
+  return runDatabaseWrite(database, () =>
+    database.transaction(
+      async (tx) => {
+        const moved = await tx
+          .update(atprotoStreamState)
+          .set({
+            service: to,
+            generation: sql`${atprotoStreamState.generation} + 1`,
+            connected: false,
+            seq: null,
+          })
+          .where(
+            and(streamOwnedBy(owner), eq(atprotoStreamState.service, from)),
+          )
+          .returning({ id: atprotoStreamState.id });
+        if (!moved.length) return false;
+        await makeStreamOriginsDue(tx, now);
+        await tx
+          .update(feedOriginAtproto)
+          .set({
+            streamService: to,
+            streamSeq: null,
+            streamMode: "direct",
+            publicationSeq: null,
+            accountSeq: null,
+            repositorySeq: null,
+            identitySeq: null,
+            workOwner: null,
+            workUntil: null,
+          })
+          .where(isNotNull(feedOriginAtproto.streamService));
+        await tx
+          .update(feedOriginAtprotoDocuments)
+          .set({ eventSeq: null })
+          .where(isNotNull(feedOriginAtprotoDocuments.eventSeq));
+        return true;
+      },
+      { behavior: "immediate" },
+    ),
+  );
+}
+
+/** The service the checkpoint follows, once there is one. */
+export async function storedStreamService(database: StreamDatabase) {
+  const row = await database
+    .select({ service: atprotoStreamState.service })
+    .from(atprotoStreamState)
+    .where(eq(atprotoStreamState.id, "primary"))
+    .get();
+  return row?.service;
+}
 /** The stored checkpoint moved forward to `checkpoint`; it never moves back. */
 function advancedCheckpoint(checkpoint: number) {
   return sql`case when ${atprotoStreamState.seq} is null or cast(${atprotoStreamState.seq} as integer) <= ${checkpoint} then ${String(checkpoint)} else ${atprotoStreamState.seq} end`;
@@ -130,10 +212,12 @@ function advancedCheckpoint(checkpoint: number) {
 
 /**
  * Takes or renews the lease. The worker's checkpoint rides along, so saving
- * progress costs no statement of its own.
+ * progress costs no statement of its own. A worker that follows another
+ * service than the checkpoint, after it moved protocol, holds nothing.
  */
 export async function holdStream(
   database: StreamDatabase,
+  service: string,
   owner: string,
   now: Date,
   checkpoint?: number,
@@ -151,6 +235,7 @@ export async function holdStream(
       .where(
         and(
           eq(atprotoStreamState.id, "primary"),
+          eq(atprotoStreamState.service, normalizeService(service)),
           or(
             isNull(atprotoStreamState.leaseUntil),
             lt(atprotoStreamState.leaseUntil, now),
@@ -169,7 +254,7 @@ export async function claimStream(
   now: Date,
 ) {
   await ensureStream(database, service);
-  return holdStream(database, owner, now);
+  return holdStream(database, service, owner, now);
 }
 
 const currentStreamGeneration = sql`(select ${atprotoStreamState.generation} from ${atprotoStreamState} where ${atprotoStreamState.id} = 'primary')`;
@@ -205,6 +290,7 @@ function streamOwnedBy(owner: string) {
 /** Saves the owner's progress without extending its lease, as a connection ends. */
 export async function saveCheckpoint(
   database: StreamDatabase,
+  service: string,
   owner: string,
   checkpoint: number,
 ) {
@@ -212,7 +298,12 @@ export async function saveCheckpoint(
     database
       .update(atprotoStreamState)
       .set({ seq: advancedCheckpoint(checkpoint) })
-      .where(streamOwnedBy(owner)),
+      .where(
+        and(
+          streamOwnedBy(owner),
+          eq(atprotoStreamState.service, normalizeService(service)),
+        ),
+      ),
   );
 }
 
@@ -819,6 +910,12 @@ export async function acceptBatch(
     originId?: number;
     manual?: boolean;
     onOrigins?: (originIds: number[]) => Promise<void>;
+    /**
+     * Hears an origin the event could not be applied to, and the batch reads
+     * on. Without it that failure ends the batch, as a checkpoint on another
+     * service always does.
+     */
+    onOriginFailure?: (originId: number, error: unknown) => Promise<void>;
   } = {},
 ) {
   for (const event of batch.events) {
@@ -858,15 +955,23 @@ export async function acceptBatch(
           plan = planFor(row, settings);
           plans.set(row.account.id, plan);
         }
-        await acceptOriginEvent(
-          database,
-          row.origin.id,
-          event,
-          await plan,
-          settings,
-          options.originId !== undefined,
-          Boolean(options.manual),
-        );
+        try {
+          await acceptOriginEvent(
+            database,
+            row.origin.id,
+            event,
+            await plan,
+            settings,
+            options.originId !== undefined,
+            Boolean(options.manual),
+          );
+        } catch (error) {
+          // An origin on another service means this reader follows a stream
+          // that moved; that is no single origin's failure.
+          if (!options.onOriginFailure || error instanceof CheckpointHostError)
+            throw error;
+          await options.onOriginFailure(row.origin.id, error);
+        }
       }
       await options.onOrigins?.(rows.map((row) => row.origin.id));
       after = rows.at(-1)!.origin.id;

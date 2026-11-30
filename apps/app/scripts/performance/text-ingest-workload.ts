@@ -53,10 +53,17 @@ export async function createTextIngestWorkload(
     Array.from({ length: size }, (_, index) => item(index, index < changed));
   let pages = 0;
   const ingest = (items: RSSContent[]) =>
-    ingestRssItems(database, feed!, items, () => {
-      pages++;
-      return Promise.reject(new Error("A settled item fetched its page"));
-    });
+    ingestRssItems(
+      database,
+      feed!,
+      items,
+      () =>
+        Promise.reject(new Error("An observed item read the previous parser")),
+      () => {
+        pages++;
+        return Promise.reject(new Error("A settled item fetched its page"));
+      },
+    );
   await ingest(document(0));
   return {
     get pages() {
