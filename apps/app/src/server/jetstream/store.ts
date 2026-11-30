@@ -42,7 +42,7 @@ import type { PlanConfig } from "../subscriptions/plans";
 import type { StreamBatch, StreamEvent } from "./protocol";
 import type { FeedDatabase } from "../feeds/origins";
 import type { db } from "../db";
-import { isLegacyJetstream, jetstreamHost } from "~/lib/jetstream-endpoint";
+import { jetstreamHost } from "~/lib/jetstream-endpoint";
 
 export const ORIGIN_PAGE_SIZE = 50;
 export type StreamDatabase = typeof db;
@@ -119,34 +119,42 @@ export function eligible(
     manual,
   });
 }
-/**
- * The service a checkpoint on `stored` follows once this process resolved
- * `service`. Another host is refused. On the same host a v1 answer leaves the
- * checkpoint's protocol in place, since one misrouted probe gives it too. A
- * configuration that names v1, or a probe that found v2, moves it.
- */
-function followedService(stored: string, service: string, named: boolean) {
-  if (stored === service) return stored;
-  if (jetstreamHost(stored) !== jetstreamHost(service))
-    throw new CheckpointHostError();
-  return isLegacyJetstream(service) && !named ? stored : service;
+export async function ensureStream(database: StreamDatabase, service: string) {
+  const normalized = normalizeService(service);
+  await runDatabaseWrite(database, () =>
+    database
+      .insert(atprotoStreamState)
+      .values({ id: "primary", service: normalized })
+      .onConflictDoNothing(),
+  );
+  const state = (await database
+    .select()
+    .from(atprotoStreamState)
+    .where(eq(atprotoStreamState.id, "primary"))
+    .get())!;
+  if (state.service !== normalized) throw new CheckpointHostError();
+  return state;
 }
 
 /**
- * The stream moves to the other protocol on its host. No position the old
- * one gave can be read on the new one, so every one is dropped: the
- * checkpoint resumes at the new tip, as after a gap, and each origin the
- * stream touched scans its repository again. The covered origins become due
- * so that happens at their next refresh. Every origin's recovery claim
- * ends, so an attempt still on the old protocol writes nothing more.
+ * The lease holder moves the stream to the other protocol on its host. No
+ * position the old one gave can be read on the new one, so every one is
+ * dropped: the checkpoint resumes at the new tip, as after a gap, and each
+ * origin the stream touched scans its repository again. The covered origins
+ * become due so that happens at their next refresh. Every origin's recovery
+ * claim ends, so an attempt still on the old protocol writes nothing more.
+ * False when the owner no longer holds the lease or the stream moved first.
  */
-async function switchStreamProtocol(
+export async function moveStreamProtocol(
   database: StreamDatabase,
+  owner: string,
   from: string,
   to: string,
   now: Date,
 ) {
-  await runDatabaseWrite(database, () =>
+  if (jetstreamHost(from) !== jetstreamHost(to))
+    throw new CheckpointHostError();
+  return runDatabaseWrite(database, () =>
     database.transaction(
       async (tx) => {
         const moved = await tx
@@ -158,13 +166,10 @@ async function switchStreamProtocol(
             seq: null,
           })
           .where(
-            and(
-              eq(atprotoStreamState.id, "primary"),
-              eq(atprotoStreamState.service, from),
-            ),
+            and(streamOwnedBy(owner), eq(atprotoStreamState.service, from)),
           )
           .returning({ id: atprotoStreamState.id });
-        if (!moved.length) return;
+        if (!moved.length) return false;
         await makeStreamOriginsDue(tx, now);
         await tx
           .update(feedOriginAtproto)
@@ -184,48 +189,11 @@ async function switchStreamProtocol(
           .update(feedOriginAtprotoDocuments)
           .set({ eventSeq: null })
           .where(isNotNull(feedOriginAtprotoDocuments.eventSeq));
+        return true;
       },
       { behavior: "immediate" },
     ),
   );
-}
-
-/**
- * Reads the checkpoint, creating it for `service` on first use, and moves it
- * to the other protocol when `followedService` says so. `named` is whether
- * the configuration names v1.
- */
-export async function followStream(
-  database: StreamDatabase,
-  service: string,
-  named = false,
-): Promise<StreamState> {
-  const normalized = normalizeService(service);
-  await runDatabaseWrite(database, () =>
-    database
-      .insert(atprotoStreamState)
-      .values({ id: "primary", service: normalized })
-      .onConflictDoNothing(),
-  );
-  const read = async () =>
-    (await database
-      .select()
-      .from(atprotoStreamState)
-      .where(eq(atprotoStreamState.id, "primary"))
-      .get())!;
-  const state = await read();
-  const followed = followedService(state.service, normalized, named);
-  if (followed === state.service) return state;
-  await switchStreamProtocol(database, state.service, followed, new Date());
-  return read();
-}
-
-/** The checkpoint, which must follow `service`. */
-export async function ensureStream(database: StreamDatabase, service: string) {
-  const state = await followStream(database, service);
-  if (state.service !== normalizeService(service))
-    throw new CheckpointHostError();
-  return state;
 }
 
 /** The service the checkpoint follows, once there is one. */
@@ -944,7 +912,8 @@ export async function acceptBatch(
     onOrigins?: (originIds: number[]) => Promise<void>;
     /**
      * Hears an origin the event could not be applied to, and the batch reads
-     * on. Without it that failure ends the batch.
+     * on. Without it that failure ends the batch, as a checkpoint on another
+     * service always does.
      */
     onOriginFailure?: (originId: number, error: unknown) => Promise<void>;
   } = {},
@@ -997,7 +966,10 @@ export async function acceptBatch(
             Boolean(options.manual),
           );
         } catch (error) {
-          if (!options.onOriginFailure) throw error;
+          // An origin on another service means this reader follows a stream
+          // that moved; that is no single origin's failure.
+          if (!options.onOriginFailure || error instanceof CheckpointHostError)
+            throw error;
           await options.onOriginFailure(row.origin.id, error);
         }
       }

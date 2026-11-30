@@ -13,8 +13,8 @@ import {
   disconnectStream,
   distrustOriginCoverage,
   ensureStream,
-  followStream,
   holdStream,
+  moveStreamProtocol,
   saveCheckpoint,
   storedStreamService,
 } from "./store";
@@ -25,7 +25,7 @@ import { sweepReferenceSnapshots } from "./reference-snapshots";
 import { createStreamTransport, retryStream } from "./transport";
 import { normalizeService, sequence, StreamFailure } from "./protocol";
 import { createRepeatedReport, createStreamReporter } from "./report";
-import { resolveStreamService } from "./endpoint";
+import { acceptsV2, resolveStreamService } from "./endpoint";
 import { startStreamIntake } from "./intake";
 import { hostUnreachable } from "./reachability";
 import type { RecoveryOutcome } from "./recovery";
@@ -63,29 +63,33 @@ export function legacyResumeLeavesGap(
 }
 
 /**
- * The configured host, on the protocol its checkpoint follows. A
- * configuration that names `/subscribe` is v1; otherwise a probe asks. A v2
- * answer moves a v1 checkpoint once the stream reads it. A v1 answer, or no
- * answer, leaves the protocol the checkpoint holds in place.
+ * The service refreshes, recovery and a lease claim follow: the checkpoint's
+ * own on the configured host, so they never probe and never move it. Only
+ * before there is a checkpoint does the configuration decide, with a probe
+ * unless it names `/subscribe`.
  */
-async function streamService(database: StreamDatabase) {
+async function followedService(database: StreamDatabase) {
   const endpoint = normalizeService(env.ATPROTO_JETSTREAM_ENDPOINT);
-  let answer: string;
-  try {
-    answer = await resolveStreamService(endpoint);
-  } catch (error) {
-    const stored = await storedStreamService(database);
-    if (!stored || jetstreamHost(stored) !== jetstreamHost(endpoint))
-      throw error;
-    return stored;
-  }
-  if (!isLegacyJetstream(answer)) return answer;
-  const state = await followStream(
-    database,
-    answer,
-    isLegacyJetstream(endpoint),
-  );
-  return state.service;
+  const stored = await storedStreamService(database);
+  // Another host's checkpoint is refused when the stream next reads it.
+  if (stored !== undefined)
+    return jetstreamHost(stored) === jetstreamHost(endpoint)
+      ? stored
+      : endpoint;
+  return resolveStreamService(endpoint);
+}
+
+/**
+ * The protocol the lease holder connects with. A configuration that names
+ * `/subscribe` moves a v2 checkpoint to v1, and a v2 endpoint that opens a
+ * connection moves a v1 checkpoint to v2. Any other probe answer, or none,
+ * leaves the checkpoint's protocol in place; a v2 checkpoint asks nothing.
+ */
+async function connectionService(stored: string) {
+  const endpoint = normalizeService(env.ATPROTO_JETSTREAM_ENDPOINT);
+  if (isLegacyJetstream(endpoint)) return endpoint;
+  if (!isLegacyJetstream(stored)) return stored;
+  return (await acceptsV2(endpoint).catch(() => false)) ? endpoint : stored;
 }
 
 function configure(service: string) {
@@ -104,7 +108,7 @@ function configure(service: string) {
 type StreamConfiguration = ReturnType<typeof configure>;
 
 async function configuration(database: StreamDatabase) {
-  return configure(await streamService(database));
+  return configure(await followedService(database));
 }
 
 export async function publishStreamUpdate(update: CommittedUpdate) {
@@ -375,13 +379,26 @@ export async function startStreamWorker(
     return ensureStream(database, service);
   }
 
-  /**
-   * A v1 answer holds only until the next reconnect, since one misrouted
-   * probe gives it too. A v2 answer is remembered and costs nothing here.
-   */
-  async function reconfigure() {
-    const service = await streamService(database);
+  /** A failed attempt may have met a checkpoint another worker moved. */
+  async function refollow() {
+    const service = await followedService(database);
     if (service !== config.settings.service) config = configure(service);
+  }
+
+  /**
+   * Only the lease holder moves the checkpoint to the other protocol, as it
+   * connects, so differently configured instances cannot move it back and
+   * forth on every refresh.
+   */
+  async function settleProtocol() {
+    const current = config.settings.service;
+    const target = await connectionService(current);
+    if (target === current) return;
+    if (
+      !(await moveStreamProtocol(database, owner, current, target, new Date()))
+    )
+      throw new StreamFailure("connection-ownership");
+    config = configure(target);
   }
 
   /** A write the loop outlives: its failure is reported and the next connection redoes it. */
@@ -403,7 +420,7 @@ export async function startStreamWorker(
       let heartbeat: ReturnType<typeof setInterval> | undefined;
       let intake: StreamIntake | undefined;
       try {
-        if (reconnecting) await reconfigure();
+        if (reconnecting) await refollow();
         reconnecting = false;
         lease.held = await claimStream(
           database,
@@ -442,6 +459,7 @@ export async function startStreamWorker(
           await delay(10_000, undefined, { signal });
           continue;
         }
+        await settleProtocol();
         const state = await trustedBoundary(signal);
         // The followed set loads once a connection opens, before its first
         // event, so attempts that never connect read nothing.

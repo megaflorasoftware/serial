@@ -17,7 +17,10 @@ import {
   feeds,
   user,
 } from "~/server/db/schema";
-import { StreamFailure } from "~/server/jetstream/protocol";
+import {
+  CheckpointHostError,
+  StreamFailure,
+} from "~/server/jetstream/protocol";
 import {
   declareStreamGap,
   disconnectStream,
@@ -1047,6 +1050,63 @@ it("ends the connection before passing an event whose origin cannot be sent thro
     expect(reported("consumer")).toHaveLength(1);
     expect((await database.select().from(atprotoStreamState))[0]?.seq).toBe(
       "4",
+    );
+  } finally {
+    shutdown.abort();
+  }
+});
+
+it("ends the connection at an origin that follows another service instead of passing over it", async () => {
+  fixture = await createBookmarkTestDatabase();
+  const database = fixture.database;
+  const service = "https://jetstream.example.com";
+  const shutdown = new AbortController();
+  const now = new Date();
+  await database.insert(user).values({
+    id: "reader",
+    name: "Reader",
+    email: "reader@example.com",
+    emailVerified: true,
+    createdAt: now,
+    updatedAt: now,
+  });
+  // The checkpoint moved on; this origin still names the old service.
+  await coveredOrigin(database, `${service}/subscribe`, "did:plc:alice");
+  await database
+    .insert(atprotoStreamState)
+    .values({ id: "primary", service, seq: "1" });
+  const resumedFrom: Array<number | undefined> = [];
+  const report = vi.fn();
+  state.transport = {
+    service,
+    hasReplay: false,
+    recover: vi.fn(),
+    tip: vi.fn(async () => 1),
+    report,
+    async *stream(after, _signal, _dids, onOpen) {
+      resumedFrom.push(after);
+      if (resumedFrom.length > 1) {
+        shutdown.abort();
+        return;
+      }
+      await onOpen?.();
+      yield {
+        events: [documentEvent(2, "did:plc:alice", "post")],
+        lastCursor: 2,
+      };
+    },
+  };
+  try {
+    await startStreamWorker(database, shutdown.signal);
+    const reported = (operation: string) =>
+      report.mock.calls
+        .filter(([, reportedOperation]) => reportedOperation === operation)
+        .map(([error]) => error as unknown);
+    expect(reported("consumer")).toEqual([expect.any(CheckpointHostError)]);
+    expect(reported("event-apply")).toEqual([]);
+    expect(resumedFrom).toEqual([1, 1]);
+    expect((await database.select().from(atprotoStreamState))[0]?.seq).toBe(
+      "1",
     );
   } finally {
     shutdown.abort();

@@ -176,7 +176,13 @@ async function addReader(id: string, active: Date | null = NOW) {
 /** Applies events, then saves progress the way the worker's heartbeat does. */
 async function accept(...events: StreamEvent[]) {
   await acceptBatch(fixture.database, { events }, settings);
-  await holdStream(fixture.database, SERVICE, "worker", NOW, events.at(-1)!.seq);
+  await holdStream(
+    fixture.database,
+    SERVICE,
+    "worker",
+    NOW,
+    events.at(-1)!.seq,
+  );
 }
 async function process(id = originId) {
   await processOriginDocuments(fixture.database, id, settings, {
@@ -2142,26 +2148,36 @@ describe("stream lease and checkpoint", () => {
     (await fixture.database.select().from(atprotoStreamState))[0]!;
 
   it("saves the checkpoint with the lease and never moves it back", async () => {
-    expect(await holdStream(fixture.database, SERVICE, "worker", NOW, 20)).toBe(true);
+    expect(await holdStream(fixture.database, SERVICE, "worker", NOW, 20)).toBe(
+      true,
+    );
     expect(await stream()).toMatchObject({
       leaseOwner: "worker",
       leaseUntil: new Date(NOW.getTime() + 60_000),
       seq: "20",
     });
-    expect(await holdStream(fixture.database, SERVICE, "worker", NOW, 10)).toBe(true);
+    expect(await holdStream(fixture.database, SERVICE, "worker", NOW, 10)).toBe(
+      true,
+    );
     expect((await stream()).seq).toBe("20");
     // Renewing without progress leaves the checkpoint alone.
-    expect(await holdStream(fixture.database, SERVICE, "worker", NOW)).toBe(true);
+    expect(await holdStream(fixture.database, SERVICE, "worker", NOW)).toBe(
+      true,
+    );
     expect((await stream()).seq).toBe("20");
   });
 
   it("refuses another worker's lease and its checkpoint until the lease runs out", async () => {
     await holdStream(fixture.database, SERVICE, "worker", NOW, 20);
-    expect(await holdStream(fixture.database, SERVICE, "other", NOW, 30)).toBe(false);
+    expect(await holdStream(fixture.database, SERVICE, "other", NOW, 30)).toBe(
+      false,
+    );
     await saveCheckpoint(fixture.database, SERVICE, "other", 30);
     expect(await stream()).toMatchObject({ leaseOwner: "worker", seq: "20" });
     const later = new Date(NOW.getTime() + 61_000);
-    expect(await holdStream(fixture.database, SERVICE, "other", later, 30)).toBe(true);
+    expect(
+      await holdStream(fixture.database, SERVICE, "other", later, 30),
+    ).toBe(true);
     expect(await stream()).toMatchObject({ leaseOwner: "other", seq: "30" });
   });
 
