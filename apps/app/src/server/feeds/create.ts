@@ -98,6 +98,9 @@ export async function createFeedsForUser(input: {
     ),
   );
 
+  // Read after the same-site check's source reads, so the budget describes the
+  // account just before the write rather than seconds earlier.
+  // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
   const { remainingSlots, maxActiveFeeds } = await getFeedsActivationBudget(
     input.database,
     input.userId,
