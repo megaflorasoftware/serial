@@ -61,7 +61,10 @@ it.each([404, 501, 401, 403, 429, 503])(
         );
         expect(attempts).toBe(2);
       } else if ([401, 403].includes(status)) {
+        // Without a checkpoint this starts on v2, and is asked again next time.
         expect(await resolveStreamService(service)).toBe(service);
+        expect(await resolveStreamService(service)).toBe(service);
+        expect(attempts).toBe(2);
       } else {
         await expect(resolveStreamService(service)).rejects.toMatchObject({
           status,

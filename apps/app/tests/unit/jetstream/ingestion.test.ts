@@ -21,6 +21,7 @@ import {
   distrustOriginCoverage,
   ensureStream,
   holdStream,
+  moveStreamProtocol,
   saveCheckpoint,
   stageDocument,
 } from "~/server/jetstream/store";
@@ -2189,6 +2190,46 @@ describe("stream lease and checkpoint", () => {
     );
     await saveCheckpoint(fixture.database, legacy, "worker", 30);
     expect((await stream()).seq).toBe("20");
+  });
+
+  it.each([
+    ["a worker that does not hold the lease", "other", SERVICE],
+    [
+      "a protocol the stream no longer follows",
+      "worker",
+      `${SERVICE}/subscribe`,
+    ],
+  ])("moves no protocol for %s", async (_case, owner, from) => {
+    await holdStream(fixture.database, SERVICE, "worker", NOW, 20);
+    // Positions a move would clear and a schedule it would make due.
+    await fixture.database
+      .update(feedOriginAtproto)
+      .set({ streamSeq: "20", accountSeq: "15" })
+      .where(eq(feedOriginAtproto.originId, originId));
+    await fixture.database
+      .update(feedOrigins)
+      .set({ nextFetchAt: new Date(NOW.getTime() + 6 * 60 * 60 * 1000) })
+      .where(eq(feedOrigins.id, originId));
+    await fixture.database.insert(feedOriginAtprotoDocuments).values({
+      originId,
+      uri: uri("kept"),
+      cid: "kept",
+      status: "ready",
+      eventSeq: "18",
+    });
+    const snapshot = () =>
+      Promise.all([
+        stream(),
+        state(),
+        fixture.database.select().from(feedOrigins),
+        fixture.database.select().from(feedOriginAtprotoDocuments),
+      ]);
+    const before = await snapshot();
+    const to = from === SERVICE ? `${SERVICE}/subscribe` : SERVICE;
+    expect(
+      await moveStreamProtocol(fixture.database, owner, from, to, NOW),
+    ).toBe(false);
+    expect(await snapshot()).toEqual(before);
   });
 
   it("saves a closing connection's progress without extending its lease", async () => {
