@@ -1,3 +1,4 @@
+import { eq } from "drizzle-orm";
 import Parser from "rss-parser";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createBookmarkTestDatabase } from "../bookmarks/database";
@@ -61,29 +62,33 @@ let served: string;
 /** The previous website parser's reading, the one `withLegacyInputs` takes. */
 let previousParse: ReturnType<typeof vi.spyOn>;
 
-beforeEach(async () => {
-  fixture = await createBookmarkTestDatabase();
+/** A reader with a Feed of the blog. */
+async function subscribe(userId: string) {
   const now = new Date();
   await fixture.database.insert(user).values({
-    id: "reader",
+    id: userId,
     name: "Reader",
-    email: "reader@example.com",
+    email: `${userId}@example.com`,
     emailVerified: true,
     createdAt: now,
     updatedAt: now,
   });
-  feedId = (
-    await insertFeedWithOrigins(fixture.database, {
-      userId: "reader",
-      isActive: true,
-      details: {
-        name: "Blog",
-        platform: "website",
-        imageUrl: "",
-        origins: [{ kind: "rss", locator: BLOG_URL }],
-      },
-    })
-  ).id;
+  const feed = await insertFeedWithOrigins(fixture.database, {
+    userId,
+    isActive: true,
+    details: {
+      name: "Blog",
+      platform: "website",
+      imageUrl: "",
+      origins: [{ kind: "rss", locator: BLOG_URL }],
+    },
+  });
+  return feed.id;
+}
+
+beforeEach(async () => {
+  fixture = await createBookmarkTestDatabase();
+  feedId = await subscribe("reader");
   served = blog([0, 1, 2]);
   // The server ignores validators, as many feeds do, so every fetch is a 200.
   vi.mocked(readFeedHttp).mockImplementation((url) =>
@@ -111,11 +116,11 @@ afterEach(() => {
   return fixture.cleanup();
 });
 
-/** One fetch of the Feed's origin, loaded as the refresh pipeline loads it. */
-async function fetchDue() {
+/** One fetch of a reader's origin, loaded as the refresh pipeline loads it. */
+async function fetchDue(userId = "reader") {
   await fixture.database.update(feedOrigins).set({ nextFetchAt: new Date(0) });
   const due = await getDueFeedPage(fixture.database, {
-    userId: "reader",
+    userId,
     now: new Date(),
   });
   previousParse.mockClear();
@@ -220,15 +225,48 @@ describe("a Feed served another reader's parsed feed", () => {
     expect(previousParse.mock.calls.length, "previous parser readings").toBe(0);
   });
 
-  it("converts the legacy item when the document cannot be fetched again", async () => {
+  /** The reader's Feed: which of its items an origin observed, and the digest its origin keeps. */
+  async function readerState() {
+    const observed = await fixture.database
+      .select({ url: feedItems.url })
+      .from(feedItemObservations)
+      .innerJoin(feedItems, eq(feedItems.id, feedItemObservations.itemId))
+      .where(eq(feedItems.feedId, feedId));
+    const [origin] = await fixture.database
+      .select({ itemsDigest: feedOriginRss.itemsDigest })
+      .from(feedOriginRss)
+      .innerJoin(feedOrigins, eq(feedOrigins.id, feedOriginRss.originId))
+      .where(eq(feedOrigins.feedId, feedId));
+    return {
+      observed: observed.map((item) => item.url),
+      digest: origin!.itemsDigest,
+    };
+  }
+
+  it("leaves a legacy item alone until the document can be fetched again", async () => {
     await storeLegacyItem(0);
     served = blog([1, 0]);
-    await fetchDue();
+    await subscribe("other");
+    await fetchDue("other");
     await serveFromSharedCache();
-    vi.mocked(readFeedHttp).mockRejectedValue(new Error("socket hang up"));
-    const results = await fetchDue();
-    expect(results).toMatchObject([{ status: "success", fromCache: true }]);
-    expect(results[0]).toHaveProperty("feedItems.length", 1);
-    expect(await observations()).toHaveLength(2);
+    vi.mocked(readFeedHttp).mockRejectedValueOnce(new Error("socket hang up"));
+    const failed = await fetchDue();
+    // The new post is ingested; the item from before observations is not judged.
+    expect(failed).toMatchObject([{ status: "success", fromCache: true }]);
+    expect(failed[0]).toHaveProperty("feedItems.length", 1);
+    expect(await readerState()).toEqual({
+      observed: ["https://blog.example.com/posts/1"],
+      digest: null,
+    });
+
+    const next = await fetchDue();
+    expect(next).toMatchObject([
+      { status: "success", fromCache: true, feedItems: [] },
+    ]);
+    expect(previousParse.mock.calls.length, "previous parser readings").toBe(1);
+    expect(await readerState()).toEqual({
+      observed: ["https://blog.example.com/posts/1"],
+      digest: expect.stringMatching(/^[0-9a-f]{64}$/),
+    });
   });
 });

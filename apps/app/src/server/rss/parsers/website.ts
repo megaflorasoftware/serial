@@ -41,20 +41,21 @@ export async function getWebsiteFeedIfMatches(
 /**
  * Reads the document the previous way for a Feed served another reader's
  * parsed feed, which keeps no document: the Feed fetches it. A document that
- * cannot be fetched or read gives no reading, and its legacy items convert.
+ * cannot be fetched or read gives no reading, and its legacy items wait for a
+ * fetch that can read it.
  */
 export async function fetchLegacyInputs(
   locator: string,
-): Promise<Map<string, LegacyItemInputs>> {
+): Promise<Map<string, LegacyItemInputs> | null> {
   try {
     const response = await readFeedHttp(locator);
-    if (!response.ok) return new Map();
+    if (!response.ok) return null;
     return await readLegacyInputs(
       response.text,
       parseSyndicationFeed(response.text, locator).items,
     );
   } catch {
-    return new Map();
+    return null;
   }
 }
 

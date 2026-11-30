@@ -75,9 +75,10 @@ export type LegacyItemInputs = {
 /**
  * What the previous website parser read for each item, by item id. It reads
  * the whole document again, so an ingest asks for it only when the feed
- * states an item stored before observations existed.
+ * states an item stored before observations existed. Null when the document
+ * cannot be read again.
  */
-export type LegacyReading = () => Promise<Map<string, LegacyItemInputs>>;
+export type LegacyReading = () => Promise<Map<string, LegacyItemInputs> | null>;
 
 export type RSSContent = {
   id: string;

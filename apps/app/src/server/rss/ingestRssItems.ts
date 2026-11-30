@@ -48,13 +48,13 @@ function predatesObservations(stored: StoredItemState | undefined) {
 function isSettled(
   { item, digest }: StatedItem,
   stored: StoredItemState | undefined,
-  legacy: Map<string, LegacyItemInputs>,
+  legacy: Map<string, LegacyItemInputs> | null,
 ) {
   if (!stored) return false;
   // Where only another origin observed the item, this is the feed's first word on it.
   if (stored.observed) return stored.rssDigest === digest;
   // Stored before observations existed: left alone until its publisher edits it.
-  const previous = legacy.get(item.id);
+  const previous = legacy?.get(item.id);
   return (
     previous !== undefined &&
     stored.contentHash !== null &&
@@ -67,6 +67,8 @@ function isSettled(
  * differently are sanitized, read in full, looked up and written. An unchanged
  * feed costs the narrow read of what is stored. The document is read the
  * previous way only while the feed states an item from before observations.
+ * Without that reading such an item is not judged at all, and the feed is not
+ * `ingestedInFull`.
  */
 export async function ingestRssItems(
   database: typeof db,
@@ -76,7 +78,8 @@ export async function ingestRssItems(
   readPage?: typeof readFeedHttp,
 ) {
   const stated = lastPerUrl(items.flatMap(statedItem));
-  if (!stated.length) return { items: [], removedItemIds: [] as string[] };
+  if (!stated.length)
+    return { items: [], removedItemIds: [] as string[], ingestedInFull: true };
   const stored = await readStoredStates(
     database,
     feed.id,
@@ -87,7 +90,10 @@ export async function ingestRssItems(
   )
     ? await legacyReading()
     : new Map<string, LegacyItemInputs>();
-  const changed = stated.flatMap((entry) => {
+  const judged = legacy
+    ? stated
+    : stated.filter((entry) => !predatesObservations(stored.get(entry.url)));
+  const changed = judged.flatMap((entry) => {
     if (isSettled(entry, stored.get(entry.url), legacy)) return [];
     const observation = observationOf(entry.item);
     return observation ? [{ digest: entry.digest, observation }] : [];
@@ -104,7 +110,7 @@ export async function ingestRssItems(
       )
     ).map((observation) => [observation.url, observation]),
   );
-  return writeIncomingObservations(
+  const written = await writeIncomingObservations(
     database,
     feed,
     changed.map(({ observation, digest }) => {
@@ -119,4 +125,5 @@ export async function ingestRssItems(
           };
     }),
   );
+  return { ...written, ingestedInFull: legacy !== null };
 }

@@ -111,6 +111,7 @@ it("writes nothing, opens no transaction and reads no page for an unchanged feed
   expect(await ingest([post("a"), post("b")])).toEqual({
     items: [],
     removedItemIds: [],
+    ingestedInFull: true,
   });
   expect(transaction).not.toHaveBeenCalled();
   expect(readPage).not.toHaveBeenCalled();
