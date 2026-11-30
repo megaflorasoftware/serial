@@ -1064,6 +1064,35 @@ describe("failures that end or wait", () => {
     expect(store.list).toHaveBeenCalledTimes(1);
   });
 
+  it("reruns in full when the grant check cannot read the connection, without counting a refused write", async () => {
+    await addLocal("one");
+    await method("export");
+    const select = fixture.database.select.bind(fixture.database);
+    let failed = false;
+    vi.spyOn(fixture.database, "select").mockImplementation(
+      (fields?: Record<string, unknown>) => {
+        // The grant check before the write reads only the scopes and session.
+        if (!failed && Object.keys(fields ?? {}).join() === "scopes,session") {
+          failed = true;
+          throw new Error("database is locked");
+        }
+        return select(fields as never);
+      },
+    );
+    expect(await run()).toMatchObject({ failed: 1, exported: 0 });
+    expect(failed).toBe(true);
+    expect(store.create).not.toHaveBeenCalled();
+    expect(await stored()).toMatchObject({
+      subscriptionRepoRev: null,
+      subscriptionRetryAt: null,
+      subscriptionWriteFailures: 0,
+      subscriptionWriteRetryAt: null,
+    });
+    vi.mocked(store.list).mockClear();
+    expect(await run()).toMatchObject({ exported: 1, failed: 0 });
+    expect(store.list).toHaveBeenCalledTimes(1);
+  });
+
   it("waits to retry a refused export, with checks idle until then", async () => {
     await addLocal("one");
     await method("export");

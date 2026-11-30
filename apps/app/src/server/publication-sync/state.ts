@@ -8,6 +8,8 @@ import { hasAtprotoWriteScope } from "~/server/auth/atproto/config";
 
 const LEASE_MS = 180_000;
 export class SubscriptionSyncChangedError extends Error {}
+/** The stored grant no longer allows subscription writes. */
+export class SubscriptionWriteGrantError extends Error {}
 
 /** The user's connection is linked and syncs in at least one direction. */
 export function syncEnabledFor(userId: string) {
@@ -86,7 +88,7 @@ export async function assertSubscriptionSyncCurrent(
       "Atmosphere connection or sync settings changed. Try syncing again.",
     );
   if (write && !hasAtprotoWriteScope(current.scopes))
-    throw new Error(
+    throw new SubscriptionWriteGrantError(
       "Atmosphere permissions changed. Save your sync settings to grant permission again.",
     );
 }

@@ -19,6 +19,7 @@ import {
   renewSubscriptionSync,
   scheduleUnchangedSince,
   SubscriptionSyncChangedError,
+  SubscriptionWriteGrantError,
   syncClaimCondition,
 } from "./state";
 import type { SyncCheck, SyncCheckRow } from "./check";
@@ -103,6 +104,21 @@ async function writeSubscription<T>(write: () => Promise<T>) {
     return await write();
   } catch (error) {
     if (error instanceof SubscriptionSyncChangedError) throw error;
+    throw new SubscriptionWriteError("Subscription write failed", {
+      cause: error,
+    });
+  }
+}
+
+/**
+ * The check before a write. Only a grant without write is the write's
+ * failure; a lost claim or a failed read keeps its own handling.
+ */
+async function checkWriteGrant(check: () => Promise<void>) {
+  try {
+    await check();
+  } catch (error) {
+    if (!(error instanceof SubscriptionWriteGrantError)) throw error;
     throw new SubscriptionWriteError("Subscription write failed", {
       cause: error,
     });
@@ -736,7 +752,7 @@ async function syncInRun(input: SyncInput): Promise<PublicationSyncResult> {
         if (writesRecord) {
           // A grant without write fails the write as a refusal does, so the
           // checks in between stay idle while it waits.
-          await writeSubscription(authorizeWrite);
+          await checkWriteGrant(authorizeWrite);
           // A Feed may have been deleted while reading the PDS listing.
           const current = await database
             .select({ id: feedOrigins.feedId })
@@ -760,7 +776,7 @@ async function syncInRun(input: SyncInput): Promise<PublicationSyncResult> {
             for (const record of records) {
               // Recheck the grant after each delete before authorizing the next.
               // react-doctor-disable-next-line react-doctor/async-await-in-loop
-              await writeSubscription(authorizeWrite);
+              await checkWriteGrant(authorizeWrite);
               // Each delete uses the current grant and the previous observed CID.
               // react-doctor-disable-next-line react-doctor/async-await-in-loop
               await writeSubscription(() => store.remove(record));
