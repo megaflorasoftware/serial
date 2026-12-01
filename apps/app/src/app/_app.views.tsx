@@ -144,9 +144,18 @@ function ManageViewsPageContent() {
     [filteredViews],
   );
   const handleViewSelect = useShiftSelect(filteredViewIds, setSelectedViewIds);
-  const { rowOpensDetails, detailsId, isDetailsOpen, closeDetails, pressRow } =
-    useManagementRowDetails(handleViewSelect);
-  const detailsView = customViews.find((view) => view.id === detailsId);
+  const {
+    rowOpensDetails,
+    detailsItem: detailsView,
+    isDetailsOpen,
+    closeDetails,
+    pressRow,
+  } = useManagementRowDetails(customViews, handleViewSelect);
+  const summarizeView = (view: { feedIds: number[]; categoryIds: number[] }) =>
+    summarizeCounts([
+      [view.feedIds.length, "feed"],
+      [view.categoryIds.length, "tag"],
+    ]);
 
   const selectedCount = selectedViewIds.size;
   const allSelected =
@@ -289,10 +298,7 @@ function ManageViewsPageContent() {
                 }
                 summary={
                   <ManagementRowSummary>
-                    {summarizeCounts([
-                      [feedIds.length, "feed"],
-                      [categoryIds.length, "tag"],
-                    ])}
+                    {summarizeView(view)}
                   </ManagementRowSummary>
                 }
                 details={
@@ -378,12 +384,7 @@ function ManageViewsPageContent() {
           open={isDetailsOpen}
           onClose={closeDetails}
           title={detailsView.name}
-          description={
-            summarizeCounts([
-              [detailsView.feedIds.length, "feed"],
-              [detailsView.categoryIds.length, "tag"],
-            ]) || "No feeds or tags"
-          }
+          description={summarizeView(detailsView) || "No feeds or tags"}
           onEdit={() => {
             closeDetails();
             setEditingViewId(detailsView.id);

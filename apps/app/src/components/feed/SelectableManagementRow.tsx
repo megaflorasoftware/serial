@@ -26,7 +26,10 @@ export function SelectableManagementRow({
 }: SelectableManagementRowProps) {
   return (
     <div
-      className="hover:bg-muted/50 relative flex w-full items-center justify-between gap-3 rounded-lg px-3 py-3 text-left transition-colors max-md:min-h-11 max-md:py-2"
+      className={cn(
+        "hover:bg-muted/50 relative flex w-full items-center justify-between gap-3 rounded-lg px-3 py-3 text-left transition-colors",
+        summary && "max-md:min-h-11 max-md:py-2",
+      )}
       data-management-selection-row
     >
       <button

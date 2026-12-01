@@ -5,25 +5,38 @@ import type * as React from "react";
 import { Button } from "~/components/ui/button";
 import { Label } from "~/components/ui/label";
 import { ControlledResponsiveDialog } from "~/components/ui/responsive-dropdown";
-import { useIsMobile } from "~/hooks/use-mobile";
+import { useMediaQuery } from "~/lib/hooks/use-media-query";
+
+/** Tailwind's `max-md`, so the hook and the row's phone layout always agree. */
+const PHONE_WIDTH_QUERY = "(width < 48rem)";
 
 /**
  * A manage row selects when pressed. On a phone the checkbox selects instead
  * and pressing the row opens its details sheet.
  */
-export function useManagementRowDetails(
+export function useManagementRowDetails<TItem extends { id: number }>(
+  items: TItem[],
   selectRow: (id: number, event?: { shiftKey?: boolean }) => void,
 ) {
-  const rowOpensDetails = useIsMobile();
+  const rowOpensDetails = useMediaQuery(PHONE_WIDTH_QUERY);
   // The id outlives `open` so the sheet keeps its content while it closes.
   const [details, setDetails] = useState<{ id: number; open: boolean }>();
+  const detailsItem = items.find((item) => item.id === details?.id);
+  const closeDetails = () =>
+    setDetails((current) => current && { ...current, open: false });
+
+  // Details closed by widening the window stay closed when it narrows again.
+  if (!rowOpensDetails && details?.open) {
+    setDetails({ ...details, open: false });
+  }
 
   return {
     rowOpensDetails,
-    detailsId: details?.id,
-    isDetailsOpen: rowOpensDetails && details?.open === true,
-    closeDetails: () =>
-      setDetails((current) => current && { ...current, open: false }),
+    // Undefined once the item is deleted, which also ends `isDetailsOpen`.
+    detailsItem,
+    isDetailsOpen:
+      rowOpensDetails && details?.open === true && detailsItem !== undefined,
+    closeDetails,
     pressRow: (id: number, event?: { shiftKey?: boolean }) => {
       if (rowOpensDetails) {
         setDetails({ id, open: true });

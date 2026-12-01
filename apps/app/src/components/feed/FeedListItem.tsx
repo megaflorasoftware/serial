@@ -127,8 +127,7 @@ export function FeedListItem({
 }) {
   // The summary names the inactive state, so below `md` it stays legible and
   // only the feed's identity dims.
-  const dimsWholeRow = inactive && !summary;
-  const dimsIdentity = inactive && !!summary && "max-md:opacity-50";
+  const dimsIdentityOnPhone = inactive && !!summary;
   // A one-line phone row cuts the name at the last character that fits
   // rather than at the last whole word.
   const titleClamp = cn(
@@ -144,7 +143,8 @@ export function FeedListItem({
         "relative rounded-lg",
         size === "default" && "gap-3 px-3 py-3",
         interactive && "hover:bg-muted/50 cursor-pointer text-left",
-        inactive && (dimsWholeRow ? "opacity-50" : "md:opacity-50"),
+        inactive && "opacity-50",
+        dimsIdentityOnPhone && "max-md:opacity-100",
         className,
       )}
     >
@@ -159,12 +159,22 @@ export function FeedListItem({
         />
       )}
       {leading && <div className="relative z-10">{leading}</div>}
-      <ItemMedia className={cn("pointer-events-none", dimsIdentity)}>
+      <ItemMedia
+        className={cn(
+          "pointer-events-none",
+          dimsIdentityOnPhone && "max-md:opacity-50",
+        )}
+      >
         {media ?? (
           <FeedMedia imageUrl={imageUrl} title={title} platform={platform} />
         )}
       </ItemMedia>
-      <ItemContent className={cn("pointer-events-none min-w-0", dimsIdentity)}>
+      <ItemContent
+        className={cn(
+          "pointer-events-none min-w-0",
+          dimsIdentityOnPhone && "max-md:opacity-50",
+        )}
+      >
         <ItemTitle className="w-full">
           {titleHref ? (
             <a

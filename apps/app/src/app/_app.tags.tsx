@@ -179,13 +179,23 @@ function ManageTagsPageContent() {
     [filteredTags],
   );
   const handleTagSelect = useShiftSelect(filteredTagIds, setSelectedTagIds);
-  const { rowOpensDetails, detailsId, isDetailsOpen, closeDetails, pressRow } =
-    useManagementRowDetails(handleTagSelect);
-  const detailsTag = contentCategories.find((tag) => tag.id === detailsId);
-  const detailsTagFeedIds =
-    (detailsTag && tagFeedsMap.get(detailsTag.id)) ?? [];
-  const detailsTagViewIds =
-    (detailsTag && tagViewsMap.get(detailsTag.id)) ?? [];
+  const {
+    rowOpensDetails,
+    detailsItem: detailsTag,
+    isDetailsOpen,
+    closeDetails,
+    pressRow,
+  } = useManagementRowDetails(contentCategories, handleTagSelect);
+  const getTagAttachments = (tagId: number) => {
+    const feedIds = tagFeedsMap.get(tagId) ?? [];
+    const viewIds = tagViewsMap.get(tagId) ?? [];
+    const summary = summarizeCounts([
+      [feedIds.length, "feed"],
+      [viewIds.length, "view"],
+    ]);
+    return { feedIds, viewIds, summary };
+  };
+  const detailsAttachments = detailsTag && getTagAttachments(detailsTag.id);
 
   const selectedCount = selectedTagIds.size;
   const allSelected =
@@ -306,8 +316,7 @@ function ManageTagsPageContent() {
         <div className="-mx-3">
           {filteredTags.map((tag) => {
             const isSelected = selectedTagIds.has(tag.id);
-            const feedIds = tagFeedsMap.get(tag.id) ?? [];
-            const viewIds = tagViewsMap.get(tag.id) ?? [];
+            const { feedIds, summary } = getTagAttachments(tag.id);
 
             return (
               <SelectableManagementRow
@@ -328,14 +337,7 @@ function ManageTagsPageContent() {
                     onCheckedChange={() => handleTagSelect(tag.id)}
                   />
                 }
-                summary={
-                  <ManagementRowSummary>
-                    {summarizeCounts([
-                      [feedIds.length, "feed"],
-                      [viewIds.length, "view"],
-                    ])}
-                  </ManagementRowSummary>
-                }
+                summary={<ManagementRowSummary>{summary}</ManagementRowSummary>}
                 details={
                   <div className="flex flex-wrap items-center gap-3">
                     {feedIds.length === 1 ? (
@@ -407,17 +409,12 @@ function ManageTagsPageContent() {
         </ManagementBulkActions>
       </ManagementBulkBar>
 
-      {detailsTag && (
+      {detailsTag && detailsAttachments && (
         <ManagementDetailsSheet
           open={isDetailsOpen}
           onClose={closeDetails}
           title={detailsTag.name}
-          description={
-            summarizeCounts([
-              [detailsTagFeedIds.length, "feed"],
-              [detailsTagViewIds.length, "view"],
-            ]) || "No feeds or views"
-          }
+          description={detailsAttachments.summary || "No feeds or views"}
           onEdit={() => {
             closeDetails();
             setEditingTagId(detailsTag.id);
@@ -425,13 +422,13 @@ function ManageTagsPageContent() {
         >
           <ManagementDetailsSection
             label="Feeds"
-            ids={sortIdsByName(detailsTagFeedIds, feedNamesMap)}
+            ids={sortIdsByName(detailsAttachments.feedIds, feedNamesMap)}
             namesMap={feedNamesMap}
             variant="secondary"
           />
           <ManagementDetailsSection
             label="Views"
-            ids={sortIdsByName(detailsTagViewIds, viewNamesMap)}
+            ids={sortIdsByName(detailsAttachments.viewIds, viewNamesMap)}
             namesMap={viewNamesMap}
             variant="secondary"
           />

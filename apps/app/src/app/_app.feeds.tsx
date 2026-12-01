@@ -107,8 +107,12 @@ function ManageFeedsPageContent() {
     [filteredFeeds],
   );
   const handleFeedSelect = useShiftSelect(filteredFeedIds, setSelectedFeedIds);
-  const { detailsId, isDetailsOpen, closeDetails, pressRow } =
-    useManagementRowDetails(handleFeedSelect);
+  const {
+    detailsItem: detailsFeed,
+    isDetailsOpen,
+    closeDetails,
+    pressRow,
+  } = useManagementRowDetails(feeds, handleFeedSelect);
   const getFeedAttachments = (feedId: number) => {
     const categoryIds = sortIdsByName(
       feedCategoriesMap.get(feedId) ?? [],
@@ -121,7 +125,6 @@ function ManageFeedsPageContent() {
     ]);
     return { categoryIds, viewIds, summary };
   };
-  const detailsFeed = feeds.find((feed) => feed.id === detailsId);
   const detailsAttachments = detailsFeed && getFeedAttachments(detailsFeed.id);
 
   const selectedCount = selectedFeedIds.size;

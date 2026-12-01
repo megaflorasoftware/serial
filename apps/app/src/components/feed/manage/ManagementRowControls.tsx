@@ -32,6 +32,7 @@ export function ManagementRowSummary({ children }: { children?: string }) {
  */
 export function ManagementSelectionCheckbox({
   id,
+  onClick,
   ...props
 }: React.ComponentProps<typeof Checkbox> & { id: string }) {
   return (
@@ -42,7 +43,10 @@ export function ManagementSelectionCheckbox({
       <Checkbox
         id={id}
         {...props}
-        onClick={(event) => event.stopPropagation()}
+        onClick={(event) => {
+          event.stopPropagation();
+          onClick?.(event);
+        }}
       />
     </label>
   );
