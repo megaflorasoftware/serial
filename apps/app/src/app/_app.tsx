@@ -29,6 +29,7 @@ import { useDialogStore } from "~/components/feed/dialogStore";
 import { DemoBanner } from "~/components/DemoBanner";
 import { ClientPerformanceProfiler } from "~/components/debug/ClientPerformanceProfiler";
 import { ImpersonationBanner } from "~/components/ImpersonationBanner";
+import { InlineShortcutsListener } from "~/components/InlineShortcutsListener";
 import { OfflineBanner } from "~/components/OfflineBanner";
 import { PageErrorBoundary } from "~/components/PageErrorBoundary";
 import { ReaderChunkPreloader } from "~/components/pwa/ReaderChunkPreloader";
@@ -42,7 +43,6 @@ import {
   ATPROTO_CONSENT_RESULT_PARAM,
   ATPROTO_LINK_RESULT_PARAM,
 } from "~/lib/auth/atproto";
-import { useAltKeyHeld } from "~/lib/hooks/useAltKeyHeld";
 import { authMiddleware } from "~/server/auth";
 import { orpc, orpcRouterClient } from "~/lib/orpc";
 import { PLANS } from "~/server/subscriptions/plans";
@@ -353,7 +353,6 @@ function CheckoutSuccessDialog({
 
 function RootLayout() {
   useAppActivity();
-  useAltKeyHeld();
   usePortalReturn();
   useAtprotoLinkReturn();
   useAtprotoConsentReturn();
@@ -379,6 +378,7 @@ function RootLayout() {
         <ClientPerformanceProfiler>
           <GlobalImportDropzone />
           <PublicationSyncProgress />
+          <InlineShortcutsListener />
           <div className="flex h-dvh flex-col overflow-hidden">
             <ImpersonationBanner />
             <DemoBanner />

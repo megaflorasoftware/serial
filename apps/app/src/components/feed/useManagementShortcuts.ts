@@ -1,6 +1,5 @@
 import { useEffect, useEffectEvent } from "react";
 import { doesAnyFormElementHaveFocus } from "~/lib/doesAnyFormElementHaveFocus";
-import { getShortcutEventKey } from "~/lib/getShortcutEventKey";
 import { useCanMutate } from "~/lib/data/offline-mutations";
 
 export function useFeedManagementShortcuts({
@@ -26,53 +25,41 @@ export function useFeedManagementShortcuts({
   const canMutate = useCanMutate();
   const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
     if (event.repeat) return;
-    // Alt only peeks at the shortcut hints, so it never disqualifies a
-    // shortcut
-    if (event.metaKey || event.ctrlKey) return;
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
     if (doesAnyFormElementHaveFocus()) return;
 
     const target = event.target as HTMLElement;
     const isInDialog = target.closest('[role="dialog"]') !== null;
 
-    const key = getShortcutEventKey(event);
-    // Alt+letter is a browser menu accelerator on Windows/Linux; suppress
-    // it when a shortcut fires while peeking at the hints
-    const fire = (action: () => void) => {
-      if (event.altKey && key.length === 1) {
-        event.preventDefault();
-      }
-      action();
-    };
-
-    switch (key) {
+    switch (event.key) {
       case "Escape":
         if (!isDialogOpen && !isInDialog) {
-          fire(onEscape);
+          onEscape();
         }
         break;
       case "s":
         if (!isDialogOpen) {
-          fire(onSelectAll);
+          onSelectAll();
         }
         break;
       case "e":
         if (canMutate && !isDialogOpen && hasSelection) {
-          fire(onEdit);
+          onEdit();
         }
         break;
       case "c":
         if (canMutate && !isDialogOpen && hasSelection) {
-          fire(onClear);
+          onClear();
         }
         break;
       case "d":
         if (canMutate && !isDialogOpen && hasSelection) {
-          fire(onDelete);
+          onDelete();
         }
         break;
       case "r":
         if (onRevalidate && canMutate && !isDialogOpen && hasSelection) {
-          fire(onRevalidate);
+          onRevalidate();
         }
         break;
     }

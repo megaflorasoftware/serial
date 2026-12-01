@@ -57,12 +57,13 @@ test.describe("content status controls", () => {
     await expect(archived).toHaveAccessibleName("Switch to archived content");
     await expect(unread.locator("svg")).toHaveCount(1);
     await expect(archived.locator("svg")).toHaveCount(1);
-    await page.keyboard.down("Alt");
+    await page.keyboard.press("?");
     await expect(inbox.locator("kbd")).toHaveText("i");
     await expect(saved.locator("kbd")).toHaveText("b");
     await expect(unread.locator("kbd")).toHaveText("u");
     await expect(archived.locator("kbd")).toHaveText("y");
-    await page.keyboard.up("Alt");
+    await page.keyboard.press("?");
+    await expect(inbox.locator("kbd")).toHaveCount(0);
     await expect(
       page.getByRole("tab", { name: "All", exact: true }),
     ).toHaveCount(0);

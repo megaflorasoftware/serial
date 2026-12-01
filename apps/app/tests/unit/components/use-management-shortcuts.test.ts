@@ -66,10 +66,6 @@ function pressKey(init: KeyboardEventInit) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  Object.defineProperty(navigator, "platform", {
-    value: "MacIntel",
-    configurable: true,
-  });
   mountManagementShortcuts();
 });
 
@@ -108,26 +104,15 @@ describe("useFeedManagementShortcuts", () => {
     expect(mocks.onRevalidate).toHaveBeenCalledTimes(1);
   });
 
-  it("fires while Alt composes the key on macOS and cancels the default", () => {
-    const event = pressKey({ key: "ß", code: "KeyS", altKey: true });
-
-    expect(mocks.onSelectAll).toHaveBeenCalledTimes(1);
-    expect(event.defaultPrevented).toBe(true);
-  });
-
-  it("handles Escape while Alt is held without cancelling the default", () => {
-    const event = pressKey({ key: "Escape", code: "Escape", altKey: true });
-
-    expect(mocks.onEscape).toHaveBeenCalledTimes(1);
-    expect(event.defaultPrevented).toBe(false);
-  });
-
-  it("ignores keys behind Ctrl and Meta", () => {
+  it("ignores keys behind Alt, Ctrl and Meta", () => {
     pressKey({ key: "s", code: "KeyS", metaKey: true });
     pressKey({ key: "s", code: "KeyS", ctrlKey: true });
+    pressKey({ key: "s", code: "KeyS", altKey: true });
     pressKey({ key: "d", code: "KeyD", metaKey: true });
+    pressKey({ key: "Escape", code: "Escape", altKey: true });
 
     expect(mocks.onSelectAll).not.toHaveBeenCalled();
     expect(mocks.onDelete).not.toHaveBeenCalled();
+    expect(mocks.onEscape).not.toHaveBeenCalled();
   });
 });
