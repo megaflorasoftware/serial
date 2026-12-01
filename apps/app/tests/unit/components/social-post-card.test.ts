@@ -1,10 +1,14 @@
 // @vitest-environment jsdom
+import { getDefaultStore } from "jotai";
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
 import type { ReaderDocument, ReaderSocialPost } from "@serial/standard-site";
 import { ReaderDocumentContent } from "~/components/content-reader/ReaderDocumentContent";
-import { getElements } from "~/lib/hooks/useArticleNavigation";
+import {
+  articleSelectedElementAtom,
+  getElements,
+} from "~/lib/hooks/useArticleNavigation";
 
 vi.mock("~/lib/hooks/useFlagState", () => ({ useFlagState: () => ["iframe"] }));
 vi.mock("~/components/CustomVideoPlayer", () => ({
@@ -55,6 +59,16 @@ const post: ReaderSocialPost = {
   video: null,
   quote: null,
   mediaHidden: false,
+};
+const clip = {
+  thumbnailUrl:
+    "https://video.bsky.app/watch/did%3Aplc%3Aauthor/bafyvideo/thumbnail.jpg",
+  playlistUrl:
+    "https://video.bsky.app/watch/did%3Aplc%3Aauthor/bafyvideo/playlist.m3u8",
+  alt: "",
+  aspectRatio: { width: 16, height: 9 },
+  gif: false,
+  captions: [],
 };
 function document(blocks: ReaderDocument["blocks"]): ReaderDocument {
   return { blocks, footnotes: [], truncated: false };
@@ -248,6 +262,91 @@ describe("social post cards", () => {
     );
     expect(container.querySelector("[data-social-post-image]")).toBeNull();
     expect(container.querySelector("[data-social-post-images]")).not.toBeNull();
+    unmount();
+  });
+
+  it("covers a video that cannot play with the player error and a way to the post", () => {
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    const { container, unmount } = render(
+      document([
+        {
+          kind: "socialPost",
+          source: null,
+          align: null,
+          post: { ...post, images: [], video: clip },
+        },
+      ]),
+    );
+    const player = container.querySelector<HTMLElement>(
+      "[data-social-post-video-player]",
+    )!;
+    act(() => player.querySelector("video")!.dispatchEvent(new Event("error")));
+    expect(player.getAttribute("data-social-post-video-state")).toBe("failed");
+    expect(player.querySelector("[data-social-post-video-toggle]")).toBeNull();
+    const action = player.querySelector<HTMLButtonElement>(
+      '[role="alert"] button',
+    )!;
+    expect(action.textContent).toBe("View on Bluesky");
+    act(() => action.click());
+    expect(open).toHaveBeenCalledWith(
+      post.url,
+      "_blank",
+      "noopener noreferrer",
+    );
+    open.mockRestore();
+    unmount();
+  });
+
+  it("gives shortcuts to the post's own video, not its quote's, when the card is selected", () => {
+    const quoted: ReaderSocialPost = {
+      ...post,
+      uri: "at://did:plc:author/app.bsky.feed.post/q",
+      url: "https://bsky.app/profile/did:plc:author/post/q",
+      images: [],
+      video: clip,
+    };
+    const { container, unmount } = render(
+      document([
+        {
+          kind: "socialPost",
+          source: null,
+          align: null,
+          post: {
+            ...post,
+            images: [],
+            video: clip,
+            quote: {
+              kind: "socialPost",
+              post: quoted,
+              source: null,
+              align: null,
+            },
+          },
+        },
+      ]),
+    );
+    const [own, quotedVideo] = container.querySelectorAll("video");
+    const pressMute = () =>
+      act(() =>
+        window.dispatchEvent(
+          new KeyboardEvent("keyup", { key: "m", code: "KeyM" }),
+        ),
+      );
+
+    pressMute();
+    expect(own!.muted).toBe(false);
+
+    act(() =>
+      getDefaultStore().set(
+        articleSelectedElementAtom,
+        container.querySelector<HTMLElement>("[data-social-post]"),
+      ),
+    );
+    pressMute();
+    expect(own!.muted).toBe(true);
+    expect(quotedVideo!.muted).toBe(false);
+
+    act(() => getDefaultStore().set(articleSelectedElementAtom, null));
     unmount();
   });
 });

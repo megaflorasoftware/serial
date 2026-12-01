@@ -8,20 +8,14 @@ import {
   CaptionsOffIcon,
   FullscreenIcon,
   LanguagesIcon,
-  Loader2Icon,
   MaximizeIcon,
   MinimizeIcon,
-  PlayIcon,
   Settings2Icon,
   Volume2Icon,
   VolumeXIcon,
 } from "lucide-react";
 import YouTube from "react-youtube";
 import { useView } from "~/components/feed/watch/[id]/useView";
-import { useFlagState } from "~/lib/hooks/useFlagState";
-import { transformSecondsToFormattedTime } from "~/lib/transformSecondsToFormattedTime";
-import { REMOTE_IMAGE_PROPS } from "~/lib/remoteMedia";
-import { ButtonWithShortcut } from "../ButtonWithShortcut";
 import { Button } from "../ui/button";
 import {
   DropdownMenu,
@@ -35,8 +29,6 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "../ui/dropdown-menu";
-import { Slider } from "../ui/slider";
-import { ToggleGroup, ToggleGroupItem } from "../ui/toggle-group";
 import { Tooltip, TooltipTrigger, TooltipContent } from "../ui/tooltip";
 import {
   CustomVideoPlayerProvider,
@@ -46,18 +38,26 @@ import {
   YOUTUBE_CAPTION_SIZES,
   YOUTUBE_PLAYER_DEFAULT_ERROR_MESSAGE,
   YOUTUBE_PLAYER_ERROR_MESSAGES,
-  YOUTUBE_PLAYBACK_SPEEDS,
   YOUTUBE_PLAYER_STATES,
 } from "./constants";
-import { useVideoShortcuts } from "./useYouTubeVideoShortcuts";
-import { useAtomValue } from "jotai";
+import {
+  useVideoShortcuts,
+  VIDEO_PLAYER_ROOT_PROPS,
+} from "./useVideoShortcuts";
 import { useRef, useEffect } from "react";
-import { articleSelectedElementAtom } from "~/lib/hooks/useArticleNavigation";
 import { useSaveProgress } from "~/lib/hooks/useSaveProgress";
 import { useFeedItemValue } from "~/lib/data/store";
 import { useBookmarkValue } from "~/lib/data/bookmarks";
 import { useSaveBookmarkVideoProgress } from "~/lib/hooks/useSaveBookmarkVideoProgress";
-import { YouTubePlayerErrorOverlay } from "./YouTubePlayerErrorOverlay";
+import { VideoPlayerErrorOverlay } from "./VideoPlayerErrorOverlay";
+import {
+  PlaybackSpeedRail,
+  VideoControlBar,
+  VideoControlButton,
+  VideoPlayToggle,
+  VideoPoster,
+  VideoTimestamps,
+} from "./VideoPlayerChrome";
 import { getOriginActionLabel } from "~/lib/content/capabilities";
 
 interface IResponsiveVideoProps {
@@ -103,17 +103,6 @@ function CustomVideoPlayerContent(props: IResponsiveVideoProps) {
     isMuted,
     toggleMute,
   } = useCustomVideoPlayerContext();
-
-  const articleSelectedElement = useAtomValue(articleSelectedElementAtom);
-  const isSelectedInArticle =
-    props.isEmbed &&
-    articleSelectedElement !== null &&
-    videoContainerRef.current !== null &&
-    articleSelectedElement.contains(videoContainerRef.current);
-  useVideoShortcuts({
-    disabled:
-      playerErrorCode !== null || (props.isEmbed && !isSelectedInArticle),
-  });
 
   // --- Progress save/restore ---
   const savedFeedItem = useFeedItemValue(props.feedItemId ?? "");
@@ -190,7 +179,25 @@ function CustomVideoPlayerContent(props: IResponsiveVideoProps) {
     }
     toggleView();
   };
-  const [hasInlineShortcutsVisible] = useFlagState("INLINE_SHORTCUTS");
+
+  useVideoShortcuts(
+    {
+      progress: videoProgress,
+      duration: videoDuration,
+      speed: playbackSpeed,
+      togglePlayback: toggleVideoPlayback,
+      seekTo: seekToSecond,
+      changeSpeed: changeVideoPlaybackSpeed,
+      toggleMute,
+      toggleFullscreen: handleNativeFullscreen,
+      toggleWindowedFullscreen: handleWindowedFullscreen,
+      captions: { loaded: captionsModuleLoaded, toggle: toggleCaptions },
+    },
+    {
+      disabled: playerErrorCode !== null,
+      articlePlayerRef: props.isEmbed ? videoContainerRef : undefined,
+    },
+  );
 
   const player = playerRef?.current;
   const originalVideoUrl =
@@ -211,11 +218,6 @@ function CustomVideoPlayerContent(props: IResponsiveVideoProps) {
           playerErrorCode as keyof typeof YOUTUBE_PLAYER_ERROR_MESSAGES
         ] ?? YOUTUBE_PLAYER_DEFAULT_ERROR_MESSAGE);
   const hasYouTubePlayerError = playerErrorMessage !== null;
-  const openOriginalVideoUrl = () => {
-    if (!originalVideoUrl) return;
-
-    window.open(originalVideoUrl, "_blank", "noopener noreferrer");
-  };
 
   const shouldShowVideoTimestamps = videoType === "video";
   const shouldShowLiveTimestamps =
@@ -229,7 +231,11 @@ function CustomVideoPlayerContent(props: IResponsiveVideoProps) {
   const shouldShowLoadingSpinner = shouldShowVideoThumbnail && isPlayerLoading;
 
   return (
-    <div ref={videoContainerRef} className="relative h-full w-full bg-black">
+    <div
+      ref={videoContainerRef}
+      {...VIDEO_PLAYER_ROOT_PROPS}
+      className="relative h-full w-full bg-black"
+    >
       {props.videoID && (
         <>
           {!hasYouTubePlayerError && (
@@ -256,91 +262,36 @@ function CustomVideoPlayerContent(props: IResponsiveVideoProps) {
           )}
           <div className="group">
             {!hasYouTubePlayerError && (
-              <div
-                className={clsx("transition-all", {
-                  "opacity-0": !shouldShowVideoThumbnail,
-                })}
-              >
-                <div className="absolute inset-0 h-full w-full bg-black">
-                  <img
-                    {...REMOTE_IMAGE_PROPS}
-                    className={clsx("h-full w-full", {
-                      "object-cover": props.orientation === "vertical",
-                      "object-contain": props.orientation === "horizontal",
-                    })}
-                    alt=""
-                    src={`https://img.youtube.com/vi/${props.videoID}/maxresdefault.jpg`}
-                  />
-                </div>
-                <button
+              <>
+                <VideoPoster
+                  src={`https://img.youtube.com/vi/${props.videoID}/maxresdefault.jpg`}
+                  visible={shouldShowVideoThumbnail}
+                  cover={props.orientation === "vertical"}
+                />
+                <VideoPlayToggle
                   aria-label={
                     shouldShowLoadingSpinner ? "Video loading" : "Play video"
                   }
+                  loading={shouldShowLoadingSpinner}
+                  faceVisible={shouldShowVideoThumbnail}
+                  isInactive={props.isInactive}
                   onClick={toggleVideoPlayback}
-                  className={clsx(
-                    "absolute inset-0 inset-y-8 z-20 grid place-items-center",
-                    {
-                      "cursor-pointer": !props.isInactive,
-                      "cursor-none!": props.isInactive,
-                    },
-                  )}
-                >
-                  <div className="bg-background grid size-20 place-items-center rounded-2xl shadow-2xl transition-all group-hover:scale-105">
-                    {shouldShowLoadingSpinner ? (
-                      <Loader2Icon
-                        aria-hidden="true"
-                        className="animate-spin"
-                        size={32}
-                      />
-                    ) : (
-                      <PlayIcon aria-hidden="true" size={32} />
-                    )}
-                  </div>
-                </button>
-              </div>
+                />
+              </>
             )}
-            <div
-              className={clsx(
-                "dark absolute inset-y-0 right-0 z-30 flex flex-col items-end justify-center bg-gradient-to-l from-black/50 from-70% to-transparent p-4 pl-8 text-white opacity-0 transition-opacity",
-                {
-                  "group-hover:opacity-100": !props.isInactive,
-                  "cursor-none!": props.isInactive,
-                },
-              )}
-            >
-              <ToggleGroup
-                type="single"
-                value={playbackSpeed.toString()}
-                onValueChange={(value) => {
-                  if (!value) return;
-                  const numberValue = parseFloat(value);
-
-                  changeVideoPlaybackSpeed(numberValue);
-                }}
-                size="xs"
-                className="flex flex-col items-center justify-center font-mono"
-              >
-                {YOUTUBE_PLAYBACK_SPEEDS.map((speed) => (
-                  <ToggleGroupItem
-                    key={speed.value}
-                    value={speed.value.toString()}
-                  >
-                    {speed.label}
-                  </ToggleGroupItem>
-                ))}
-              </ToggleGroup>
-            </div>
-            <div
-              className={clsx(
-                "dark absolute inset-x-0 bottom-0 z-30 flex flex-col justify-end bg-gradient-to-t from-black/50 from-70% to-transparent p-4 pt-8 text-white opacity-0 transition-opacity",
-                {
-                  "group-hover:opacity-100": !props.isInactive,
-                  "cursor-none!": props.isInactive,
-                },
-              )}
-            >
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
+            <PlaybackSpeedRail
+              speed={playbackSpeed}
+              onSpeedChange={changeVideoPlaybackSpeed}
+              isInactive={props.isInactive}
+            />
+            <VideoControlBar
+              isInactive={props.isInactive}
+              progress={videoProgress}
+              duration={videoDuration}
+              seekStep={1}
+              onSeek={seekToSecond}
+              start={
+                <>
                   {videoType === "live" && (
                     <Button
                       size="sm"
@@ -359,34 +310,26 @@ function CustomVideoPlayerContent(props: IResponsiveVideoProps) {
                     </Button>
                   )}
                   {shouldShowTimestamps && (
-                    <div className="w-max font-mono text-sm font-bold">
-                      {transformSecondsToFormattedTime(videoProgress)} /{" "}
-                      {transformSecondsToFormattedTime(videoDuration)}
-                    </div>
+                    <VideoTimestamps
+                      progress={videoProgress}
+                      duration={videoDuration}
+                    />
                   )}
-                </div>
-                <div className="flex items-center gap-2">
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <ButtonWithShortcut
-                        shortcut="m"
-                        size="icon"
-                        variant={
-                          hasInlineShortcutsVisible === "show-shortcuts"
-                            ? "outline"
-                            : "ghost"
-                        }
-                        onClick={toggleMute}
-                      >
-                        {isMuted ? (
-                          <VolumeXIcon size={16} />
-                        ) : (
-                          <Volume2Icon size={16} />
-                        )}
-                      </ButtonWithShortcut>
-                    </TooltipTrigger>
-                    <TooltipContent>Toggle mute</TooltipContent>
-                  </Tooltip>
+                </>
+              }
+              end={
+                <>
+                  <VideoControlButton
+                    shortcut="m"
+                    label="Toggle mute"
+                    onClick={toggleMute}
+                  >
+                    {isMuted ? (
+                      <VolumeXIcon size={16} />
+                    ) : (
+                      <Volume2Icon size={16} />
+                    )}
+                  </VideoControlButton>
                   {captionsEnabled &&
                     captionsModuleLoaded &&
                     captionsAvailable && (
@@ -463,97 +406,51 @@ function CustomVideoPlayerContent(props: IResponsiveVideoProps) {
                         </DropdownMenuContent>
                       </DropdownMenu>
                     )}
-                  {(() => {
-                    const isDisabled = !captionsAvailable;
-                    const tooltipMessage = isDisabled
-                      ? "Play video to load available captions"
-                      : "Toggle captions";
-
-                    return (
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <ButtonWithShortcut
-                            shortcut="c"
-                            size="icon"
-                            variant={
-                              hasInlineShortcutsVisible === "show-shortcuts"
-                                ? "outline"
-                                : "ghost"
-                            }
-                            onClick={toggleCaptions}
-                            disabled={isDisabled}
-                          >
-                            {captionsEnabled ? (
-                              <CaptionsIcon size={16} />
-                            ) : (
-                              <CaptionsOffIcon size={16} />
-                            )}
-                          </ButtonWithShortcut>
-                        </TooltipTrigger>
-                        <TooltipContent>{tooltipMessage}</TooltipContent>
-                      </Tooltip>
-                    );
-                  })()}
+                  <VideoControlButton
+                    shortcut="c"
+                    label={
+                      captionsAvailable
+                        ? "Toggle captions"
+                        : "Play video to load available captions"
+                    }
+                    onClick={toggleCaptions}
+                    disabled={!captionsAvailable}
+                  >
+                    {captionsEnabled ? (
+                      <CaptionsIcon size={16} />
+                    ) : (
+                      <CaptionsOffIcon size={16} />
+                    )}
+                  </VideoControlButton>
                   {!props.isEmbed && (
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <ButtonWithShortcut
-                          shortcut="F"
-                          size="icon"
-                          variant={
-                            hasInlineShortcutsVisible === "show-shortcuts"
-                              ? "outline"
-                              : "ghost"
-                          }
-                          onClick={handleWindowedFullscreen}
-                        >
-                          {view === "fullscreen" ? (
-                            <MinimizeIcon size={16} />
-                          ) : (
-                            <MaximizeIcon size={16} />
-                          )}
-                        </ButtonWithShortcut>
-                      </TooltipTrigger>
-                      <TooltipContent>
-                        Toggle windowed fullscreen
-                      </TooltipContent>
-                    </Tooltip>
+                    <VideoControlButton
+                      shortcut="F"
+                      label="Toggle windowed fullscreen"
+                      onClick={handleWindowedFullscreen}
+                    >
+                      {view === "fullscreen" ? (
+                        <MinimizeIcon size={16} />
+                      ) : (
+                        <MaximizeIcon size={16} />
+                      )}
+                    </VideoControlButton>
                   )}
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <ButtonWithShortcut
-                        shortcut="f"
-                        size="icon"
-                        variant={
-                          hasInlineShortcutsVisible === "show-shortcuts"
-                            ? "outline"
-                            : "ghost"
-                        }
-                        onClick={handleNativeFullscreen}
-                      >
-                        <FullscreenIcon size={16} />
-                      </ButtonWithShortcut>
-                    </TooltipTrigger>
-                    <TooltipContent>Toggle fullscreen</TooltipContent>
-                  </Tooltip>
-                </div>
-              </div>
-              <Slider
-                value={[videoProgress]}
-                min={0}
-                max={videoDuration}
-                onValueChange={(value) => {
-                  seekToSecond(value[0]!);
-                }}
-                className="mt-2 mr-4"
-              />
-            </div>
+                  <VideoControlButton
+                    shortcut="f"
+                    label="Toggle fullscreen"
+                    onClick={handleNativeFullscreen}
+                  >
+                    <FullscreenIcon size={16} />
+                  </VideoControlButton>
+                </>
+              }
+            />
             {hasYouTubePlayerError && (
-              <YouTubePlayerErrorOverlay
+              <VideoPlayerErrorOverlay
                 errorMessage={playerErrorMessage}
                 isInactive={props.isInactive}
                 originActionLabel={originActionLabel}
-                onOpenOrigin={openOriginalVideoUrl}
+                originUrl={originalVideoUrl}
               />
             )}
           </div>
