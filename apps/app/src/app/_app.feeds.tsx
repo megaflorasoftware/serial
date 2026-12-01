@@ -31,8 +31,8 @@ import {
 import {
   ManagementRowSummary,
   ManagementSelectionCheckbox,
-  summarizeCounts,
 } from "~/components/feed/manage/ManagementRowControls";
+import { summarizeCounts } from "~/components/feed/manage/summarizeCounts";
 import { useBulkFeedEditing } from "~/components/feed/manage/useBulkFeedEditing";
 import {
   filterFeeds,

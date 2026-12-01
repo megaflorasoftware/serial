@@ -2,16 +2,6 @@ import { ChevronRightIcon } from "lucide-react";
 import type * as React from "react";
 import { Checkbox } from "~/components/ui/checkbox";
 
-/** Joins the non-zero counts of a row's attachments: "2 tags · 1 view". */
-export function summarizeCounts(
-  counts: Array<[count: number, singular: string]>,
-) {
-  return counts
-    .filter(([count]) => count > 0)
-    .map(([count, singular]) => `${count} ${singular}${count === 1 ? "" : "s"}`)
-    .join(" · ");
-}
-
 /**
  * Phone-width stand-in for a manage row's badges and controls. The chevron
  * marks that the row opens its details sheet.

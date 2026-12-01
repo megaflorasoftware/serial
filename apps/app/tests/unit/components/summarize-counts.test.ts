@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { summarizeCounts } from "~/components/feed/manage/ManagementRowControls";
+import { summarizeCounts } from "~/components/feed/manage/summarizeCounts";
 
 describe("summarizeCounts", () => {
   test("joins counts and pluralizes each noun", () => {

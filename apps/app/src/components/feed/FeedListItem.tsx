@@ -85,6 +85,91 @@ export function FeedAvatar({
   );
 }
 
+/** The feed name, linked when the row has somewhere to send the reader. */
+function FeedTitle({
+  title,
+  titleHref,
+  className,
+}: {
+  title: string;
+  titleHref?: string;
+  className: string;
+}) {
+  if (!titleHref) return <span className={className}>{title}</span>;
+
+  return (
+    <a
+      href={titleHref}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={cn(
+        "pointer-events-auto relative z-10 hover:underline",
+        className,
+      )}
+      onClick={(event) => event.stopPropagation()}
+    >
+      {title}
+    </a>
+  );
+}
+
+/**
+ * The row's trailing content. A `summary` stands in for `details` and
+ * `actions` below `md`, keeping the row one line.
+ */
+function FeedRowTrailing({
+  summary,
+  details,
+  actions,
+}: {
+  summary?: React.ReactNode;
+  details?: React.ReactNode;
+  actions?: React.ReactNode;
+}) {
+  const hiddenBelowMd = summary ? "max-md:hidden" : undefined;
+
+  return (
+    <>
+      {summary && (
+        <div className="pointer-events-none shrink-0 md:hidden">{summary}</div>
+      )}
+      {details && (
+        <div
+          className={cn(
+            "pointer-events-none ml-auto flex flex-wrap items-center justify-end gap-3",
+            hiddenBelowMd,
+          )}
+        >
+          {details}
+        </div>
+      )}
+      {actions && (
+        <ItemActions
+          className={cn(
+            "relative z-10 flex-wrap justify-end gap-3",
+            hiddenBelowMd,
+          )}
+        >
+          {actions}
+        </ItemActions>
+      )}
+    </>
+  );
+}
+
+/**
+ * An inactive row dims as a whole. When a summary names the inactive state,
+ * below `md` it stays legible and only the feed's identity dims.
+ */
+function inactiveDimming(inactive: boolean, hasSummary: boolean) {
+  if (!inactive) return {};
+  if (!hasSummary) return { row: "opacity-50" };
+  return {
+    row: "opacity-50 max-md:opacity-100",
+    identity: "max-md:opacity-50",
+  };
+}
+
 export function FeedListItem({
   title,
   titleHref,
@@ -125,9 +210,7 @@ export function FeedListItem({
   className?: string;
   onClick?: React.MouseEventHandler<HTMLButtonElement>;
 }) {
-  // The summary names the inactive state, so below `md` it stays legible and
-  // only the feed's identity dims.
-  const dimsIdentityOnPhone = inactive && !!summary;
+  const dimming = inactiveDimming(inactive, Boolean(summary));
   // A one-line phone row cuts the name at the last character that fits
   // rather than at the last whole word.
   const titleClamp = cn(
@@ -143,8 +226,7 @@ export function FeedListItem({
         "relative rounded-lg",
         size === "default" && "gap-3 px-3 py-3",
         interactive && "hover:bg-muted/50 cursor-pointer text-left",
-        inactive && "opacity-50",
-        dimsIdentityOnPhone && "max-md:opacity-100",
+        dimming.row,
         className,
       )}
     >
@@ -159,39 +241,20 @@ export function FeedListItem({
         />
       )}
       {leading && <div className="relative z-10">{leading}</div>}
-      <ItemMedia
-        className={cn(
-          "pointer-events-none",
-          dimsIdentityOnPhone && "max-md:opacity-50",
-        )}
-      >
+      <ItemMedia className={cn("pointer-events-none", dimming.identity)}>
         {media ?? (
           <FeedMedia imageUrl={imageUrl} title={title} platform={platform} />
         )}
       </ItemMedia>
       <ItemContent
-        className={cn(
-          "pointer-events-none min-w-0",
-          dimsIdentityOnPhone && "max-md:opacity-50",
-        )}
+        className={cn("pointer-events-none min-w-0", dimming.identity)}
       >
         <ItemTitle className="w-full">
-          {titleHref ? (
-            <a
-              href={titleHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={cn(
-                "pointer-events-auto relative z-10 hover:underline",
-                titleClamp,
-              )}
-              onClick={(event) => event.stopPropagation()}
-            >
-              {title}
-            </a>
-          ) : (
-            <span className={titleClamp}>{title}</span>
-          )}
+          <FeedTitle
+            title={title}
+            titleHref={titleHref}
+            className={titleClamp}
+          />
         </ItemTitle>
         {description && (
           <ItemDescription className="line-clamp-1">
@@ -199,33 +262,7 @@ export function FeedListItem({
           </ItemDescription>
         )}
       </ItemContent>
-      {summary && (
-        <div className="pointer-events-none shrink-0 md:hidden">{summary}</div>
-      )}
-      {(details || actions) && (
-        <>
-          {details && (
-            <div
-              className={cn(
-                "pointer-events-none ml-auto flex flex-wrap items-center justify-end gap-3",
-                summary && "max-md:hidden",
-              )}
-            >
-              {details}
-            </div>
-          )}
-          {actions && (
-            <ItemActions
-              className={cn(
-                "relative z-10 flex-wrap justify-end gap-3",
-                summary && "max-md:hidden",
-              )}
-            >
-              {actions}
-            </ItemActions>
-          )}
-        </>
-      )}
+      <FeedRowTrailing summary={summary} details={details} actions={actions} />
     </Item>
   );
 }

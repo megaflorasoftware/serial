@@ -23,8 +23,8 @@ import {
 import {
   ManagementRowSummary,
   ManagementSelectionCheckbox,
-  summarizeCounts,
 } from "~/components/feed/manage/ManagementRowControls";
+import { summarizeCounts } from "~/components/feed/manage/summarizeCounts";
 import { sortIdsByName } from "~/components/feed/manage/useFeedMaps";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
