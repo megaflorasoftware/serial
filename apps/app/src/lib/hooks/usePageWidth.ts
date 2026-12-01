@@ -3,11 +3,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { atom, useAtom } from "jotai";
 import type { PageWidthKind } from "~/lib/constants/page-widths";
-import {
-  CONTENT_PLATFORM,
-  isTextPlatform,
-  isVideoPlatform,
-} from "~/lib/content/descriptor";
+import { isTextPlatform } from "~/lib/content/descriptor";
 import {
   DEFAULT_PAGE_WIDTH_STEPS,
   PAGE_WIDTH_CSS_VARIABLES,
@@ -17,15 +13,14 @@ import { useBookmarkValue } from "~/lib/data/bookmarks";
 import { useCanMutate } from "~/lib/data/offline-mutations";
 import { useFeedItemValue } from "~/lib/data/store";
 import { useContentPage } from "~/lib/hooks/useContentPage";
-import { useShortcut } from "~/lib/hooks/useShortcut";
 import { orpc } from "~/lib/orpc";
 
 /**
- * Which Page Width the open page uses. An item still loading takes its
- * route's (article on `/read`, video on `/watch`); Nebula plays on its own
- * site, so its page has none.
+ * Which Page Width the open page uses, or undefined away from articles and
+ * videos. An item still loading takes its route's (article on `/read`, video
+ * on `/watch`).
  */
-export function usePageWidthKind(): PageWidthKind | null {
+export function usePageWidthKind(): PageWidthKind | undefined {
   const page = useContentPage();
   const id = page?.id ?? "";
   const feedItem = useFeedItemValue(id);
@@ -33,13 +28,11 @@ export function usePageWidthKind(): PageWidthKind | null {
   const platform = feedItem?.platform ?? bookmark?.platform;
   const orientation = feedItem?.orientation ?? bookmark?.orientation;
 
-  if (!page) return null;
-  if (!platform) return page.kind === "read" ? "article" : "video";
-  if (isVideoPlatform(platform)) {
-    if (platform === CONTENT_PLATFORM.NEBULA) return null;
-    return orientation === "vertical" ? "verticalVideo" : "video";
+  if (!page) return undefined;
+  if (platform ? isTextPlatform(platform) : page.kind === "read") {
+    return "article";
   }
-  return isTextPlatform(platform) ? "article" : null;
+  return orientation === "vertical" ? "verticalVideo" : "video";
 }
 
 // Steps changed this session; until a kind changes, its saved width is the
@@ -81,17 +74,4 @@ export function usePageWidth(kind: PageWidthKind) {
     narrow: () => moveTo(step - 1),
     widen: () => moveTo(step + 1),
   };
-}
-
-/** `-` and `=` narrow and widen the open page. */
-export function usePageWidthShortcuts() {
-  const kind = usePageWidthKind();
-  const { narrow, widen } = usePageWidth(kind ?? "article");
-
-  useShortcut("-", () => {
-    if (kind) narrow();
-  });
-  useShortcut("=", () => {
-    if (kind) widen();
-  });
 }

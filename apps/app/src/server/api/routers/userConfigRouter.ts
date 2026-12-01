@@ -2,8 +2,7 @@ import { sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { parseHSL, serializeHSL } from "./hsl";
-import { PAGE_WIDTH_COLUMNS, readPageWidthSteps } from "./page-widths";
-import type { PageWidthKind } from "~/lib/constants/page-widths";
+import { PAGE_WIDTH_COLUMNS } from "./page-widths";
 import { ARTICLE_FONT_FAMILIES } from "~/lib/constants/article-fonts";
 import { isPageWidthStep, PAGE_WIDTH_KINDS } from "~/lib/constants/page-widths";
 import { userConfig } from "~/server/db/schema";
@@ -14,7 +13,6 @@ export type UserConfigValues = {
   darkHSL: number[] | undefined;
   articleFontSize: number | undefined;
   articleFontFamily: string | undefined;
-  pageWidths: Partial<Record<PageWidthKind, number>>;
 };
 
 export const setThemeHSL = protectedProcedure
@@ -106,7 +104,6 @@ export const getConfig = publicProcedure.handler(
         darkHSL: undefined,
         articleFontSize: undefined,
         articleFontFamily: undefined,
-        pageWidths: {},
       };
     }
 
@@ -119,7 +116,6 @@ export const getConfig = publicProcedure.handler(
       darkHSL: parseHSL(config?.darkHSL),
       articleFontSize: config?.articleFontSize ?? undefined,
       articleFontFamily: config?.articleFontFamily ?? undefined,
-      pageWidths: readPageWidthSteps(config),
     };
   },
 );

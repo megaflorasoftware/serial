@@ -31,10 +31,11 @@ import {
 } from "~/components/ui/hover-card";
 import {
   getLeftBoundaryElement,
+  LEFT_PANE_POSITION_CLASS_NAME,
   LEFT_PANE_WIDTH,
   measureLeftBoundary,
 } from "~/components/feed/left-pane/leftPaneLayout";
-import { LeftPaneShell } from "~/components/feed/left-pane/LeftPaneShell";
+import { LeftPaneCard } from "~/components/feed/left-pane/LeftPaneCard";
 import { leftPaneAtom } from "~/lib/data/atoms";
 import { useMediaQuery } from "~/lib/hooks/use-media-query";
 import { getScrollContainer } from "~/lib/scroll";
@@ -438,41 +439,42 @@ function TableOfContentsPane({
   scrollToElement,
 }: TableOfContentsPaneProps) {
   return (
-    <LeftPaneShell
-      label="Table of contents"
-      left={left}
-      width={width}
-      revealOnHover={display === "hover"}
+    <aside
+      aria-label="Table of contents"
+      className={LEFT_PANE_POSITION_CLASS_NAME}
+      style={{ left, width }}
     >
-      <nav>
-        <div className="text-muted-foreground flex items-center gap-2 px-2 py-1.5 text-xs font-medium tracking-wide uppercase">
-          <ListTree aria-hidden="true" className="size-3.5" />
-          Contents
-        </div>
-        <ol className="mt-1 space-y-0.5">
-          {headings.map((heading) => {
-            const isActive = heading.id === activeHeadingId;
-            return (
-              <li key={heading.id}>
-                <button
-                  type="button"
-                  aria-current={isActive ? "location" : undefined}
-                  className={`hover:bg-accent focus-visible:ring-ring w-full overflow-hidden rounded-md px-2 py-1.5 text-left text-sm text-ellipsis whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:outline-none ${
-                    isActive
-                      ? "bg-accent text-accent-foreground"
-                      : "text-muted-foreground"
-                  }`}
-                  style={{ paddingLeft: `${8 + heading.depth * 14}px` }}
-                  onClick={() => scrollToElement(heading.element)}
-                >
-                  {heading.label}
-                </button>
-              </li>
-            );
-          })}
-        </ol>
-      </nav>
-    </LeftPaneShell>
+      <LeftPaneCard revealOnHover={display === "hover"}>
+        <nav>
+          <div className="text-muted-foreground flex items-center gap-2 px-2 py-1.5 text-xs font-medium tracking-wide uppercase">
+            <ListTree aria-hidden="true" className="size-3.5" />
+            Contents
+          </div>
+          <ol className="mt-1 space-y-0.5">
+            {headings.map((heading) => {
+              const isActive = heading.id === activeHeadingId;
+              return (
+                <li key={heading.id}>
+                  <button
+                    type="button"
+                    aria-current={isActive ? "location" : undefined}
+                    className={`hover:bg-accent focus-visible:ring-ring w-full overflow-hidden rounded-md px-2 py-1.5 text-left text-sm text-ellipsis whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:outline-none ${
+                      isActive
+                        ? "bg-accent text-accent-foreground"
+                        : "text-muted-foreground"
+                    }`}
+                    style={{ paddingLeft: `${8 + heading.depth * 14}px` }}
+                    onClick={() => scrollToElement(heading.element)}
+                  >
+                    {heading.label}
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+        </nav>
+      </LeftPaneCard>
+    </aside>
   );
 }
 

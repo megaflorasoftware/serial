@@ -1,10 +1,6 @@
 "use client";
 
 import clsx from "clsx";
-import {
-  LEFT_PANE_POSITION_CLASS_NAME,
-  LEFT_PANE_WIDTH,
-} from "./leftPaneLayout";
 import type { ReactNode } from "react";
 
 /**
@@ -32,30 +28,5 @@ export function LeftPaneCard({
       <div className="min-h-0 overflow-y-auto p-2">{children}</div>
       {footer && <div className="shrink-0 px-4 pb-4">{footer}</div>}
     </div>
-  );
-}
-
-/** A left pane that is always on the page, like the table of contents. */
-export function LeftPaneShell({
-  label,
-  left,
-  width = LEFT_PANE_WIDTH,
-  revealOnHover,
-  children,
-}: {
-  label: string;
-  left: number;
-  width?: number;
-  revealOnHover?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <aside
-      aria-label={label}
-      className={LEFT_PANE_POSITION_CLASS_NAME}
-      style={{ left, width }}
-    >
-      <LeftPaneCard revealOnHover={revealOnHover}>{children}</LeftPaneCard>
-    </aside>
   );
 }

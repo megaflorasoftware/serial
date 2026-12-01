@@ -10,7 +10,7 @@ import {
   leftPaneId,
   useLeftPaneLeft,
 } from "./leftPaneLayout";
-import { LeftPaneCard } from "./LeftPaneShell";
+import { LeftPaneCard } from "./LeftPaneCard";
 import type { ReactNode } from "react";
 import type { LeftPane } from "~/lib/data/atoms";
 import type { ContentPage } from "~/lib/hooks/useContentPage";
@@ -120,7 +120,7 @@ function SettingsPaneCard({
 
 // The Appearance popover's content and padding.
 function AppearancePaneCard() {
-  const kind = usePageWidthKind() ?? undefined;
+  const kind = usePageWidthKind();
 
   return (
     <LeftPaneCard>

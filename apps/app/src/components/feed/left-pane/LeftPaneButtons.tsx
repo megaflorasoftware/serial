@@ -58,7 +58,7 @@ export function SettingsPaneButton({ page }: { page: ContentPage }) {
 /** Toggles the pane from 640px up; below, opens the phone drawer. */
 export function AppearancePaneButton() {
   const { isWide, toggleProps } = useLeftPaneToggle("appearance", "p");
-  const kind = usePageWidthKind() ?? undefined;
+  const kind = usePageWidthKind();
   const button = (
     <HeaderButton
       label="Appearance"

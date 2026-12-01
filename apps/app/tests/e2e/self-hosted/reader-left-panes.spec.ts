@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { signIn, waitForReactHydration } from "../fixtures/auth";
+import { openSidebar } from "../fixtures/sidebar";
 import {
   SELF_HOSTED_APP_PORT,
   SELF_HOSTED_TURSO_PORT,
@@ -45,12 +46,37 @@ const readerColumnWidth = (page: Page) =>
     .locator("..")
     .evaluate((column) => parseFloat(getComputedStyle(column).maxWidth));
 
+// The video page's own column: the player's nearest ancestor with a Page
+// Width.
+const playerColumnWidth = (page: Page) =>
+  page
+    .locator("[data-video-player]")
+    .first()
+    .evaluate((player) => {
+      let column = player.parentElement;
+      while (column && !column.style.maxWidth) column = column.parentElement;
+      return column ? parseFloat(getComputedStyle(column).maxWidth) : NaN;
+    });
+
 test.describe("reader left panes", () => {
   test.use({ serviceWorkers: "block" });
   let email: string;
   test.afterEach(async () => {
     if (email) await cleanupUser(SELF_HOSTED_TURSO_PORT, email);
   });
+
+  async function signInAndOpen(
+    page: Page,
+    fixture: { email: string; password: string },
+    path: string,
+    ready: Locator,
+  ) {
+    email = fixture.email;
+    await signIn({ page, email, password: fixture.password });
+    await page.goto(path);
+    await expect(ready).toBeVisible();
+    await waitForReactHydration(headerButton(page, "Appearance"));
+  }
 
   async function openArticle(page: Page) {
     const fixture = await seedReaderArticle(
@@ -59,11 +85,12 @@ test.describe("reader left panes", () => {
       "full",
       articleHtml,
     );
-    email = fixture.email;
-    await signIn({ page, email, password: fixture.password });
-    await page.goto(`/read/${fixture.contentId}`);
-    await expect(page.getByText("Paragraph 1:")).toBeVisible();
-    await waitForReactHydration(headerButton(page, "Appearance"));
+    await signInAndOpen(
+      page,
+      fixture,
+      `/read/${fixture.contentId}`,
+      page.getByText("Paragraph 1:"),
+    );
   }
 
   async function openVideo(page: Page, orientation: "horizontal" | "vertical") {
@@ -71,16 +98,17 @@ test.describe("reader left panes", () => {
       SELF_HOSTED_TURSO_PORT,
       SELF_HOSTED_APP_PORT,
     );
-    email = fixture.email;
     await setFeedItemOrientation(
       SELF_HOSTED_TURSO_PORT,
       fixture.feedItemId,
       orientation,
     );
-    await signIn({ page, email, password: fixture.password });
-    await page.goto(`/watch/${fixture.feedItemId}`);
-    await expect(page.locator("[data-video-player]")).toBeVisible();
-    await waitForReactHydration(headerButton(page, "Appearance"));
+    await signInAndOpen(
+      page,
+      fixture,
+      `/watch/${fixture.feedItemId}`,
+      page.locator("[data-video-player]"),
+    );
   }
 
   test("orders the header Home, Settings, Appearance and Copy URL, Open", async ({
@@ -254,7 +282,11 @@ test.describe("reader left panes", () => {
 
     await headerButton(page, "Appearance").click();
     const appearance = pane(page, "Appearance");
+    const saved = page.waitForResponse(
+      (response) => response.url().includes("setPageWidth") && response.ok(),
+    );
     await appearance.getByRole("button", { name: "Wider page" }).click();
+    await saved;
     await expect
       .poll(() => readerColumnWidth(page))
       .toBeGreaterThan(defaultWidth);
@@ -288,6 +320,9 @@ test.describe("reader left panes", () => {
     const drawer = page.getByRole("dialog");
     await expect(drawer.getByRole("tab", { name: "Design" })).toBeVisible();
     expect(await tabNames(drawer)).toEqual(["Design", "Articles"]);
+    await expect(
+      drawer.getByRole("button", { name: "Wider page" }),
+    ).toBeHidden();
   });
 
   for (const [orientation, tab] of [
@@ -310,6 +345,26 @@ test.describe("reader left panes", () => {
       await expect(
         appearance.getByRole("button", { name: "Wider page" }),
       ).toBeVisible();
+
+      const before = await playerColumnWidth(page);
+      await page.keyboard.press("=");
+      await expect.poll(() => playerColumnWidth(page)).toBeGreaterThan(before);
     });
   }
+
+  test("the sidebar's Appearance shows Design, Videos and Articles", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openArticle(page);
+    await page.goto("/");
+    await openSidebar(page);
+    await page
+      .locator('[data-slot="sidebar"][data-side="left"]')
+      .getByRole("button", { name: "Appearance" })
+      .click();
+    const menu = page.getByRole("menu");
+    await expect(menu.getByRole("tab", { name: "Design" })).toBeVisible();
+    expect(await tabNames(menu)).toEqual(["Design", "Videos", "Articles"]);
+  });
 });

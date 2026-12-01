@@ -9,6 +9,7 @@ import useIsInactive from "~/lib/hooks/useIsInactive";
 import { useFeedItemValue } from "~/lib/data/store";
 import { pageWidthMaxWidth } from "~/lib/constants/page-widths";
 import { useOpenOriginalShortcut } from "~/lib/hooks/useOpenOriginalShortcut";
+import { usePageWidthKind } from "~/lib/hooks/usePageWidth";
 import { useRefreshFeedItem } from "~/lib/hooks/useRefreshFeedItem";
 import { useRetentionPin } from "~/lib/hooks/useRetentionPin";
 import { useBookmarkValue } from "~/lib/data/bookmarks";
@@ -64,8 +65,7 @@ function VideoPage({
 
   const isInactive = useIsInactive();
   const feedItem = useFeedItemValue(id);
-  const isVertical =
-    (bookmark?.orientation ?? feedItem?.orientation) === "vertical";
+  const pageWidthKind = usePageWidthKind();
 
   useEffect(() => {
     if (isInactive) {
@@ -91,7 +91,7 @@ function VideoPage({
         view === "windowed"
           ? {
               maxWidth: pageWidthMaxWidth(
-                isVertical ? "verticalVideo" : "video",
+                pageWidthKind === "verticalVideo" ? "verticalVideo" : "video",
               ),
             }
           : undefined

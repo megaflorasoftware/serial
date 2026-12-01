@@ -6,7 +6,7 @@ import type { ArticleFontFamily } from "~/lib/constants/article-fonts";
 import { IS_EMAIL_ENABLED } from "~/server/email";
 import { FONT_FAMILY_CSS } from "~/lib/constants/article-fonts";
 import { parseHSL } from "~/server/api/routers/hsl";
-import { readPageWidthSteps } from "~/server/api/routers/page-widths";
+import { PAGE_WIDTH_COLUMNS } from "~/server/api/routers/page-widths";
 import {
   isPageWidthStep,
   PAGE_WIDTH_CSS_VARIABLES,
@@ -57,10 +57,9 @@ export const fetchConfigCss = createServerFn({ method: "GET" }).handler(
         vars.push(`--article-font-size:${config.articleFontSize}`);
       }
 
-      const pageWidthSteps = readPageWidthSteps(config);
       for (const kind of PAGE_WIDTH_KINDS) {
-        const step = pageWidthSteps[kind];
-        if (step !== undefined && isPageWidthStep(kind, step)) {
+        const step = config[PAGE_WIDTH_COLUMNS[kind]];
+        if (step != null && isPageWidthStep(kind, step)) {
           vars.push(
             `${PAGE_WIDTH_CSS_VARIABLES[kind]}:${PAGE_WIDTHS[kind][step]}`,
           );

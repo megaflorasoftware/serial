@@ -4,11 +4,12 @@ import clsx from "clsx";
 import { useAtomValue } from "jotai";
 import { useLocation, useRouter } from "@tanstack/react-router";
 import { FeedLoader } from "./FeedLoader";
+import { PageWidthShortcuts } from "./PageWidthShortcuts";
 import { TopLeftButton } from "./TopLeftButton";
 import { TopRightHeaderContent } from "./TopRightHeaderContent";
 import { barsHiddenAtom } from "~/lib/data/atoms";
 import { useContentPage } from "~/lib/hooks/useContentPage";
-import { usePageWidthShortcuts } from "~/lib/hooks/usePageWidth";
+import { usePageWidthKind } from "~/lib/hooks/usePageWidth";
 import { useShortcut } from "~/lib/hooks/useShortcut";
 
 export function Header() {
@@ -17,7 +18,7 @@ export function Header() {
   const barsHidden = useAtomValue(barsHiddenAtom);
   const isContentPage = useContentPage() !== null;
 
-  usePageWidthShortcuts();
+  const pageWidthKind = usePageWidthKind();
   useShortcut("h", () => {
     if (location.pathname === "/") return;
     void router.navigate({
@@ -35,6 +36,7 @@ export function Header() {
         },
       )}
     >
+      {pageWidthKind && <PageWidthShortcuts kind={pageWidthKind} />}
       <span className="inline-flex w-auto items-center justify-start md:w-16">
         <TopLeftButton />
       </span>

@@ -42,16 +42,6 @@ export function isPageWidthStep(kind: PageWidthKind, step: number) {
   return Number.isInteger(step) && step >= 0 && step < PAGE_WIDTHS[kind].length;
 }
 
-/** The saved step, or the default when nothing valid is saved. */
-export function resolvePageWidthStep(
-  kind: PageWidthKind,
-  step: number | null | undefined,
-) {
-  return step != null && isPageWidthStep(kind, step)
-    ? step
-    : DEFAULT_PAGE_WIDTH_STEPS[kind];
-}
-
 /** The `max-width` for a kind: the saved width, falling back to the default. */
 export function pageWidthMaxWidth(kind: PageWidthKind) {
   const fallback = PAGE_WIDTHS[kind][DEFAULT_PAGE_WIDTH_STEPS[kind]];
