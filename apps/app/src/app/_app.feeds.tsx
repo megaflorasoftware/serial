@@ -18,6 +18,21 @@ import {
   DeleteFeedsDialog,
   EditFeedsDialog,
 } from "~/components/feed/manage/ManageFeedsDialogs";
+import {
+  ManagementDetailsSection,
+  ManagementDetailsSheet,
+  useManagementRowDetails,
+} from "~/components/feed/manage/ManagementDetailsSheet";
+import {
+  ManagementBulkActions,
+  ManagementBulkBar,
+  ManagementToolbar,
+} from "~/components/feed/manage/ManagementListChrome";
+import {
+  ManagementRowSummary,
+  ManagementSelectionCheckbox,
+  summarizeCounts,
+} from "~/components/feed/manage/ManagementRowControls";
 import { useBulkFeedEditing } from "~/components/feed/manage/useBulkFeedEditing";
 import {
   filterFeeds,
@@ -25,8 +40,7 @@ import {
   useFeedMaps,
 } from "~/components/feed/manage/useFeedMaps";
 import { Button } from "~/components/ui/button";
-import { Checkbox } from "~/components/ui/checkbox";
-import { Input } from "~/components/ui/input";
+import { Label } from "~/components/ui/label";
 import { useFeeds } from "~/lib/data/feeds";
 import { useSetFeedActiveMutation } from "~/lib/data/feeds/mutations";
 import { useSubscription } from "~/lib/data/subscription";
@@ -93,6 +107,22 @@ function ManageFeedsPageContent() {
     [filteredFeeds],
   );
   const handleFeedSelect = useShiftSelect(filteredFeedIds, setSelectedFeedIds);
+  const { detailsId, isDetailsOpen, closeDetails, pressRow } =
+    useManagementRowDetails(handleFeedSelect);
+  const getFeedAttachments = (feedId: number) => {
+    const categoryIds = sortIdsByName(
+      feedCategoriesMap.get(feedId) ?? [],
+      categoryNamesMap,
+    );
+    const viewIds = sortIdsByName(feedViewsMap.get(feedId) ?? [], viewNamesMap);
+    const summary = summarizeCounts([
+      [categoryIds.length, "tag"],
+      [viewIds.length, "view"],
+    ]);
+    return { categoryIds, viewIds, summary };
+  };
+  const detailsFeed = feeds.find((feed) => feed.id === detailsId);
+  const detailsAttachments = detailsFeed && getFeedAttachments(detailsFeed.id);
 
   const selectedCount = selectedFeedIds.size;
   const allSelected =
@@ -153,7 +183,7 @@ function ManageFeedsPageContent() {
     onClear: handleClear,
     onDelete: () => setShowDeleteDialog(true),
     onRevalidate: handleRevalidate,
-    isDialogOpen: showDeleteDialog || showEditDialog,
+    isDialogOpen: showDeleteDialog || showEditDialog || isDetailsOpen,
     hasSelection: selectedCount > 0,
   });
 
@@ -215,51 +245,22 @@ function ManageFeedsPageContent() {
         />
       </div>
 
-      <div
-        className={`bg-background sticky top-0 z-10 border-b transition-[border-color] ${
-          isScrolled ? "border-border" : "border-transparent"
-        }`}
-      >
-        <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-6 py-4">
-          <Input
-            placeholder="Search feeds..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="flex-1"
-          />
-          <div className="flex gap-2">
-            <ButtonWithShortcut
-              variant="outline"
-              onClick={selectAll}
-              disabled={allSelected}
-              shortcut="s"
-            >
-              Select All
-            </ButtonWithShortcut>
-            <ButtonWithShortcut
-              variant="outline"
-              onClick={deselectAll}
-              disabled={selectedCount === 0}
-              shortcut="esc"
-            >
-              Deselect All
-            </ButtonWithShortcut>
-          </div>
-        </div>
-      </div>
+      <ManagementToolbar
+        isScrolled={isScrolled}
+        searchPlaceholder="Search feeds..."
+        searchQuery={searchQuery}
+        onSearchQueryChange={setSearchQuery}
+        allSelected={allSelected}
+        selectedCount={selectedCount}
+        onSelectAll={selectAll}
+        onDeselectAll={deselectAll}
+      />
 
       <div className="mx-auto max-w-3xl px-6">
-        <ItemGroup className="-mx-3 gap-0">
+        <ItemGroup className="-mx-3 gap-0 max-md:w-auto">
           {filteredFeeds.map((feed) => {
             const isSelected = selectedFeedIds.has(feed.id);
-            const feedCategoryIds = sortIdsByName(
-              feedCategoriesMap.get(feed.id) ?? [],
-              categoryNamesMap,
-            );
-            const feedViewIds = sortIdsByName(
-              feedViewsMap.get(feed.id) ?? [],
-              viewNamesMap,
-            );
+            const attachments = getFeedAttachments(feed.id);
 
             return (
               <FeedListItem
@@ -269,25 +270,31 @@ function ManageFeedsPageContent() {
                 imageUrl={feed.imageUrl}
                 interactive
                 inactive={!feed.isActive}
-                onClick={(e) => handleFeedSelect(feed.id, e)}
+                className="max-md:py-2"
+                onClick={(e) => pressRow(feed.id, e)}
                 leading={
-                  <Checkbox
+                  <ManagementSelectionCheckbox
                     id={`feed-${feed.id}`}
+                    aria-label={`Select feed ${feed.name}`}
                     checked={isSelected}
                     onCheckedChange={() => handleFeedSelect(feed.id)}
-                    onClick={(e) => e.stopPropagation()}
                   />
+                }
+                summary={
+                  <ManagementRowSummary>
+                    {feed.isActive ? attachments.summary : "Inactive"}
+                  </ManagementRowSummary>
                 }
                 details={
                   <>
                     <FeedRowBadges
-                      ids={feedCategoryIds}
+                      ids={attachments.categoryIds}
                       namesMap={categoryNamesMap}
                       variant="outline"
                       keyPrefix="cat"
                     />
                     <FeedRowBadges
-                      ids={feedViewIds}
+                      ids={attachments.viewIds}
                       namesMap={viewNamesMap}
                       variant="secondary"
                       keyPrefix="view"
@@ -316,52 +323,89 @@ function ManageFeedsPageContent() {
         </ItemGroup>
       </div>
 
-      {selectedCount > 0 && (
-        <div
-          className={`bg-background sticky bottom-0 z-10 border-t transition-[border-color] ${
-            isAtBottom ? "border-transparent" : "border-border"
-          }`}
+      <ManagementBulkBar
+        isAtBottom={isAtBottom}
+        selectedCount={selectedCount}
+        onDeselectAll={deselectAll}
+      >
+        <ManagementBulkActions>
+          <ButtonWithShortcut
+            variant="outline"
+            onClick={openEditDialog}
+            disabled={isSavingEdit}
+            shortcut="e"
+          >
+            Edit
+          </ButtonWithShortcut>
+          <ButtonWithShortcut
+            variant="outline"
+            onClick={handleRevalidate}
+            disabled={isRevalidating}
+            shortcut="r"
+          >
+            Revalidate
+          </ButtonWithShortcut>
+        </ManagementBulkActions>
+        <ManagementBulkActions>
+          <ButtonWithShortcut
+            variant="outline"
+            onClick={handleClear}
+            disabled={isClearing}
+            shortcut="c"
+          >
+            Clear
+          </ButtonWithShortcut>
+          <ButtonWithShortcut
+            variant="destructive"
+            onClick={() => setShowDeleteDialog(true)}
+            disabled={isDeletingFeeds}
+            shortcut="d"
+          >
+            <Trash2Icon size={16} className="mr-2" />
+            Delete ({selectedCount})
+          </ButtonWithShortcut>
+        </ManagementBulkActions>
+      </ManagementBulkBar>
+
+      {detailsFeed && detailsAttachments && (
+        <ManagementDetailsSheet
+          open={isDetailsOpen}
+          onClose={closeDetails}
+          title={detailsFeed.name}
+          description={[
+            !detailsFeed.isActive && "Inactive",
+            detailsAttachments.summary || "No tags or views",
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+          onEdit={() => {
+            closeDetails();
+            launchDialog("edit-feed", { selectedFeedId: detailsFeed.id });
+          }}
         >
-          <div className="mx-auto flex max-w-3xl items-center justify-between px-6 py-4">
-            <div className="flex gap-2">
-              <ButtonWithShortcut
-                variant="outline"
-                onClick={openEditDialog}
-                disabled={isSavingEdit}
-                shortcut="e"
-              >
-                Edit
-              </ButtonWithShortcut>
-              <ButtonWithShortcut
-                variant="outline"
-                onClick={handleRevalidate}
-                disabled={isRevalidating}
-                shortcut="r"
-              >
-                Revalidate
-              </ButtonWithShortcut>
-            </div>
-            <div className="flex gap-2">
-              <ButtonWithShortcut
-                variant="outline"
-                onClick={handleClear}
-                disabled={isClearing}
-                shortcut="c"
-              >
-                Clear
-              </ButtonWithShortcut>
-              <ButtonWithShortcut
-                variant="destructive"
-                onClick={() => setShowDeleteDialog(true)}
-                disabled={isDeletingFeeds}
-                shortcut="d"
-              >
-                <Trash2Icon size={16} className="mr-2" />
-                Delete ({selectedCount})
-              </ButtonWithShortcut>
-            </div>
-          </div>
-        </div>
+          <Label className="flex items-center justify-between">
+            Active
+            <FeedActiveSwitch
+              feed={detailsFeed}
+              isTogglingActive={isTogglingActive}
+              setFeedActive={setFeedActive}
+              activeFeeds={activeFeeds}
+              maxActiveFeeds={maxActiveFeeds}
+            />
+          </Label>
+          <ManagementDetailsSection
+            label="Tags"
+            ids={detailsAttachments.categoryIds}
+            namesMap={categoryNamesMap}
+            variant="outline"
+          />
+          <ManagementDetailsSection
+            label="Views"
+            ids={detailsAttachments.viewIds}
+            namesMap={viewNamesMap}
+            variant="secondary"
+          />
+        </ManagementDetailsSheet>
       )}
 
       <DeleteFeedsDialog

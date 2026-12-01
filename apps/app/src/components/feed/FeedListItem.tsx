@@ -93,6 +93,7 @@ export function FeedListItem({
   imageUrl,
   media,
   leading,
+  summary,
   details,
   actions,
   interactive = false,
@@ -111,6 +112,8 @@ export function FeedListItem({
   imageUrl?: string;
   media?: React.ReactNode;
   leading?: React.ReactNode;
+  /** Replaces `details` and `actions` below `md`, keeping the row one line. */
+  summary?: React.ReactNode;
   details?: React.ReactNode;
   actions?: React.ReactNode;
   interactive?: boolean;
@@ -122,6 +125,17 @@ export function FeedListItem({
   className?: string;
   onClick?: React.MouseEventHandler<HTMLButtonElement>;
 }) {
+  // The summary names the inactive state, so below `md` it stays legible and
+  // only the feed's identity dims.
+  const dimsWholeRow = inactive && !summary;
+  const dimsIdentity = inactive && !!summary && "max-md:opacity-50";
+  // A one-line phone row cuts the name at the last character that fits
+  // rather than at the last whole word.
+  const titleClamp = cn(
+    "line-clamp-1",
+    summary && "max-md:block max-md:truncate",
+  );
+
   return (
     <Item
       variant={variant}
@@ -130,7 +144,7 @@ export function FeedListItem({
         "relative rounded-lg",
         size === "default" && "gap-3 px-3 py-3",
         interactive && "hover:bg-muted/50 cursor-pointer text-left",
-        inactive && "opacity-50",
+        inactive && (dimsWholeRow ? "opacity-50" : "md:opacity-50"),
         className,
       )}
     >
@@ -145,25 +159,28 @@ export function FeedListItem({
         />
       )}
       {leading && <div className="relative z-10">{leading}</div>}
-      <ItemMedia className="pointer-events-none">
+      <ItemMedia className={cn("pointer-events-none", dimsIdentity)}>
         {media ?? (
           <FeedMedia imageUrl={imageUrl} title={title} platform={platform} />
         )}
       </ItemMedia>
-      <ItemContent className="pointer-events-none min-w-0">
+      <ItemContent className={cn("pointer-events-none min-w-0", dimsIdentity)}>
         <ItemTitle className="w-full">
           {titleHref ? (
             <a
               href={titleHref}
               target="_blank"
               rel="noopener noreferrer"
-              className="pointer-events-auto relative z-10 line-clamp-1 hover:underline"
+              className={cn(
+                "pointer-events-auto relative z-10 hover:underline",
+                titleClamp,
+              )}
               onClick={(event) => event.stopPropagation()}
             >
               {title}
             </a>
           ) : (
-            <span className="line-clamp-1">{title}</span>
+            <span className={titleClamp}>{title}</span>
           )}
         </ItemTitle>
         {description && (
@@ -172,15 +189,28 @@ export function FeedListItem({
           </ItemDescription>
         )}
       </ItemContent>
+      {summary && (
+        <div className="pointer-events-none shrink-0 md:hidden">{summary}</div>
+      )}
       {(details || actions) && (
         <>
           {details && (
-            <div className="pointer-events-none ml-auto flex flex-wrap items-center justify-end gap-3">
+            <div
+              className={cn(
+                "pointer-events-none ml-auto flex flex-wrap items-center justify-end gap-3",
+                summary && "max-md:hidden",
+              )}
+            >
               {details}
             </div>
           )}
           {actions && (
-            <ItemActions className="relative z-10 flex-wrap justify-end gap-3">
+            <ItemActions
+              className={cn(
+                "relative z-10 flex-wrap justify-end gap-3",
+                summary && "max-md:hidden",
+              )}
+            >
               {actions}
             </ItemActions>
           )}

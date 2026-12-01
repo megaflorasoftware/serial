@@ -25,11 +25,11 @@ describe("SelectableManagementRow", () => {
     const markup = renderToStaticMarkup(
       createElement(SelectableManagementRow, {
         title: "News",
-        selectionLabel: "Select view News",
+        rowLabel: "Select view News",
         selected: false,
         leading: createElement("button", { type: "button" }, "Select News"),
         action: createElement("button", { type: "button" }, "Edit News"),
-        onSelect: () => undefined,
+        onPress: () => undefined,
       }),
     );
 

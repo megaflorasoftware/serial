@@ -10,10 +10,24 @@ import { useDialogStore } from "~/components/feed/dialogStore";
 import { FeedManagementTabs } from "~/components/feed/FeedManagementTabs";
 import { SelectableManagementRow } from "~/components/feed/SelectableManagementRow";
 import { useFeedManagementShortcuts } from "~/components/feed/useManagementShortcuts";
+import {
+  ManagementDetailsSection,
+  ManagementDetailsSheet,
+  useManagementRowDetails,
+} from "~/components/feed/manage/ManagementDetailsSheet";
+import {
+  ManagementBulkActions,
+  ManagementBulkBar,
+  ManagementToolbar,
+} from "~/components/feed/manage/ManagementListChrome";
+import {
+  ManagementRowSummary,
+  ManagementSelectionCheckbox,
+  summarizeCounts,
+} from "~/components/feed/manage/ManagementRowControls";
+import { sortIdsByName } from "~/components/feed/manage/useFeedMaps";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
-import { Checkbox } from "~/components/ui/checkbox";
-import { Input } from "~/components/ui/input";
 import { ControlledResponsiveDialog } from "~/components/ui/responsive-dropdown";
 import { useContentCategories } from "~/lib/data/content-categories";
 import { useFeeds } from "~/lib/data/feeds";
@@ -130,6 +144,9 @@ function ManageViewsPageContent() {
     [filteredViews],
   );
   const handleViewSelect = useShiftSelect(filteredViewIds, setSelectedViewIds);
+  const { rowOpensDetails, detailsId, isDetailsOpen, closeDetails, pressRow } =
+    useManagementRowDetails(handleViewSelect);
+  const detailsView = customViews.find((view) => view.id === detailsId);
 
   const selectedCount = selectedViewIds.size;
   const allSelected =
@@ -186,7 +203,10 @@ function ManageViewsPageContent() {
     onClear: handleClear,
     onDelete: () => setShowDeleteDialog(true),
     isDialogOpen:
-      showDeleteDialog || showBulkEditDialog || editingViewId !== null,
+      showDeleteDialog ||
+      showBulkEditDialog ||
+      editingViewId !== null ||
+      isDetailsOpen,
     hasSelection: selectedCount > 0,
   });
 
@@ -230,38 +250,16 @@ function ManageViewsPageContent() {
         </div>
       </div>
 
-      <div
-        className={`bg-background sticky top-0 z-10 border-b transition-[border-color] ${
-          isScrolled ? "border-border" : "border-transparent"
-        }`}
-      >
-        <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-6 py-4">
-          <Input
-            placeholder="Search views..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="flex-1"
-          />
-          <div className="flex gap-2">
-            <ButtonWithShortcut
-              variant="outline"
-              onClick={selectAll}
-              disabled={allSelected}
-              shortcut="s"
-            >
-              Select All
-            </ButtonWithShortcut>
-            <ButtonWithShortcut
-              variant="outline"
-              onClick={deselectAll}
-              disabled={selectedCount === 0}
-              shortcut="esc"
-            >
-              Deselect All
-            </ButtonWithShortcut>
-          </div>
-        </div>
-      </div>
+      <ManagementToolbar
+        isScrolled={isScrolled}
+        searchPlaceholder="Search views..."
+        searchQuery={searchQuery}
+        onSearchQueryChange={setSearchQuery}
+        allSelected={allSelected}
+        selectedCount={selectedCount}
+        onSelectAll={selectAll}
+        onDeselectAll={deselectAll}
+      />
 
       <div className="mx-auto max-w-3xl px-6">
         <div className="-mx-3">
@@ -274,17 +272,28 @@ function ManageViewsPageContent() {
               <SelectableManagementRow
                 key={view.id}
                 title={view.name}
-                selectionLabel={`Select view ${view.name}`}
-                selected={isSelected}
-                onSelect={(event) => handleViewSelect(view.id, event)}
+                rowLabel={
+                  rowOpensDetails
+                    ? `View details for ${view.name}`
+                    : `Select view ${view.name}`
+                }
+                selected={rowOpensDetails ? undefined : isSelected}
+                onPress={(event) => pressRow(view.id, event)}
                 leading={
-                  <Checkbox
+                  <ManagementSelectionCheckbox
                     id={`view-${view.id}`}
                     aria-label={`Select view ${view.name}`}
                     checked={isSelected}
                     onCheckedChange={() => handleViewSelect(view.id)}
-                    onClick={(e) => e.stopPropagation()}
                   />
+                }
+                summary={
+                  <ManagementRowSummary>
+                    {summarizeCounts([
+                      [feedIds.length, "feed"],
+                      [categoryIds.length, "tag"],
+                    ])}
+                  </ManagementRowSummary>
                 }
                 details={
                   <div className="flex flex-wrap items-center gap-3">
@@ -330,42 +339,69 @@ function ManageViewsPageContent() {
         </div>
       </div>
 
-      {selectedCount > 0 && (
-        <div
-          className={`bg-background sticky bottom-0 z-10 border-t transition-[border-color] ${
-            isAtBottom ? "border-transparent" : "border-border"
-          }`}
+      <ManagementBulkBar
+        isAtBottom={isAtBottom}
+        selectedCount={selectedCount}
+        onDeselectAll={deselectAll}
+      >
+        <ManagementBulkActions>
+          <ButtonWithShortcut
+            variant="outline"
+            onClick={() => setShowBulkEditDialog(true)}
+            shortcut="e"
+          >
+            Edit
+          </ButtonWithShortcut>
+        </ManagementBulkActions>
+        <ManagementBulkActions>
+          <ButtonWithShortcut
+            variant="outline"
+            onClick={handleClear}
+            shortcut="c"
+          >
+            Clear
+          </ButtonWithShortcut>
+          <ButtonWithShortcut
+            variant="destructive"
+            onClick={() => setShowDeleteDialog(true)}
+            disabled={isDeletingView}
+            shortcut="d"
+          >
+            <Trash2Icon size={16} className="mr-2" />
+            Delete ({selectedCount})
+          </ButtonWithShortcut>
+        </ManagementBulkActions>
+      </ManagementBulkBar>
+
+      {detailsView && (
+        <ManagementDetailsSheet
+          open={isDetailsOpen}
+          onClose={closeDetails}
+          title={detailsView.name}
+          description={
+            summarizeCounts([
+              [detailsView.feedIds.length, "feed"],
+              [detailsView.categoryIds.length, "tag"],
+            ]) || "No feeds or tags"
+          }
+          onEdit={() => {
+            closeDetails();
+            setEditingViewId(detailsView.id);
+          }}
         >
-          <div className="mx-auto flex max-w-3xl items-center justify-between px-6 py-4">
-            <div className="flex gap-2">
-              <ButtonWithShortcut
-                variant="outline"
-                onClick={() => setShowBulkEditDialog(true)}
-                shortcut="e"
-              >
-                Edit
-              </ButtonWithShortcut>
-            </div>
-            <div className="flex gap-2">
-              <ButtonWithShortcut
-                variant="outline"
-                onClick={handleClear}
-                shortcut="c"
-              >
-                Clear
-              </ButtonWithShortcut>
-              <ButtonWithShortcut
-                variant="destructive"
-                onClick={() => setShowDeleteDialog(true)}
-                disabled={isDeletingView}
-                shortcut="d"
-              >
-                <Trash2Icon size={16} className="mr-2" />
-                Delete ({selectedCount})
-              </ButtonWithShortcut>
-            </div>
-          </div>
-        </div>
+          <ManagementDetailsSection
+            label="Feeds"
+            ids={sortIdsByName(detailsView.feedIds, feedNamesMap)}
+            namesMap={feedNamesMap}
+            variant="secondary"
+          />
+          <ManagementDetailsSection
+            label="Tags"
+            ids={sortIdsByName(detailsView.categoryIds, categoryNamesMap)}
+            namesMap={categoryNamesMap}
+            variant="outline"
+          />
+        </ManagementDetailsSheet>
       )}
 
       <ControlledResponsiveDialog
