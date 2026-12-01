@@ -97,7 +97,6 @@ export const Route = createRootRoute({
         // YouTube preconnect hints for faster video loading
         { rel: "preconnect", href: "https://www.youtube-nocookie.com" },
         { rel: "preconnect", href: "https://i.ytimg.com" },
-        { rel: "preconnect", href: "https://img.youtube.com" },
         { rel: "dns-prefetch", href: "https://www.youtube-nocookie.com" },
         // Preload YouTube IFrame API
         // {

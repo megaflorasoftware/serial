@@ -57,7 +57,9 @@ const isShown = (image: HTMLImageElement) =>
 describe("VideoPoster", () => {
   it("shows the sharpest still once it loads", () => {
     const { image } = render(youtubeThumbnailUrls(VIDEO_ID));
-    expect(still(image())).toBe("maxresdefault.jpg");
+    expect(image().getAttribute("src")).toBe(
+      `https://i.ytimg.com/vi/${VIDEO_ID}/maxresdefault.jpg`,
+    );
     expect(isShown(image())).toBe(false);
 
     load(image(), 1280);
