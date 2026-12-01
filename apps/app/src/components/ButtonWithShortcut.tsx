@@ -8,13 +8,16 @@ import { useShowShortcuts } from "~/lib/hooks/useShowShortcuts";
 export const KeyboardShortcutDisplay = ({
   shortcut,
   className,
+  alwaysVisible = false,
 }: {
   shortcut: string;
   className?: string;
+  /** Shows the badge even while the Inline Shortcuts setting is off. */
+  alwaysVisible?: boolean;
 }) => {
   const showShortcuts = useShowShortcuts();
 
-  if (!showShortcuts) return null;
+  if (!showShortcuts && !alwaysVisible) return null;
 
   return (
     <kbd

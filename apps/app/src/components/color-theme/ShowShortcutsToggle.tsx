@@ -1,5 +1,7 @@
 import { Label } from "../ui/label";
 import { ToggleGroup, ToggleGroupItem } from "../ui/toggle-group";
+import { KeyboardShortcutDisplay } from "~/components/ButtonWithShortcut";
+import { getShortcutKey, SHORTCUT_KEYS } from "~/lib/constants/shortcuts";
 import { useFlagState } from "~/lib/hooks/useFlagState";
 
 export const ShowShortcutsToggle = () => {
@@ -13,6 +15,7 @@ export const ShowShortcutsToggle = () => {
       </Label>
       <ToggleGroup
         id="show-shortcuts-select"
+        className="relative"
         type="single"
         size="sm"
         value={inlineShortcuts}
@@ -24,6 +27,10 @@ export const ShowShortcutsToggle = () => {
         <ToggleGroupItem className="w-full" value="hide-shortcuts">
           Hide
         </ToggleGroupItem>
+        <KeyboardShortcutDisplay
+          shortcut={getShortcutKey(SHORTCUT_KEYS.TOGGLE_INLINE_SHORTCUTS)}
+          alwaysVisible
+        />
       </ToggleGroup>
     </div>
   );

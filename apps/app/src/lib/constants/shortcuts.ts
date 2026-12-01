@@ -52,6 +52,13 @@ export const SHORTCUT_KEYS = {
   ENTER: "Enter",
   PREV_VIEW: "[",
   NEXT_VIEW: "]",
+  // Whether `?` and `/` need Shift depends on the layout, so both forms bind
+  TOGGLE_INLINE_SHORTCUTS: { key: "?", aliases: ["Shift+?"] },
+  // Unlike `?`, a modified key types nothing, so it also works in text inputs
+  TOGGLE_INLINE_SHORTCUTS_ANYWHERE: {
+    key: "Control+/",
+    aliases: ["Control+Shift+/", "Command+/", "Command+Shift+/"],
+  },
 } as const;
 
 export const MAX_VIEW_SHORTCUTS = 10;

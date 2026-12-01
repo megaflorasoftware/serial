@@ -85,10 +85,6 @@ function select(stop: HTMLElement | null) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  Object.defineProperty(navigator, "platform", {
-    value: "MacIntel",
-    configurable: true,
-  });
 });
 
 afterEach(() => {
@@ -110,36 +106,12 @@ describe("useVideoShortcuts", () => {
     expect(player.toggleMute).toHaveBeenCalledTimes(1);
   });
 
-  it("toggles mute while Alt composes the key on macOS", () => {
-    const player = actions();
-    mountVideoShortcuts(player);
-    releaseKey({ key: "µ", code: "KeyM", altKey: true });
-
-    expect(player.toggleMute).toHaveBeenCalledTimes(1);
-  });
-
-  it("enters fullscreen on f while Alt is held", () => {
-    const player = actions();
-    mountVideoShortcuts(player);
-    releaseKey({ key: "ƒ", code: "KeyF", altKey: true });
-
-    expect(player.toggleFullscreen).toHaveBeenCalledTimes(1);
-  });
-
-  it("changes playback speed on Shift+> while Alt is held", () => {
-    const player = actions();
-    mountVideoShortcuts(player);
-    // German mac-style composition of Shift+Period under Option.
-    releaseKey({ key: "˘", code: "Period", altKey: true, shiftKey: true });
-
-    expect(player.changeSpeed).toHaveBeenCalledWith(1.25);
-  });
-
-  it("still ignores keys behind Ctrl and Meta", () => {
+  it("ignores keys behind Alt, Ctrl and Meta", () => {
     const player = actions();
     mountVideoShortcuts(player);
     releaseKey({ key: "m", code: "KeyM", ctrlKey: true });
     releaseKey({ key: "m", code: "KeyM", metaKey: true });
+    releaseKey({ key: "m", code: "KeyM", altKey: true });
 
     expect(player.toggleMute).not.toHaveBeenCalled();
   });

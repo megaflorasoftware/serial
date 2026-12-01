@@ -14,7 +14,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "~/components/ui/tooltip";
-import { useFlagState } from "~/lib/hooks/useFlagState";
+import { useShowShortcuts } from "~/lib/hooks/useShowShortcuts";
 import { REMOTE_IMAGE_PROPS } from "~/lib/remoteMedia";
 import { transformSecondsToFormattedTime } from "~/lib/transformSecondsToFormattedTime";
 
@@ -198,16 +198,14 @@ export function VideoControlButton({
   disabled?: boolean;
   children: ReactNode;
 }) {
-  const [hasInlineShortcutsVisible] = useFlagState("INLINE_SHORTCUTS");
+  const showShortcuts = useShowShortcuts();
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         <ButtonWithShortcut
           shortcut={shortcut}
           size="icon"
-          variant={
-            hasInlineShortcutsVisible === "show-shortcuts" ? "outline" : "ghost"
-          }
+          variant={showShortcuts ? "outline" : "ghost"}
           aria-label={label}
           onClick={onClick}
           disabled={disabled}

@@ -4,7 +4,6 @@ import { toast } from "sonner";
 import { FASTEST_PLAYBACK_SPEED, PLAYBACK_SPEEDS } from "./constants";
 import type { RefObject } from "react";
 import { doesAnyFormElementHaveFocus } from "~/lib/doesAnyFormElementHaveFocus";
-import { getShortcutEventKey } from "~/lib/getShortcutEventKey";
 import { articleSelectedElementAtom } from "~/lib/hooks/useArticleNavigation";
 
 /** Marks a player's root so a selected article stop can find its first player. */
@@ -154,27 +153,20 @@ export function useVideoShortcuts(
     if (disabled) return;
 
     const processKeyDown = (event: KeyboardEvent) => {
-      // Track by the normalized key so pressing Option mid-hold cannot
-      // strand an entry under the composed character
-      const key = getShortcutEventKey(event);
-      if (typeof keypressTimeRef.current[key] === "number") {
+      if (typeof keypressTimeRef.current[event.key] === "number") {
         return;
       }
 
-      keypressTimeRef.current[key] = Date.now();
+      keypressTimeRef.current[event.key] = Date.now();
     };
 
     const processKeyUp = (event: KeyboardEvent) => {
-      // Alt only peeks at the shortcut hints, so it never disqualifies a
-      // shortcut
-      if (event.metaKey || event.ctrlKey) {
+      if (event.metaKey || event.ctrlKey || event.altKey) {
         return;
       }
       if (doesAnyFormElementHaveFocus()) return;
 
-      const key = getShortcutEventKey(event);
-
-      keypressTimeRef.current[key] = null;
+      keypressTimeRef.current[event.key] = null;
 
       if (
         articlePlayerRef &&
@@ -186,7 +178,7 @@ export function useVideoShortcuts(
         return;
       }
 
-      const shortcut = SHORTCUTS[key];
+      const shortcut = SHORTCUTS[event.key];
       if (!shortcut) return;
       if (shortcut.shift !== undefined && shortcut.shift !== event.shiftKey) {
         return;
