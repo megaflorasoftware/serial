@@ -208,6 +208,24 @@ describe("optimistic feed item mutations", () => {
     ).toBeUndefined();
   });
 
+  it("drops the reader body when a reconciled archived row names a new revision", () => {
+    const previousFeedItem = makeItem();
+    feedItemsStore
+      .getState()
+      .setFeedItem(previousFeedItem.id, previousFeedItem);
+    applyOptimisticWatchedValue(previousFeedItem.id, true);
+
+    feedItemsStore
+      .getState()
+      .setFeedItems([
+        makeItem({ isWatched: true, body: null, contentHash: "hash-2" }),
+      ]);
+
+    expect(
+      feedItemsStore.getState().feedItemsDict[previousFeedItem.id]?.body,
+    ).toBeNull();
+  });
+
   it("does not roll an older failure over a newer optimistic update", () => {
     const previousFeedItem = makeItem();
     feedItemsStore
