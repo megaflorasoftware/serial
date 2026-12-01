@@ -2,7 +2,7 @@
 
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ItemGroup } from "@serial/ui";
-import { ImportIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import { ImportIcon, PlusIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import { ButtonWithShortcut } from "~/components/ButtonWithShortcut";
 import { useDialogStore } from "~/components/feed/dialogStore";
@@ -14,6 +14,8 @@ import {
   FeedActiveSwitch,
   FeedRowBadges,
 } from "~/components/feed/manage/FeedRowControls";
+import { ManagementBulkActions } from "~/components/feed/manage/ManagementBulkActions";
+import { ManagementToolbar } from "~/components/feed/manage/ManagementToolbar";
 import {
   DeleteFeedsDialog,
   EditFeedsDialog,
@@ -26,7 +28,6 @@ import {
 } from "~/components/feed/manage/useFeedMaps";
 import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
-import { Input } from "~/components/ui/input";
 import { useFeeds } from "~/lib/data/feeds";
 import { useSetFeedActiveMutation } from "~/lib/data/feeds/mutations";
 import { useSubscription } from "~/lib/data/subscription";
@@ -215,41 +216,19 @@ function ManageFeedsPageContent() {
         />
       </div>
 
-      <div
-        className={`bg-background sticky top-0 z-10 border-b transition-[border-color] ${
-          isScrolled ? "border-border" : "border-transparent"
-        }`}
-      >
-        <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-6 py-4">
-          <Input
-            placeholder="Search feeds..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="flex-1"
-          />
-          <div className="flex gap-2">
-            <ButtonWithShortcut
-              variant="outline"
-              onClick={selectAll}
-              disabled={allSelected}
-              shortcut="s"
-            >
-              Select All
-            </ButtonWithShortcut>
-            <ButtonWithShortcut
-              variant="outline"
-              onClick={deselectAll}
-              disabled={selectedCount === 0}
-              shortcut="esc"
-            >
-              Deselect All
-            </ButtonWithShortcut>
-          </div>
-        </div>
-      </div>
+      <ManagementToolbar
+        searchPlaceholder="Search feeds..."
+        searchQuery={searchQuery}
+        onSearchQueryChange={setSearchQuery}
+        allSelected={allSelected}
+        hasSelection={selectedCount > 0}
+        onSelectAll={selectAll}
+        onDeselectAll={deselectAll}
+        isScrolled={isScrolled}
+      />
 
       <div className="mx-auto max-w-3xl px-6">
-        <ItemGroup className="-mx-3 gap-0">
+        <ItemGroup className="-mx-3 gap-0 max-md:w-auto">
           {filteredFeeds.map((feed) => {
             const isSelected = selectedFeedIds.has(feed.id);
             const feedCategoryIds = sortIdsByName(
@@ -268,6 +247,7 @@ function ManageFeedsPageContent() {
                 platform={feed.platform}
                 imageUrl={feed.imageUrl}
                 interactive
+                stackDetailsOnMobile
                 inactive={!feed.isActive}
                 onClick={(e) => handleFeedSelect(feed.id, e)}
                 leading={
@@ -316,53 +296,31 @@ function ManageFeedsPageContent() {
         </ItemGroup>
       </div>
 
-      {selectedCount > 0 && (
-        <div
-          className={`bg-background sticky bottom-0 z-10 border-t transition-[border-color] ${
-            isAtBottom ? "border-transparent" : "border-border"
-          }`}
+      <ManagementBulkActions
+        selectedCount={selectedCount}
+        isAtBottom={isAtBottom}
+        onClear={handleClear}
+        isClearing={isClearing}
+        onDelete={() => setShowDeleteDialog(true)}
+        isDeleting={isDeletingFeeds}
+      >
+        <ButtonWithShortcut
+          variant="outline"
+          onClick={openEditDialog}
+          disabled={isSavingEdit}
+          shortcut="e"
         >
-          <div className="mx-auto flex max-w-3xl items-center justify-between px-6 py-4">
-            <div className="flex gap-2">
-              <ButtonWithShortcut
-                variant="outline"
-                onClick={openEditDialog}
-                disabled={isSavingEdit}
-                shortcut="e"
-              >
-                Edit
-              </ButtonWithShortcut>
-              <ButtonWithShortcut
-                variant="outline"
-                onClick={handleRevalidate}
-                disabled={isRevalidating}
-                shortcut="r"
-              >
-                Revalidate
-              </ButtonWithShortcut>
-            </div>
-            <div className="flex gap-2">
-              <ButtonWithShortcut
-                variant="outline"
-                onClick={handleClear}
-                disabled={isClearing}
-                shortcut="c"
-              >
-                Clear
-              </ButtonWithShortcut>
-              <ButtonWithShortcut
-                variant="destructive"
-                onClick={() => setShowDeleteDialog(true)}
-                disabled={isDeletingFeeds}
-                shortcut="d"
-              >
-                <Trash2Icon size={16} className="mr-2" />
-                Delete ({selectedCount})
-              </ButtonWithShortcut>
-            </div>
-          </div>
-        </div>
-      )}
+          Edit
+        </ButtonWithShortcut>
+        <ButtonWithShortcut
+          variant="outline"
+          onClick={handleRevalidate}
+          disabled={isRevalidating}
+          shortcut="r"
+        >
+          Revalidate
+        </ButtonWithShortcut>
+      </ManagementBulkActions>
 
       <DeleteFeedsDialog
         open={showDeleteDialog}

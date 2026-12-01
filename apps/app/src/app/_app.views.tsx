@@ -1,19 +1,20 @@
 "use client";
 
 import { createFileRoute } from "@tanstack/react-router";
-import { PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import { PencilIcon, PlusIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { BulkEditViewsDialog, EditViewDialog } from "~/components/view-dialog";
 import { ButtonWithShortcut } from "~/components/ButtonWithShortcut";
 import { useDialogStore } from "~/components/feed/dialogStore";
 import { FeedManagementTabs } from "~/components/feed/FeedManagementTabs";
+import { ManagementBulkActions } from "~/components/feed/manage/ManagementBulkActions";
+import { ManagementRowBadge } from "~/components/feed/manage/ManagementRowBadge";
+import { ManagementToolbar } from "~/components/feed/manage/ManagementToolbar";
 import { SelectableManagementRow } from "~/components/feed/SelectableManagementRow";
 import { useFeedManagementShortcuts } from "~/components/feed/useManagementShortcuts";
-import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
-import { Input } from "~/components/ui/input";
 import { ControlledResponsiveDialog } from "~/components/ui/responsive-dropdown";
 import { useContentCategories } from "~/lib/data/content-categories";
 import { useFeeds } from "~/lib/data/feeds";
@@ -230,38 +231,16 @@ function ManageViewsPageContent() {
         </div>
       </div>
 
-      <div
-        className={`bg-background sticky top-0 z-10 border-b transition-[border-color] ${
-          isScrolled ? "border-border" : "border-transparent"
-        }`}
-      >
-        <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-6 py-4">
-          <Input
-            placeholder="Search views..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="flex-1"
-          />
-          <div className="flex gap-2">
-            <ButtonWithShortcut
-              variant="outline"
-              onClick={selectAll}
-              disabled={allSelected}
-              shortcut="s"
-            >
-              Select All
-            </ButtonWithShortcut>
-            <ButtonWithShortcut
-              variant="outline"
-              onClick={deselectAll}
-              disabled={selectedCount === 0}
-              shortcut="esc"
-            >
-              Deselect All
-            </ButtonWithShortcut>
-          </div>
-        </div>
-      </div>
+      <ManagementToolbar
+        searchPlaceholder="Search views..."
+        searchQuery={searchQuery}
+        onSearchQueryChange={setSearchQuery}
+        allSelected={allSelected}
+        hasSelection={selectedCount > 0}
+        onSelectAll={selectAll}
+        onDeselectAll={deselectAll}
+        isScrolled={isScrolled}
+      />
 
       <div className="mx-auto max-w-3xl px-6">
         <div className="-mx-3">
@@ -287,22 +266,26 @@ function ManageViewsPageContent() {
                   />
                 }
                 details={
-                  <div className="flex flex-wrap items-center gap-3">
+                  <>
                     {feedIds.length === 1 ? (
-                      <Badge variant="secondary">
+                      <ManagementRowBadge variant="secondary">
                         {feedNamesMap.get(feedIds[0]!) ?? "1 Feed"}
-                      </Badge>
+                      </ManagementRowBadge>
                     ) : feedIds.length > 1 ? (
-                      <Badge variant="secondary">{feedIds.length} Feeds</Badge>
+                      <ManagementRowBadge variant="secondary">
+                        {feedIds.length} Feeds
+                      </ManagementRowBadge>
                     ) : null}
                     {categoryIds.length === 1 ? (
-                      <Badge variant="outline">
+                      <ManagementRowBadge variant="outline">
                         {categoryNamesMap.get(categoryIds[0]!) ?? "1 Tag"}
-                      </Badge>
+                      </ManagementRowBadge>
                     ) : categoryIds.length > 1 ? (
-                      <Badge variant="outline">{categoryIds.length} Tags</Badge>
+                      <ManagementRowBadge variant="outline">
+                        {categoryIds.length} Tags
+                      </ManagementRowBadge>
                     ) : null}
-                  </div>
+                  </>
                 }
                 action={
                   <Button
@@ -330,43 +313,21 @@ function ManageViewsPageContent() {
         </div>
       </div>
 
-      {selectedCount > 0 && (
-        <div
-          className={`bg-background sticky bottom-0 z-10 border-t transition-[border-color] ${
-            isAtBottom ? "border-transparent" : "border-border"
-          }`}
+      <ManagementBulkActions
+        selectedCount={selectedCount}
+        isAtBottom={isAtBottom}
+        onClear={handleClear}
+        onDelete={() => setShowDeleteDialog(true)}
+        isDeleting={isDeletingView}
+      >
+        <ButtonWithShortcut
+          variant="outline"
+          onClick={() => setShowBulkEditDialog(true)}
+          shortcut="e"
         >
-          <div className="mx-auto flex max-w-3xl items-center justify-between px-6 py-4">
-            <div className="flex gap-2">
-              <ButtonWithShortcut
-                variant="outline"
-                onClick={() => setShowBulkEditDialog(true)}
-                shortcut="e"
-              >
-                Edit
-              </ButtonWithShortcut>
-            </div>
-            <div className="flex gap-2">
-              <ButtonWithShortcut
-                variant="outline"
-                onClick={handleClear}
-                shortcut="c"
-              >
-                Clear
-              </ButtonWithShortcut>
-              <ButtonWithShortcut
-                variant="destructive"
-                onClick={() => setShowDeleteDialog(true)}
-                disabled={isDeletingView}
-                shortcut="d"
-              >
-                <Trash2Icon size={16} className="mr-2" />
-                Delete ({selectedCount})
-              </ButtonWithShortcut>
-            </div>
-          </div>
-        </div>
-      )}
+          Edit
+        </ButtonWithShortcut>
+      </ManagementBulkActions>
 
       <ControlledResponsiveDialog
         open={showDeleteDialog}

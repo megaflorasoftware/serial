@@ -1,7 +1,7 @@
 import { toast } from "sonner";
+import { ManagementRowBadge } from "./ManagementRowBadge";
 import type { useSetFeedActiveMutation } from "~/lib/data/feeds/mutations";
 import type { ManagedFeed } from "./useBulkFeedEditing";
-import { Badge } from "~/components/ui/badge";
 import { Switch } from "~/components/ui/switch";
 import { IS_DEMO_INSTANCE } from "~/lib/demo";
 
@@ -21,14 +21,14 @@ export function FeedRowBadges({
   if (ids.length === 0) return null;
 
   return (
-    <div className="flex flex-wrap gap-1">
+    <div className="flex flex-wrap gap-1 max-md:contents">
       {ids.map((id) => {
         const name = namesMap.get(id);
         if (!name) return null;
         return (
-          <Badge key={`${keyPrefix}-${id}`} variant={variant}>
+          <ManagementRowBadge key={`${keyPrefix}-${id}`} variant={variant}>
             {name}
-          </Badge>
+          </ManagementRowBadge>
         );
       })}
     </div>

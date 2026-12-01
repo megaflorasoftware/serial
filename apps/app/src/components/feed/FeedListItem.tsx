@@ -85,6 +85,28 @@ export function FeedAvatar({
   );
 }
 
+/**
+ * Below md an inactive row dims what describes the feed and leaves its
+ * controls at full strength, so the off switch still reads as a control.
+ */
+const INACTIVE_ON_MOBILE = "max-md:opacity-50";
+
+function TitleAndDetails({
+  stacked,
+  children,
+}: {
+  stacked: boolean;
+  children: React.ReactNode;
+}) {
+  if (!stacked) return children;
+
+  return (
+    <div className="pointer-events-none flex min-w-0 flex-1 flex-col gap-1.5 md:contents">
+      {children}
+    </div>
+  );
+}
+
 export function FeedListItem({
   title,
   titleHref,
@@ -99,6 +121,7 @@ export function FeedListItem({
   disabled = false,
   selected = false,
   inactive = false,
+  stackDetailsOnMobile = false,
   variant = "default",
   size = "default",
   className,
@@ -117,6 +140,8 @@ export function FeedListItem({
   disabled?: boolean;
   selected?: boolean;
   inactive?: boolean;
+  /** Below md, wraps `details` under the title instead of beside it. */
+  stackDetailsOnMobile?: boolean;
   variant?: "default" | "outline" | "muted";
   size?: "default" | "sm" | "xs";
   className?: string;
@@ -130,7 +155,7 @@ export function FeedListItem({
         "relative rounded-lg",
         size === "default" && "gap-3 px-3 py-3",
         interactive && "hover:bg-muted/50 cursor-pointer text-left",
-        inactive && "opacity-50",
+        inactive && "md:opacity-50",
         className,
       )}
     >
@@ -145,46 +170,65 @@ export function FeedListItem({
         />
       )}
       {leading && <div className="relative z-10">{leading}</div>}
-      <ItemMedia className="pointer-events-none">
+      <ItemMedia
+        className={cn("pointer-events-none", inactive && INACTIVE_ON_MOBILE)}
+      >
         {media ?? (
           <FeedMedia imageUrl={imageUrl} title={title} platform={platform} />
         )}
       </ItemMedia>
-      <ItemContent className="pointer-events-none min-w-0">
-        <ItemTitle className="w-full">
-          {titleHref ? (
-            <a
-              href={titleHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="pointer-events-auto relative z-10 line-clamp-1 hover:underline"
-              onClick={(event) => event.stopPropagation()}
-            >
-              {title}
-            </a>
-          ) : (
-            <span className="line-clamp-1">{title}</span>
+      <TitleAndDetails stacked={stackDetailsOnMobile}>
+        <ItemContent
+          className={cn(
+            "pointer-events-none min-w-0",
+            inactive && INACTIVE_ON_MOBILE,
           )}
-        </ItemTitle>
-        {description && (
-          <ItemDescription className="line-clamp-1">
-            {description}
-          </ItemDescription>
+        >
+          <ItemTitle className="w-full">
+            {titleHref ? (
+              <a
+                href={titleHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="pointer-events-auto relative z-10 line-clamp-1 hover:underline"
+                onClick={(event) => event.stopPropagation()}
+              >
+                {title}
+              </a>
+            ) : (
+              <span
+                className={cn(
+                  "line-clamp-1",
+                  stackDetailsOnMobile && "max-md:line-clamp-2",
+                )}
+              >
+                {title}
+              </span>
+            )}
+          </ItemTitle>
+          {description && (
+            <ItemDescription className="line-clamp-1">
+              {description}
+            </ItemDescription>
+          )}
+        </ItemContent>
+        {details && (
+          <div
+            className={cn(
+              "pointer-events-none ml-auto flex flex-wrap items-center justify-end gap-3",
+              stackDetailsOnMobile &&
+                "max-md:ml-0 max-md:justify-start max-md:gap-1 max-md:empty:hidden",
+              inactive && INACTIVE_ON_MOBILE,
+            )}
+          >
+            {details}
+          </div>
         )}
-      </ItemContent>
-      {(details || actions) && (
-        <>
-          {details && (
-            <div className="pointer-events-none ml-auto flex flex-wrap items-center justify-end gap-3">
-              {details}
-            </div>
-          )}
-          {actions && (
-            <ItemActions className="relative z-10 flex-wrap justify-end gap-3">
-              {actions}
-            </ItemActions>
-          )}
-        </>
+      </TitleAndDetails>
+      {actions && (
+        <ItemActions className="relative z-10 flex-wrap justify-end gap-3">
+          {actions}
+        </ItemActions>
       )}
     </Item>
   );

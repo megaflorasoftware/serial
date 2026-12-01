@@ -1,7 +1,7 @@
 "use client";
 
 import { createFileRoute } from "@tanstack/react-router";
-import { PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import { PencilIcon, PlusIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -11,12 +11,13 @@ import {
 import { ButtonWithShortcut } from "~/components/ButtonWithShortcut";
 import { useDialogStore } from "~/components/feed/dialogStore";
 import { FeedManagementTabs } from "~/components/feed/FeedManagementTabs";
+import { ManagementBulkActions } from "~/components/feed/manage/ManagementBulkActions";
+import { ManagementRowBadge } from "~/components/feed/manage/ManagementRowBadge";
+import { ManagementToolbar } from "~/components/feed/manage/ManagementToolbar";
 import { SelectableManagementRow } from "~/components/feed/SelectableManagementRow";
 import { useFeedManagementShortcuts } from "~/components/feed/useManagementShortcuts";
-import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
-import { Input } from "~/components/ui/input";
 import { ControlledResponsiveDialog } from "~/components/ui/responsive-dropdown";
 import { useContentCategories } from "~/lib/data/content-categories";
 import {
@@ -267,38 +268,16 @@ function ManageTagsPageContent() {
         </div>
       </div>
 
-      <div
-        className={`bg-background sticky top-0 z-10 border-b transition-[border-color] ${
-          isScrolled ? "border-border" : "border-transparent"
-        }`}
-      >
-        <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-6 py-4">
-          <Input
-            placeholder="Search tags..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="flex-1"
-          />
-          <div className="flex gap-2">
-            <ButtonWithShortcut
-              variant="outline"
-              onClick={selectAll}
-              disabled={allSelected}
-              shortcut="s"
-            >
-              Select All
-            </ButtonWithShortcut>
-            <ButtonWithShortcut
-              variant="outline"
-              onClick={deselectAll}
-              disabled={selectedCount === 0}
-              shortcut="esc"
-            >
-              Deselect All
-            </ButtonWithShortcut>
-          </div>
-        </div>
-      </div>
+      <ManagementToolbar
+        searchPlaceholder="Search tags..."
+        searchQuery={searchQuery}
+        onSearchQueryChange={setSearchQuery}
+        allSelected={allSelected}
+        hasSelection={selectedCount > 0}
+        onSelectAll={selectAll}
+        onDeselectAll={deselectAll}
+        isScrolled={isScrolled}
+      />
 
       <div className="mx-auto max-w-3xl px-6">
         <div className="-mx-3">
@@ -323,15 +302,17 @@ function ManageTagsPageContent() {
                   />
                 }
                 details={
-                  <div className="flex flex-wrap items-center gap-3">
+                  <>
                     {feedIds.length === 1 ? (
-                      <Badge variant="secondary">
+                      <ManagementRowBadge variant="secondary">
                         {feedNamesMap.get(feedIds[0]!) ?? "1 Feed"}
-                      </Badge>
+                      </ManagementRowBadge>
                     ) : feedIds.length > 1 ? (
-                      <Badge variant="secondary">{feedIds.length} Feeds</Badge>
+                      <ManagementRowBadge variant="secondary">
+                        {feedIds.length} Feeds
+                      </ManagementRowBadge>
                     ) : null}
-                  </div>
+                  </>
                 }
                 action={
                   <Button
@@ -359,43 +340,21 @@ function ManageTagsPageContent() {
         </div>
       </div>
 
-      {selectedCount > 0 && (
-        <div
-          className={`bg-background sticky bottom-0 z-10 border-t transition-[border-color] ${
-            isAtBottom ? "border-transparent" : "border-border"
-          }`}
+      <ManagementBulkActions
+        selectedCount={selectedCount}
+        isAtBottom={isAtBottom}
+        onClear={handleClear}
+        onDelete={() => setShowDeleteDialog(true)}
+        isDeleting={isDeletingTag}
+      >
+        <ButtonWithShortcut
+          variant="outline"
+          onClick={() => setShowBulkAssignDialog(true)}
+          shortcut="e"
         >
-          <div className="mx-auto flex max-w-3xl items-center justify-between px-6 py-4">
-            <div className="flex gap-2">
-              <ButtonWithShortcut
-                variant="outline"
-                onClick={() => setShowBulkAssignDialog(true)}
-                shortcut="e"
-              >
-                Assign Feeds
-              </ButtonWithShortcut>
-            </div>
-            <div className="flex gap-2">
-              <ButtonWithShortcut
-                variant="outline"
-                onClick={handleClear}
-                shortcut="c"
-              >
-                Clear
-              </ButtonWithShortcut>
-              <ButtonWithShortcut
-                variant="destructive"
-                onClick={() => setShowDeleteDialog(true)}
-                disabled={isDeletingTag}
-                shortcut="d"
-              >
-                <Trash2Icon size={16} className="mr-2" />
-                Delete ({selectedCount})
-              </ButtonWithShortcut>
-            </div>
-          </div>
-        </div>
-      )}
+          Assign Feeds
+        </ButtonWithShortcut>
+      </ManagementBulkActions>
 
       <ControlledResponsiveDialog
         open={showDeleteDialog}
