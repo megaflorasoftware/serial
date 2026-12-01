@@ -8,7 +8,7 @@ import {
   ShieldIcon,
 } from "lucide-react";
 import { Link } from "@tanstack/react-router";
-import { ColorThemeDropdownSidebar } from "./color-theme/ColorThemePopoverButton";
+import { AppearanceDropdown } from "./color-theme/AppearanceDropdown";
 import { useDialogStore } from "~/components/feed/dialogStore";
 import {
   SidebarGroup,
@@ -33,12 +33,12 @@ export function LeftSidebarBottomNav() {
       <SidebarGroupContent>
         <SidebarMenu>
           <SidebarMenuItem>
-            <ColorThemeDropdownSidebar>
+            <AppearanceDropdown>
               <SidebarMenuButton>
                 <PaletteIcon />
                 <span>Appearance</span>
               </SidebarMenuButton>
-            </ColorThemeDropdownSidebar>
+            </AppearanceDropdown>
           </SidebarMenuItem>
           {!IS_DEMO_INSTANCE && (
             <SidebarMenuItem>

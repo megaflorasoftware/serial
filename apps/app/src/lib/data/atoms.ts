@@ -72,9 +72,6 @@ export const useClearAllUserData = () => {
 };
 
 export const viewAtom = atom<"windowed" | "fullscreen">("windowed");
-export const longformVideoZoomAtom = atom<number>(3);
-export const shortformVideoZoomAtom = atom<number>(2);
-export const articleZoomAtom = atom<number>(1);
 
 export const selectedItemIdAtom = atom<string | null>(null);
 
@@ -86,6 +83,13 @@ export const isDisconnectedAtom = atom(
 
 /** When true, the header and footer bars should be hidden (e.g. scrolling down in article view). */
 export const barsHiddenAtom = atom(false);
+
+export type LeftPane = "settings" | "appearance";
+/**
+ * The pane open on the left of an article or video page. The table of
+ * contents takes the same slot only while this is null.
+ */
+export const leftPaneAtom = atom<LeftPane | null>(null);
 
 /** When true, the SSE connection should stay open even when the page is hidden/defocused. */
 export const shouldAlwaysKeepSSEConnectionAlive = atom(false);

@@ -7,55 +7,76 @@ import {
   PanelLeftCloseIcon,
   PanelLeftOpenIcon,
 } from "lucide-react";
+import {
+  AppearancePaneButton,
+  SettingsPaneButton,
+} from "./left-pane/LeftPaneButtons";
+import { HeaderButton } from "./HeaderButton";
 import { RefetchItemsButton } from "./RefetchItemsButton";
+import type { ComponentProps } from "react";
 import { ButtonWithShortcut } from "~/components/ButtonWithShortcut";
 import { useSidebar } from "~/components/ui/sidebar";
+import { useContentPage } from "~/lib/hooks/useContentPage";
+
+function MenuButton() {
+  const { toggleSidebar, openLeftMobile, isMobile } = useSidebar();
+
+  return (
+    <ButtonWithShortcut
+      data-onboarding="open-menu"
+      shortcut="\"
+      onClick={() => toggleSidebar("left")}
+      size="icon"
+      variant="outline"
+    >
+      {isMobile && openLeftMobile && <PanelLeftCloseIcon size={16} />}
+      {isMobile && !openLeftMobile && <PanelLeftOpenIcon size={16} />}
+      {!isMobile && <MenuIcon size={16} />}
+      <span className="hidden pl-1 md:block">Menu</span>
+    </ButtonWithShortcut>
+  );
+}
+
+function HomeButton(
+  props: Omit<
+    ComponentProps<typeof HeaderButton>,
+    "label" | "icon" | "shortcut"
+  >,
+) {
+  return (
+    <Link to="/">
+      <HeaderButton label="Home" icon={HomeIcon} shortcut="h" {...props} />
+    </Link>
+  );
+}
 
 export function TopLeftButton() {
   const location = useLocation();
-  const { toggleSidebar, openLeftMobile, isMobile } = useSidebar();
+  const contentPage = useContentPage();
+
+  if (contentPage) {
+    // Article and video panes line up with Home's left edge.
+    return (
+      <div className="flex gap-2">
+        <HomeButton data-serial-reader-left-boundary />
+        <SettingsPaneButton page={contentPage} />
+        <AppearancePaneButton />
+      </div>
+    );
+  }
 
   if (location.pathname !== "/") {
     return (
       <div className="flex gap-2">
-        <ButtonWithShortcut
-          data-onboarding="open-menu"
-          data-serial-reader-left-boundary
-          shortcut="\"
-          onClick={() => toggleSidebar("left")}
-          size="icon"
-          variant="outline"
-        >
-          {isMobile && openLeftMobile && <PanelLeftCloseIcon size={16} />}
-          {isMobile && !openLeftMobile && <PanelLeftOpenIcon size={16} />}
-          {!isMobile && <MenuIcon size={16} />}
-          <span className="hidden pl-1 md:block">Menu</span>
-        </ButtonWithShortcut>
-        <Link to="/">
-          <ButtonWithShortcut size="icon" shortcut="h" variant="outline">
-            <HomeIcon size={16} />
-            <span className="hidden pl-1 md:block">Home</span>
-          </ButtonWithShortcut>
-        </Link>
+        <MenuButton />
+        <HomeButton />
       </div>
     );
   }
 
   return (
     <div className="flex gap-2">
-      <ButtonWithShortcut
-        data-onboarding="open-menu"
-        data-serial-reader-left-boundary
-        shortcut="\"
-        onClick={() => toggleSidebar("left")}
-        size="icon"
-        variant="outline"
-      >
-        {isMobile && openLeftMobile && <PanelLeftCloseIcon size={16} />}
-        {isMobile && !openLeftMobile && <PanelLeftOpenIcon size={16} />}
-        {!isMobile && <MenuIcon size={16} />}
-        <span className="hidden pl-1 md:block">Menu</span>
-      </ButtonWithShortcut>
+      <MenuButton />
       <RefetchItemsButton />
     </div>
   );

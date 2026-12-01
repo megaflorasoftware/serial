@@ -1,16 +1,13 @@
 // @vitest-environment jsdom
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import {
   ReaderBodySkeleton,
   ReaderSkeleton,
 } from "~/components/content-reader/ReaderSkeleton";
 import { getElements } from "~/lib/hooks/useArticleNavigation";
 
-vi.mock("~/components/feed/watch/[id]/useZoom", () => ({
-  useZoom: () => ({ zoom: 0 }),
-}));
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 const roots: Array<ReturnType<typeof createRoot>> = [];

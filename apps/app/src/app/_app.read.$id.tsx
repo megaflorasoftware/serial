@@ -3,7 +3,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAtomValue, useSetAtom } from "jotai";
-import { useZoom } from "../components/feed/watch/[id]/useZoom";
 import { ContentActions } from "../components/feed/watch/[id]/ContentActions";
 import type { ExternalContentVisibility } from "~/components/content-reader/ExternalContent";
 import { useFeeds } from "~/lib/data/feeds";
@@ -194,10 +193,8 @@ function FeedReader({
 
   const feed = feeds.find((f) => f.id === feedItem?.feedId);
 
-  const { zoom } = useZoom();
-
   // Deriving a Document source is the expensive step, so it is keyed on the
-  // body identity rather than on the zoom the reader also reads.
+  // body identity alone.
   // A reference refresh replaces the body object and re-derives; the
   // revision stays, so progress does not move.
   const body = feedItem?.body;
@@ -255,7 +252,7 @@ function FeedReader({
       <div key={id} className="relative w-full">
         <ArticleSidebars
           article={articleElement}
-          contentKey={`${id}:${externalContent}:${zoom}:${body?.revision ?? ""}:${reader?.form === "document" ? reader.document.footnotes.length : (reader?.html ?? "")}`}
+          contentKey={`${id}:${externalContent}:${body?.revision ?? ""}:${reader?.form === "document" ? reader.document.footnotes.length : (reader?.html ?? "")}`}
           scrollToElement={scrollToElement}
         />
         <div

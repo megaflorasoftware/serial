@@ -14,6 +14,7 @@ import { toast } from "sonner";
 import { AppDialogs } from "../components/feed/AppDialogs";
 import { MobileFeedLoader } from "../components/feed/FeedLoader";
 import { Header } from "../components/feed/Header";
+import { LeftPanes } from "../components/feed/left-pane/LeftPanes";
 import { GlobalImportDropzone } from "../components/feed/import/GlobalImportDropzone";
 import type React from "react";
 import { useAppActivity } from "~/lib/hooks/useAppActivity";
@@ -43,6 +44,7 @@ import {
   ATPROTO_CONSENT_RESULT_PARAM,
   ATPROTO_LINK_RESULT_PARAM,
 } from "~/lib/auth/atproto";
+import { useContentPage } from "~/lib/hooks/useContentPage";
 import { authMiddleware } from "~/server/auth";
 import { orpc, orpcRouterClient } from "~/lib/orpc";
 import { PLANS } from "~/server/subscriptions/plans";
@@ -357,6 +359,7 @@ function RootLayout() {
   useAtprotoLinkReturn();
   useAtprotoConsentReturn();
   const { pathname } = useLocation();
+  const contentPage = useContentPage();
   // The location changes before the rendered matches swap, so a reset keyed
   // on the pathname would re-render the failed page once more; the leaf
   // match id changes exactly when the outlet does.
@@ -416,6 +419,8 @@ function RootLayout() {
                     />
                   )}
                 </main>
+                {/* After main, so a pane sits above a windowed video. */}
+                {contentPage && <LeftPanes page={contentPage} />}
                 <ReleaseNotifier />
               </SidebarInset>
               <AppRightSidebar />

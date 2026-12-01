@@ -21,6 +21,10 @@ async function columnNames(
   );
 }
 
+// Unrelated migrations that came after the feature's. A publication
+// subscriptions backfill belongs in FEATURE_TAG, never in this list.
+const LATER_MIGRATIONS = ["0050_lumpy_black_queen"];
+
 describe("publication subscriptions migration", () => {
   const cleanupDirectories: string[] = [];
 
@@ -38,8 +42,13 @@ describe("publication subscriptions migration", () => {
 
   it("keeps one migration and final snapshot without separate backfills", () => {
     const journal = readJournal();
-    expect(journal.entries.filter(({ idx }) => idx >= 49)).toEqual([
-      expect.objectContaining({ idx: 49, tag: FEATURE_TAG }),
+    expect(
+      journal.entries
+        .filter(({ idx }) => idx >= 49)
+        .map(({ idx, tag }) => ({ idx, tag })),
+    ).toEqual([
+      { idx: 49, tag: FEATURE_TAG },
+      ...LATER_MIGRATIONS.map((tag, offset) => ({ idx: 50 + offset, tag })),
     ]);
     expect(
       readdirSync(POST_MIGRATIONS_DIRECTORY).filter(
@@ -47,10 +56,15 @@ describe("publication subscriptions migration", () => {
       ),
     ).toEqual([]);
     expect(
-      readdirSync(`${MIGRATIONS_DIRECTORY}/meta`).filter((name) =>
-        /^00(49|5[0-9]|6[01])_snapshot/.test(name),
+      readdirSync(`${MIGRATIONS_DIRECTORY}/meta`).filter(
+        (name) =>
+          name.endsWith("_snapshot.json") && Number(name.slice(0, 4)) >= 49,
       ),
-    ).toEqual(["0049_snapshot.json"]);
+    ).toEqual(
+      [FEATURE_TAG, ...LATER_MIGRATIONS].map(
+        (tag) => `${tag.slice(0, 4)}_snapshot.json`,
+      ),
+    );
     const snapshot = JSON.parse(
       readFileSync(`${MIGRATIONS_DIRECTORY}/meta/0049_snapshot.json`, "utf8"),
     ) as { prevId: string };

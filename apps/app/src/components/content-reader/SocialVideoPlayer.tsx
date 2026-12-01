@@ -278,7 +278,9 @@ export function SocialVideoPlayer({
       {...(video.gif ? {} : VIDEO_PLAYER_ROOT_PROPS)}
       data-social-post-video-player={video.gif ? "gif" : "video"}
       data-social-post-video-state={playerState(failed, playing, started)}
-      className="group relative w-full overflow-hidden rounded bg-black"
+      // Its own stacking context, so the chrome's layers never rise over
+      // the page around it (the sticky header's buttons, say).
+      className="group relative isolate w-full overflow-hidden rounded bg-black"
       style={style}
     >
       <video

@@ -1,6 +1,5 @@
 "use client";
 
-import { useLocation } from "@tanstack/react-router";
 import { CopyIcon, ExternalLinkIcon } from "lucide-react";
 import { AddFeedButton } from "./AddFeedButton";
 import { ManageFeedsButton } from "./ManageFeedsButton";
@@ -11,6 +10,7 @@ import { PLATFORM_TO_FORMATTED_NAME_MAP } from "~/lib/data/feeds/utils";
 import { useFeedItemValue } from "~/lib/data/store";
 import { useBookmarkValue } from "~/lib/data/bookmarks";
 import { useContentItemActions } from "~/lib/hooks/useContentItemActions";
+import { useContentPage } from "~/lib/hooks/useContentPage";
 import { useShortcut } from "~/lib/hooks/useShortcut";
 
 function CopyUrlButton({ contentId }: { contentId: string }) {
@@ -35,13 +35,9 @@ function CopyUrlButton({ contentId }: { contentId: string }) {
   );
 }
 
-function OpenOriginalButton() {
-  const { pathname } = useLocation();
-  const videoId = pathname.split("/watch/")[1]!;
-  const contentId = pathname.split("/read/")[1]!;
-
-  const feedItem = useFeedItemValue(videoId || contentId || "");
-  const bookmark = useBookmarkValue(videoId || contentId || "");
+function OpenOriginalButton({ contentId }: { contentId: string }) {
+  const feedItem = useFeedItemValue(contentId);
+  const bookmark = useBookmarkValue(contentId);
   const originalUrl = bookmark?.sourceUrl ?? feedItem?.url;
   const platform = bookmark?.platform ?? feedItem?.platform;
 
@@ -65,16 +61,13 @@ function OpenOriginalButton() {
 }
 
 export function TopRightHeaderContent() {
-  const { pathname } = useLocation();
+  const contentPage = useContentPage();
 
-  if (pathname.includes("/watch/") || pathname.includes("/read/")) {
-    const contentId =
-      pathname.split("/watch/")[1] ?? pathname.split("/read/")[1];
-
+  if (contentPage) {
     return (
       <div className="flex items-center gap-2">
-        {contentId && <CopyUrlButton contentId={contentId} />}
-        <OpenOriginalButton />
+        <CopyUrlButton contentId={contentPage.id} />
+        <OpenOriginalButton contentId={contentPage.id} />
       </div>
     );
   }

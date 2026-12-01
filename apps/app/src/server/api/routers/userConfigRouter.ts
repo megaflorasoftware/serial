@@ -2,7 +2,9 @@ import { sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { parseHSL, serializeHSL } from "./hsl";
+import { PAGE_WIDTH_COLUMNS } from "./page-widths";
 import { ARTICLE_FONT_FAMILIES } from "~/lib/constants/article-fonts";
+import { isPageWidthStep, PAGE_WIDTH_KINDS } from "~/lib/constants/page-widths";
 import { userConfig } from "~/server/db/schema";
 import { protectedProcedure, publicProcedure } from "~/server/orpc/base";
 
@@ -68,6 +70,30 @@ export const setArticleFont = protectedProcedure
         target: userConfig.userId,
         set,
       });
+  });
+
+export const setPageWidth = protectedProcedure
+  .input(
+    z
+      .object({
+        kind: z.enum(PAGE_WIDTH_KINDS),
+        step: z.number().int(),
+      })
+      .refine(({ kind, step }) => isPageWidthStep(kind, step), {
+        message: "Page width step out of range",
+        path: ["step"],
+      }),
+  )
+  .handler(async ({ context, input }) => {
+    const set = {
+      [PAGE_WIDTH_COLUMNS[input.kind]]: input.step,
+      updatedAt: sql`CURRENT_TIMESTAMP`,
+    };
+
+    await context.db
+      .insert(userConfig)
+      .values({ userId: context.user.id, ...set })
+      .onConflictDoUpdate({ target: userConfig.userId, set });
   });
 
 export const getConfig = publicProcedure.handler(

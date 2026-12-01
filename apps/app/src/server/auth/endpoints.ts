@@ -6,6 +6,13 @@ import type { ArticleFontFamily } from "~/lib/constants/article-fonts";
 import { IS_EMAIL_ENABLED } from "~/server/email";
 import { FONT_FAMILY_CSS } from "~/lib/constants/article-fonts";
 import { parseHSL } from "~/server/api/routers/hsl";
+import { PAGE_WIDTH_COLUMNS } from "~/server/api/routers/page-widths";
+import {
+  isPageWidthStep,
+  PAGE_WIDTH_CSS_VARIABLES,
+  PAGE_WIDTH_KINDS,
+  PAGE_WIDTHS,
+} from "~/lib/constants/page-widths";
 import { queryUserById } from "~/server/api/routers/admin/queries";
 import { db } from "~/server/db";
 import { userConfig } from "~/server/db/schema";
@@ -48,6 +55,15 @@ export const fetchConfigCss = createServerFn({ method: "GET" }).handler(
 
       if (config.articleFontSize) {
         vars.push(`--article-font-size:${config.articleFontSize}`);
+      }
+
+      for (const kind of PAGE_WIDTH_KINDS) {
+        const step = config[PAGE_WIDTH_COLUMNS[kind]];
+        if (step != null && isPageWidthStep(kind, step)) {
+          vars.push(
+            `${PAGE_WIDTH_CSS_VARIABLES[kind]}:${PAGE_WIDTHS[kind][step]}`,
+          );
+        }
       }
 
       const fontFamilyKey = (config.articleFontFamily ??

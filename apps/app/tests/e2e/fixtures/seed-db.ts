@@ -453,6 +453,19 @@ export async function setFeedItemContent(
   client.close();
 }
 
+export async function setFeedItemOrientation(
+  tursoPort: number,
+  id: string,
+  orientation: "horizontal" | "vertical",
+) {
+  const { db, client } = getDb(tursoPort);
+  await db
+    .update(schema.feedItems)
+    .set({ orientation })
+    .where(eq(schema.feedItems.id, id));
+  client.close();
+}
+
 export async function setFeedItemWatchLater(
   tursoPort: number,
   id: string,

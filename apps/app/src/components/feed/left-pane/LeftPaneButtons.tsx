@@ -1,0 +1,76 @@
+"use client";
+
+import { useAtom } from "jotai";
+import { PaletteIcon, SettingsIcon } from "lucide-react";
+import { useCallback } from "react";
+import { LEFT_PANE_MEDIA_QUERY, leftPaneId } from "./leftPaneLayout";
+import type { LeftPane } from "~/lib/data/atoms";
+import type { ContentPage } from "~/lib/hooks/useContentPage";
+import { AppearanceDropdown } from "~/components/color-theme/AppearanceDropdown";
+import { HeaderButton } from "~/components/feed/HeaderButton";
+import { leftPaneAtom } from "~/lib/data/atoms";
+import { useBookmarkValue } from "~/lib/data/bookmarks";
+import { useMediaQuery } from "~/lib/hooks/use-media-query";
+import { usePageWidthKind } from "~/lib/hooks/usePageWidth";
+import { useShortcut } from "~/lib/hooks/useShortcut";
+
+/** Opens `pane` in the left slot, or closes it when it is already open. */
+function useLeftPaneToggle(pane: LeftPane, shortcut: string) {
+  const [openPane, setOpenPane] = useAtom(leftPaneAtom);
+  const isWide = useMediaQuery(LEFT_PANE_MEDIA_QUERY);
+  const isOpen = openPane === pane;
+  const toggle = useCallback(
+    () => setOpenPane((current) => (current === pane ? null : pane)),
+    [pane, setOpenPane],
+  );
+
+  useShortcut(shortcut, toggle);
+
+  return {
+    isWide,
+    toggleProps: {
+      "aria-expanded": isOpen,
+      "aria-controls": isWide && isOpen ? leftPaneId(pane) : undefined,
+      onClick: toggle,
+    },
+  };
+}
+
+function SettingsToggle() {
+  const { toggleProps } = useLeftPaneToggle("settings", ",");
+
+  return (
+    <HeaderButton
+      label="Settings"
+      icon={SettingsIcon}
+      shortcut=","
+      {...toggleProps}
+    />
+  );
+}
+
+/** Edits the item's feed; bookmarks have none. */
+export function SettingsPaneButton({ page }: { page: ContentPage }) {
+  const bookmark = useBookmarkValue(page.id);
+  return bookmark ? null : <SettingsToggle />;
+}
+
+/** Toggles the pane from 640px up; below, opens the phone drawer. */
+export function AppearancePaneButton() {
+  const { isWide, toggleProps } = useLeftPaneToggle("appearance", "p");
+  const kind = usePageWidthKind();
+  const button = (
+    <HeaderButton
+      label="Appearance"
+      icon={PaletteIcon}
+      shortcut="p"
+      {...(isWide ? toggleProps : {})}
+    />
+  );
+
+  return isWide ? (
+    button
+  ) : (
+    <AppearanceDropdown kind={kind}>{button}</AppearanceDropdown>
+  );
+}
