@@ -3,7 +3,6 @@ import type { ApplicationFeedItem } from "~/server/db/schema";
 import {
   canOpenContent,
   canOpenOfflineContent,
-  retainEligibleFeedBody,
   stripIneligibleFeedBodyForPersistence,
 } from "~/lib/data/offline-content";
 import { canMutate } from "~/lib/data/offline-mutations";
@@ -37,12 +36,6 @@ function archivedSourceItem() {
 }
 
 describe("archived body handling", () => {
-  it("keeps an archived body in the live store for online reading", () => {
-    const item = archivedTextItem();
-
-    expect(retainEligibleFeedBody(undefined, item)).toBe(item);
-  });
-
   it("strips an archived body from the persisted snapshot", () => {
     const item = archivedTextItem();
 

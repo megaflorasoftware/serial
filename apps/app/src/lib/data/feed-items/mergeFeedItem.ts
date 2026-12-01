@@ -98,3 +98,28 @@ export function mergeFeedItem(
     ),
   );
 }
+
+/**
+ * List rows never carry a body, so one already loaded stays in the live store
+ * until the content revision moves, whatever the item's archive state or
+ * content type. Offline eligibility decides only what is retained and
+ * persisted, never what an open reader can still draw.
+ */
+export function keepLoadedFeedBody(
+  previousItem: ApplicationFeedItem | undefined,
+  nextItem: ApplicationFeedItem,
+): ApplicationFeedItem {
+  if (
+    !previousItem ||
+    hasReaderBodyContent(nextItem.body) ||
+    !hasReaderBodyContent(previousItem.body) ||
+    hasContentRevisionChanged(previousItem, nextItem)
+  ) {
+    return nextItem;
+  }
+  return {
+    ...nextItem,
+    body: previousItem.body,
+    contentSnippet: nextItem.contentSnippet || previousItem.contentSnippet,
+  };
+}

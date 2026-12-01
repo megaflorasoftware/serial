@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { ReaderBody } from "@serial/standard-site";
 import type { ApplicationFeedItem } from "~/server/db/schema";
-import { mergeFeedItem } from "~/lib/data/feed-items/mergeFeedItem";
+import {
+  keepLoadedFeedBody,
+  mergeFeedItem,
+} from "~/lib/data/feed-items/mergeFeedItem";
 import {
   clearPendingFeedItemOverrides,
   setPendingWatchedOverride,
@@ -225,5 +228,49 @@ describe("mergeFeedItem", () => {
     const incomingItem = makeItem({ body: undefined, contentHash: "hash-2" });
 
     expect(mergeFeedItem(existingItem, incomingItem).body).toBeNull();
+  });
+});
+
+describe("keepLoadedFeedBody", () => {
+  it("keeps a loaded body when an archived list row arrives without one", () => {
+    const loadedItem = makeItem({ isWatched: true });
+    const listRow = makeItem({
+      isWatched: true,
+      body: null,
+      contentSnippet: "",
+    });
+
+    const kept = keepLoadedFeedBody(loadedItem, listRow);
+
+    expect(kept.body).toEqual(loadedItem.body);
+    expect(kept.contentSnippet).toBe("Original snippet");
+    expect(kept.isWatched).toBe(true);
+  });
+
+  it("keeps a loaded body for video items", () => {
+    const loadedItem = makeItem({ contentType: "video" });
+    const listRow = makeItem({ contentType: "video", body: null });
+
+    expect(keepLoadedFeedBody(loadedItem, listRow).body).toEqual(
+      loadedItem.body,
+    );
+  });
+
+  it("drops the loaded body when the revision moves", () => {
+    const loadedItem = makeItem({ isWatched: true });
+    const listRow = makeItem({
+      isWatched: true,
+      body: null,
+      contentHash: "hash-2",
+    });
+
+    expect(keepLoadedFeedBody(loadedItem, listRow)).toBe(listRow);
+  });
+
+  it("takes an incoming body over the loaded one", () => {
+    const loadedItem = makeItem();
+    const incomingItem = makeItem({ body: htmlBody("Incoming content") });
+
+    expect(keepLoadedFeedBody(loadedItem, incomingItem)).toBe(incomingItem);
   });
 });

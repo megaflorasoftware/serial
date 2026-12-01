@@ -186,6 +186,28 @@ describe("optimistic feed item mutations", () => {
     ).toBe(true);
   });
 
+  it("keeps the reader body when an archived list row is reconciled", () => {
+    const previousFeedItem = makeItem();
+    feedItemsStore
+      .getState()
+      .setFeedItem(previousFeedItem.id, previousFeedItem);
+    applyOptimisticWatchedValue(previousFeedItem.id, true);
+
+    // A reconciled page can upsert the archived row before the mutation
+    // response lands; list rows never carry a body.
+    feedItemsStore
+      .getState()
+      .setFeedItems([makeItem({ isWatched: true, body: null })]);
+
+    const reconciledItem =
+      feedItemsStore.getState().feedItemsDict[previousFeedItem.id];
+    expect(reconciledItem?.isWatched).toBe(true);
+    expect(reconciledItem?.body).toEqual(previousFeedItem.body);
+    expect(
+      feedItemsStore.getState().retainedFeedItemBodyIds[previousFeedItem.id],
+    ).toBeUndefined();
+  });
+
   it("does not roll an older failure over a newer optimistic update", () => {
     const previousFeedItem = makeItem();
     feedItemsStore
