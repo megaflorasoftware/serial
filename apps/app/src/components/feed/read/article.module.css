@@ -58,12 +58,14 @@
   text-decoration: none;
 }
 
-/* Inline links read as chips. Cards escape through their paragraphs, the
-   social post's overlay through being empty, and a notice's button through
-   its own exemption so the shared button variant applies untouched. */
+/* Inline links read as chips. Cards escape through their paragraphs. A
+   notice's button and a social post's stretched link and author link are
+   exempt by name, so each keeps the states its own rules draw. */
 .article
   a:not(:has(p)):not(:has(img)):not(:empty):not(
-    :global([data-reader-notice]) a
+    :global([data-reader-notice]) a,
+    :global([data-social-post-link]),
+    :global([data-social-post-author])
   ) {
   background: var(--color-sidebar-accent);
   color: var(--color-sidebar-accent-foreground);
@@ -80,11 +82,15 @@
 
 .article
   a:not(:has(p)):not(:has(img)):not(:empty):not(
-    :global([data-reader-notice]) a
+    :global([data-reader-notice]) a,
+    :global([data-social-post-link]),
+    :global([data-social-post-author])
   ):hover,
 .article
   a:not(:has(p)):not(:has(img)):not(:empty):not(
-    :global([data-reader-notice]) a
+    :global([data-reader-notice]) a,
+    :global([data-social-post-link]),
+    :global([data-social-post-author])
   ):focus-visible {
   background: var(--color-sidebar-primary);
   color: var(--color-sidebar-primary-foreground);
@@ -604,16 +610,11 @@
   margin-block-start: 0;
 }
 
-/* Not an inline body link: no pill, no background of its own. */
-.article :global([data-social-post] > a[data-social-post-link]),
-.article :global([data-social-post] > a[data-social-post-link]):hover,
-.article :global([data-social-post] > a[data-social-post-link]):focus-visible {
+.article :global([data-social-post] > a[data-social-post-link]) {
   position: absolute;
   inset: 0;
   z-index: 0;
-  padding: 0;
   border-radius: inherit;
-  background: none;
 }
 
 .article :global([data-social-post] > a[data-social-post-link]):focus-visible {
@@ -651,20 +652,11 @@
   color: var(--color-muted-foreground);
 }
 
-/* The author link is a header, not an inline body link, so it never takes
-   the pill even when its avatar is absent or fails to load. */
-.article :global([data-social-post-header] > a[data-social-post-author]),
-.article :global([data-social-post-header] > a[data-social-post-author]):hover,
-.article
-  :global(
-    [data-social-post-header] > a[data-social-post-author]
-  ):focus-visible {
+.article :global([data-social-post-header] > a[data-social-post-author]) {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
   min-width: 0;
-  padding-inline: 0;
-  background: none;
   color: var(--color-foreground);
 }
 
