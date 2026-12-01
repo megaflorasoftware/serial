@@ -60,9 +60,9 @@ export function ManagementDetailsSheet({
         if (!nextOpen) onClose();
       }}
       title={title}
-      // A long name wraps; from `sm` the dialog's close button sits beside it.
-      headerClassName="sm:pr-12"
-      titleClassName="leading-snug"
+      // A long name wraps; from `sm` it stops short of the dialog's close
+      // button, which is pinned to the header's right edge.
+      titleClassName="leading-snug sm:pr-8"
       description={description}
       footer={
         <Button variant="outline" className="w-full" onClick={onEdit}>

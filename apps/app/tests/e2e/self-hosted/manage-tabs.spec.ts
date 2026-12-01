@@ -495,3 +495,88 @@ test.describe("manage feeds/views/tags tabs", () => {
     ).toBeVisible({ timeout: 10000 });
   });
 });
+
+test.describe("manage lists at phone width", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  let testEmail: string;
+
+  test.afterEach(async () => {
+    if (testEmail) {
+      await cleanupUser(SELF_HOSTED_TURSO_PORT, testEmail);
+    }
+  });
+
+  test("a row opens its details sheet and the checkbox selects", async ({
+    page,
+  }) => {
+    test.setTimeout(30000);
+
+    const { email, password } = await seedArticleData(
+      SELF_HOSTED_TURSO_PORT,
+      SELF_HOSTED_APP_PORT,
+      SELF_HOSTED_RSS_SERVER_PORT,
+    );
+    testEmail = email;
+
+    await signIn({ page, email, password });
+    await expect(page.locator("article").first()).toBeVisible({
+      timeout: 30000,
+    });
+
+    await page.goto("/feeds");
+    const feedRow = page.getByRole("button", {
+      name: "Test Blog",
+      exact: true,
+    });
+    await expect(feedRow).toBeVisible({ timeout: 10000 });
+    // The row summarises its attachments; the badges and switch stay hidden.
+    await expect(page.getByText("1 view", { exact: true })).toBeVisible();
+    await expect(page.locator("main main").getByRole("switch")).toBeHidden();
+
+    // Pressing the row opens the details sheet without selecting the feed.
+    const details = page.getByRole("dialog");
+    await expect(async () => {
+      await feedRow.click();
+      await expect(details).toBeVisible({ timeout: 2000 });
+    }).toPass({ timeout: 15000 });
+    await expect(
+      details.getByRole("heading", { name: "Test Blog" }),
+    ).toBeVisible();
+    await expect(details.getByRole("switch")).toBeChecked();
+    await expect(
+      details.locator('[data-slot="badge"]').filter({ hasText: "All" }),
+    ).toBeVisible();
+    await expect(page.getByText("1 selected")).toBeHidden();
+
+    // Edit hands over to the existing feed dialog.
+    await details.getByRole("button", { name: "Edit" }).click();
+    await expect(
+      page.getByRole("dialog").getByRole("heading", { name: "Edit Feed" }),
+    ).toBeVisible({ timeout: 5000 });
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toBeHidden({ timeout: 5000 });
+
+    // The checkbox selects, and the bulk bar carries the count and Deselect All.
+    await page.getByRole("checkbox", { name: "Select feed Test Blog" }).click();
+    await expect(page.getByText("1 selected")).toBeVisible();
+    await page.getByRole("button", { name: "Deselect All" }).click();
+    await expect(page.getByText("1 selected")).toBeHidden();
+
+    // Views rows behave the same way.
+    await page.goto("/views");
+    const viewRow = page.getByRole("button", { name: "View details for All" });
+    await expect(viewRow).toBeVisible({ timeout: 10000 });
+    await expect(page.getByText("1 feed", { exact: true })).toBeVisible();
+    await viewRow.click();
+    await expect(
+      page.getByRole("dialog").getByRole("heading", { name: "All" }),
+    ).toBeVisible({ timeout: 5000 });
+    await expect(
+      page
+        .getByRole("dialog")
+        .locator('[data-slot="badge"]')
+        .filter({ hasText: "Test Blog" }),
+    ).toBeVisible();
+  });
+});
