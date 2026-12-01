@@ -10,7 +10,7 @@ import {
 } from "./leftPaneLayout";
 import { LeftPaneShell } from "./LeftPaneShell";
 import type { ComponentProps } from "react";
-import type { AppearanceTab } from "~/components/color-theme/AppearanceTabs";
+import type { AppearanceTab } from "~/components/color-theme/appearanceTab";
 import type { ContentPage } from "~/lib/hooks/useContentPage";
 import {
   EditFeedActiveSwitch,
@@ -19,10 +19,8 @@ import {
   EditFeedFooter,
   useEditFeed,
 } from "~/components/AddFeedDialog";
-import {
-  appearanceTabFor,
-  AppearanceTabs,
-} from "~/components/color-theme/AppearanceTabs";
+import { appearanceTabFor } from "~/components/color-theme/appearanceTab";
+import { AppearanceTabs } from "~/components/color-theme/AppearanceTabs";
 import { leftPaneAtom } from "~/lib/data/atoms";
 import { useBookmarkValue } from "~/lib/data/bookmarks";
 import { useFeedItemValue } from "~/lib/data/store";

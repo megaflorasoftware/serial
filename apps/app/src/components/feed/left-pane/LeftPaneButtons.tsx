@@ -7,7 +7,7 @@ import { LEFT_PANE_ID, LEFT_PANE_MEDIA_QUERY } from "./leftPaneLayout";
 import type { LeftPane } from "~/lib/data/atoms";
 import type { ContentPage } from "~/lib/hooks/useContentPage";
 import { AppearanceDropdown } from "~/components/color-theme/AppearanceDropdown";
-import { appearanceTabFor } from "~/components/color-theme/AppearanceTabs";
+import { appearanceTabFor } from "~/components/color-theme/appearanceTab";
 import { HeaderButton } from "~/components/feed/HeaderButton";
 import { leftPaneAtom } from "~/lib/data/atoms";
 import { useBookmarkValue } from "~/lib/data/bookmarks";

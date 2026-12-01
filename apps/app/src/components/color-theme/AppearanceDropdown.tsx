@@ -2,7 +2,7 @@
 
 import { ResponsiveDropdown } from "../ui/responsive-dropdown";
 import { AppearanceTabs } from "./AppearanceTabs";
-import type { AppearanceTab } from "./AppearanceTabs";
+import type { AppearanceTab } from "./appearanceTab";
 import type React from "react";
 
 /** Appearance in a dropdown, or a drawer on phones, opened by `children`. */
