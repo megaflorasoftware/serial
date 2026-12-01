@@ -1,7 +1,7 @@
 import { useStore } from "jotai";
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
-import { YOUTUBE_FASTEST_SPEED, YOUTUBE_PLAYBACK_SPEEDS } from "./constants";
+import { FASTEST_PLAYBACK_SPEED, PLAYBACK_SPEEDS } from "./constants";
 import type { RefObject } from "react";
 import { doesAnyFormElementHaveFocus } from "~/lib/doesAnyFormElementHaveFocus";
 import { getShortcutEventKey } from "~/lib/getShortcutEventKey";
@@ -35,13 +35,13 @@ type Shortcut = {
 };
 
 function stepSpeed(actions: VideoShortcutActions, direction: -1 | 1) {
-  const index = YOUTUBE_PLAYBACK_SPEEDS.findIndex(
+  const index = PLAYBACK_SPEEDS.findIndex(
     (speed) => speed.value === actions.speed,
   );
   const atEnd =
-    direction < 0 ? index <= 0 : actions.speed >= YOUTUBE_FASTEST_SPEED;
+    direction < 0 ? index <= 0 : actions.speed >= FASTEST_PLAYBACK_SPEED;
   if (!atEnd) {
-    actions.changeSpeed(YOUTUBE_PLAYBACK_SPEEDS[index + direction]!.value);
+    actions.changeSpeed(PLAYBACK_SPEEDS[index + direction]!.value);
   }
   return true;
 }
@@ -91,7 +91,6 @@ const SHORTCUTS: Record<string, Shortcut> = {
   ArrowRight: {
     run: (actions) => {
       actions.seekTo(actions.progress + 5 * actions.speed);
-      actions.togglePlayback();
       return true;
     },
   },

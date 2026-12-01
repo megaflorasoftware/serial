@@ -2,7 +2,7 @@
 
 import clsx from "clsx";
 import { Loader2Icon, PlayIcon } from "lucide-react";
-import { YOUTUBE_PLAYBACK_SPEEDS } from "./constants";
+import { PLAYBACK_SPEEDS } from "./constants";
 import type { ComponentProps, ReactNode } from "react";
 import { ButtonWithShortcut } from "~/components/ButtonWithShortcut";
 import { Slider } from "~/components/ui/slider";
@@ -124,7 +124,7 @@ export function PlaybackSpeedRail({
         size="xs"
         className="flex flex-col items-center justify-center font-mono"
       >
-        {YOUTUBE_PLAYBACK_SPEEDS.map((entry) => (
+        {PLAYBACK_SPEEDS.map((entry) => (
           <ToggleGroupItem key={entry.value} value={entry.value.toString()}>
             {entry.label}
           </ToggleGroupItem>

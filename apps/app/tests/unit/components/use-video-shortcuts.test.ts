@@ -193,6 +193,17 @@ describe("useVideoShortcuts", () => {
     expect(second.toggleMute).not.toHaveBeenCalled();
   });
 
+  it("seeks five scaled seconds either way without touching playback", () => {
+    const player = actions({ speed: 2 });
+    mountVideoShortcuts(player);
+    releaseKey({ key: "ArrowRight", code: "ArrowRight" });
+    releaseKey({ key: "ArrowLeft", code: "ArrowLeft" });
+
+    expect(player.seekTo).toHaveBeenNthCalledWith(1, 60);
+    expect(player.seekTo).toHaveBeenNthCalledWith(2, 40);
+    expect(player.togglePlayback).not.toHaveBeenCalled();
+  });
+
   it("keeps the speed within the rail", () => {
     const fastest = actions({ speed: 2 });
     mountVideoShortcuts(fastest);
