@@ -1,11 +1,15 @@
 import { expect, test } from "@playwright/test";
-import { signIn } from "../fixtures/auth";
+import { signIn, waitForReactHydration } from "../fixtures/auth";
 import {
   SELF_HOSTED_APP_PORT,
   SELF_HOSTED_TURSO_PORT,
 } from "../fixtures/ports";
-import { cleanupUser, seedReaderArticle } from "../fixtures/seed-db";
-import type { Page } from "@playwright/test";
+import {
+  cleanupUser,
+  seedReaderArticle,
+  seedYouTubeVideoData,
+} from "../fixtures/seed-db";
+import type { Locator, Page } from "@playwright/test";
 
 const paragraph = (n: number) =>
   `<p>Paragraph ${n}: Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.</p>`;
@@ -25,6 +29,8 @@ const headerButton = (page: Page, name: string) =>
   header(page).getByRole("button", { name, exact: true });
 const pane = (page: Page, name: string) =>
   page.getByRole("complementary", { name, exact: true });
+const tabNames = (container: Locator) =>
+  container.getByRole("tab").allInnerTexts();
 
 test.describe("reader left panes", () => {
   test.use({ serviceWorkers: "block" });
@@ -162,6 +168,10 @@ test.describe("reader left panes", () => {
       "true",
     );
     await expect(tableOfContents).toHaveCount(0);
+    expect(await tabNames(appearance)).toEqual(["Design", "Articles"]);
+    await expect(appearance.getByRole("tab", { selected: true })).toHaveText(
+      "Articles",
+    );
 
     // A larger font grows the article above the reading position, which
     // scrolls the page; the pane stays where it was.
@@ -213,5 +223,35 @@ test.describe("reader left panes", () => {
     await expect(sheet.getByRole("button", { name: "Save" })).toBeVisible();
     await expect(sheet.getByRole("button", { name: "Delete" })).toHaveCount(0);
     await expect(pane(page, "Settings")).toHaveCount(0);
+
+    await page.keyboard.press("Escape");
+    await expect(sheet).toHaveCount(0);
+    await headerButton(page, "Appearance").click();
+    const drawer = page.getByRole("dialog");
+    await expect(drawer.getByRole("tab", { name: "Design" })).toBeVisible();
+    expect(await tabNames(drawer)).toEqual(["Design", "Articles"]);
+  });
+
+  test("a video page's Appearance shows Design and Videos", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const fixture = await seedYouTubeVideoData(
+      SELF_HOSTED_TURSO_PORT,
+      SELF_HOSTED_APP_PORT,
+    );
+    email = fixture.email;
+    await signIn({ page, email, password: fixture.password });
+    await page.goto(`/watch/${fixture.feedItemId}`);
+    await expect(page.locator("[data-video-player]")).toBeVisible();
+    await waitForReactHydration(headerButton(page, "Appearance"));
+
+    await headerButton(page, "Appearance").click();
+    const appearance = pane(page, "Appearance");
+    await expect(appearance).toBeVisible();
+    expect(await tabNames(appearance)).toEqual(["Design", "Videos"]);
+    await expect(appearance.getByRole("tab", { selected: true })).toHaveText(
+      "Videos",
+    );
   });
 });

@@ -9,7 +9,6 @@ import {
 } from "./leftPaneLayout";
 import { LeftPaneShell } from "./LeftPaneShell";
 import type { ComponentProps } from "react";
-import type { AppearanceTab } from "~/components/color-theme/appearanceTab";
 import type { ContentPage } from "~/lib/hooks/useContentPage";
 import {
   EditFeedActiveSwitch,
@@ -18,7 +17,6 @@ import {
   EditFeedFooter,
   useEditFeed,
 } from "~/components/AddFeedDialog";
-import { appearanceTabFor } from "~/components/color-theme/appearanceTab";
 import { AppearanceTabs } from "~/components/color-theme/AppearanceTabs";
 import { leftPaneAtom } from "~/lib/data/atoms";
 import { useBookmarkValue } from "~/lib/data/bookmarks";
@@ -64,11 +62,11 @@ function SettingsPane({
 }
 
 // The Appearance popover's content and padding.
-function AppearancePane({ tab }: { tab: AppearanceTab }) {
+function AppearancePane({ kind }: { kind: ContentPage["kind"] }) {
   return (
     <FloatingLeftPane label="Appearance">
       <div className="p-2">
-        <AppearanceTabs key={tab} defaultTab={tab} />
+        <AppearanceTabs key={kind} kind={kind} />
       </div>
     </FloatingLeftPane>
   );
@@ -123,7 +121,7 @@ export function LeftPanes({ page }: { page: ContentPage }) {
   }
 
   if (openPane === "appearance") {
-    return <AppearancePane tab={appearanceTabFor(page.kind)} />;
+    return <AppearancePane kind={page.kind} />;
   }
 
   return null;
