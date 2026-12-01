@@ -64,21 +64,14 @@ describe("useShortcut", () => {
     const callback = vi.fn();
     mountShortcut("e", callback);
 
-    pressKey({ key: "e", code: "KeyE", altKey: true });
+    const withAlt = pressKey({ key: "e", code: "KeyE", altKey: true });
     pressKey({ key: "e", code: "KeyE", shiftKey: true });
     pressKey({ key: "e", code: "KeyE", ctrlKey: true });
     pressKey({ key: "e", code: "KeyE", metaKey: true });
 
     expect(callback).not.toHaveBeenCalled();
-  });
-
-  it("leaves Alt+letter to the browser", () => {
-    const callback = vi.fn();
-    mountShortcut("e", callback);
-
-    const event = pressKey({ key: "e", code: "KeyE", altKey: true });
-
-    expect(event.defaultPrevented).toBe(false);
+    // Alt+letter stays with the browser
+    expect(withAlt.defaultPrevented).toBe(false);
   });
 
   it("fires a Shift combo only without other modifiers", () => {
