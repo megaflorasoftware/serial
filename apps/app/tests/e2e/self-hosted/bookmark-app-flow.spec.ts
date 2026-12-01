@@ -92,9 +92,11 @@ test.describe("Bookmark Serial-app flow", () => {
       (article) => article.getBoundingClientRect().width,
     );
     await page
-      .locator("header button")
-      .filter({ has: page.locator("svg.lucide-plus") })
+      .locator("header")
+      .getByRole("button", { name: "Appearance", exact: true })
       .click();
+    const appearance = page.getByRole("dialog", { name: "Appearance" });
+    await appearance.getByRole("button", { name: "Wider page" }).click();
     await expect
       .poll(() =>
         readerArticle.evaluate(
@@ -103,10 +105,7 @@ test.describe("Bookmark Serial-app flow", () => {
       )
       .toBeGreaterThan(initialArticleWidth);
 
-    await page
-      .locator("header button")
-      .filter({ has: page.locator("svg.lucide-minus") })
-      .click();
+    await appearance.getByRole("button", { name: "Narrower page" }).click();
     await expect
       .poll(() =>
         readerArticle.evaluate(
@@ -114,6 +113,8 @@ test.describe("Bookmark Serial-app flow", () => {
         ),
       )
       .toBe(initialArticleWidth);
+    await page.keyboard.press("Escape");
+    await expect(appearance).toHaveCount(0);
 
     const scrollContainer = page.locator('[data-slot="sidebar-inset"]');
     const scrollBox = await scrollContainer.boundingBox();
