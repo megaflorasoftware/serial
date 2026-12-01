@@ -9,6 +9,7 @@ import type { FetchableOriginOverrides } from "./fetchable-origin";
 import type { Server } from "node:http";
 
 import type * as FeedHttpModule from "~/server/rss/feedHttp";
+import type { ApplicationFeedItem } from "~/server/db/schema";
 import {
   feedItems,
   feedOriginRss,
@@ -423,6 +424,62 @@ describe("fetchAndInsertFeedData with content update", () => {
   });
 });
 
+/** A text Feed served from the test server into a real database, refreshed on demand. */
+async function withWebsiteFeed(
+  email: string,
+  run: (
+    refresh: () => Promise<ApplicationFeedItem[]>,
+    database: Awaited<
+      ReturnType<typeof createBookmarkTestDatabase>
+    >["database"],
+  ) => Promise<void>,
+) {
+  const feed = makeFeed({ platform: "website" });
+  const fixture = await createBookmarkTestDatabase();
+  try {
+    await fixture.database.insert(user).values({
+      id: feed.feed.userId,
+      name: "Reader",
+      email,
+      emailVerified: true,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    await fixture.database.insert(feedTable).values(feed.feed);
+    await fixture.database.insert(feedOrigins).values(feed.origin);
+    await fixture.database.insert(feedOriginRss).values(feed.origin.rss!);
+    await run(async () => {
+      const items: ApplicationFeedItem[] = [];
+      for await (const result of fetchAndInsertFeedData(
+        { db: fixture.database },
+        [feed],
+      )) {
+        expect(result.status).toBe("success");
+        if (result.status === "success") items.push(...result.feedItems);
+      }
+      return items;
+    }, fixture.database);
+  } finally {
+    fixture.cleanup();
+    setServerContent("v1");
+  }
+}
+
+/** A reading list: RSS items in the feed's order, dated only where given. */
+function readingList(items: Array<{ slug: string; dates?: string }>) {
+  return `<rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:atom="http://www.w3.org/2005/Atom"><channel><title>Reading list</title><link>${baseUrl}</link><description>Links</description>${items
+    .map(
+      ({ slug, dates = "" }) =>
+        `<item><title>${slug}</title><link>${baseUrl}/${slug}</link><dc:creator>Author</dc:creator><guid>${baseUrl}/${slug}</guid>${dates}</item>`,
+    )
+    .join("")}</channel></rss>`;
+}
+
+const postedTimes = (items: ApplicationFeedItem[]) =>
+  Object.fromEntries(
+    items.map((item) => [item.title, item.postedAt.toISOString()]),
+  );
+
 describe("fetchAndInsertFeedData content diffing", () => {
   it("ingests undated JSON items once and preserves first-seen time when content changes", async () => {
     const jsonFeed = (title: string) =>
@@ -440,32 +497,8 @@ describe("fetchAndInsertFeedData content diffing", () => {
         ],
       });
     currentContent = jsonFeed("Original");
-    const feed = makeFeed({ platform: "website" });
-    const fixture = await createBookmarkTestDatabase();
-    try {
-      await fixture.database.insert(user).values({
-        id: feed.feed.userId,
-        name: "Reader",
-        email: "undated@example.com",
-        emailVerified: true,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      });
-      await fixture.database.insert(feedTable).values(feed.feed);
-      await fixture.database.insert(feedOrigins).values(feed.origin);
-      await fixture.database.insert(feedOriginRss).values(feed.origin.rss!);
+    await withWebsiteFeed("undated@example.com", async (refresh, database) => {
       const startedAt = Math.floor(Date.now() / 1000) * 1000;
-      const refresh = async () => {
-        const items = [];
-        for await (const result of fetchAndInsertFeedData(
-          { db: fixture.database },
-          [feed],
-        )) {
-          expect(result.status).toBe("success");
-          if (result.status === "success") items.push(...result.feedItems);
-        }
-        return items;
-      };
       const inserted = await refresh();
       expect(inserted).toHaveLength(1);
       expect(inserted[0]!.postedAt.getTime()).toBeGreaterThanOrEqual(startedAt);
@@ -475,11 +508,54 @@ describe("fetchAndInsertFeedData content diffing", () => {
       expect(await refresh()).toMatchObject([
         { title: "Edited", postedAt: inserted[0]!.postedAt },
       ]);
-      expect(await fixture.database.select().from(feedItems)).toHaveLength(1);
+      expect(await database.select().from(feedItems)).toHaveLength(1);
+    });
+  });
+  it("keeps an undated feed's order, newest first, and dates later items when first seen", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date("2026-12-01T12:00:00.400Z"));
+      currentContent = readingList([
+        { slug: "third" },
+        { slug: "second" },
+        { slug: "first" },
+      ]);
+      await withWebsiteFeed("reading-list@example.com", async (refresh) => {
+        expect(postedTimes(await refresh())).toEqual({
+          third: "2026-12-01T12:00:00.000Z",
+          second: "2026-12-01T11:59:59.000Z",
+          first: "2026-12-01T11:59:58.000Z",
+        });
+        vi.setSystemTime(new Date("2026-12-01T13:00:00.000Z"));
+        expect(await refresh()).toHaveLength(0);
+        currentContent = readingList([
+          { slug: "fourth" },
+          { slug: "third" },
+          { slug: "second" },
+          { slug: "first" },
+        ]);
+        expect(postedTimes(await refresh())).toEqual({
+          fourth: "2026-12-01T13:00:00.000Z",
+        });
+      });
     } finally {
-      fixture.cleanup();
+      vi.useRealTimers();
     }
-    setServerContent("v1");
+  });
+  it("replaces an item's first-seen time once its feed states a readable date", async () => {
+    currentContent = readingList([{ slug: "post" }]);
+    await withWebsiteFeed("dated-later@example.com", async (refresh) => {
+      expect(await refresh()).toHaveLength(1);
+      currentContent = readingList([
+        {
+          slug: "post",
+          dates: "<atom:published>2026-11-24T10:00:00Z</atom:published>",
+        },
+      ]);
+      expect(postedTimes(await refresh())).toEqual({
+        post: "2026-11-24T10:00:00.000Z",
+      });
+    });
   });
   it("skips insert for unchanged items when server returns 200", async () => {
     setServerContent("v1");
