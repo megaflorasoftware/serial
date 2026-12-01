@@ -179,7 +179,6 @@
 
 .article :global([data-article-video-embed="serial"]) img {
   margin: 0;
-  width: auto;
 }
 
 /* Both custom players keep their own chrome: no prose flow gap, width cap

@@ -15,6 +15,7 @@ import {
   VolumeXIcon,
 } from "lucide-react";
 import YouTube from "react-youtube";
+import { youtubeThumbnailUrls } from "@serial/bookmark-capture";
 import { useView } from "~/components/feed/watch/[id]/useView";
 import { Button } from "../ui/button";
 import {
@@ -264,7 +265,7 @@ function CustomVideoPlayerContent(props: IResponsiveVideoProps) {
             {!hasYouTubePlayerError && (
               <>
                 <VideoPoster
-                  src={`https://img.youtube.com/vi/${props.videoID}/maxresdefault.jpg`}
+                  sources={youtubeThumbnailUrls(props.videoID)}
                   visible={shouldShowVideoThumbnail}
                   cover={props.orientation === "vertical"}
                 />

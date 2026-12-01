@@ -2,6 +2,8 @@
 
 import clsx from "clsx";
 import { Loader2Icon, PlayIcon } from "lucide-react";
+import { useState } from "react";
+import { YOUTUBE_MISSING_THUMBNAIL_WIDTH } from "@serial/bookmark-capture";
 import { PLAYBACK_SPEEDS } from "./constants";
 import type { ComponentProps, ReactNode } from "react";
 import { ButtonWithShortcut } from "~/components/ButtonWithShortcut";
@@ -28,13 +30,18 @@ function controlOverlayClassName(isInactive: boolean, placement: string) {
   );
 }
 
-/** The still over a player before it plays. */
+/**
+ * The still over a player before it plays. `sources` lists stills sharpest
+ * first: one that fails, or loads as YouTube's grey missing-size still, gives
+ * way to the next, and the last is kept. The player's black shows until a
+ * still loads.
+ */
 export function VideoPoster({
-  src,
+  sources,
   visible,
   cover = false,
 }: {
-  src: string;
+  sources: readonly string[];
   visible: boolean;
   cover?: boolean;
 }) {
@@ -44,16 +51,43 @@ export function VideoPoster({
         "pointer-events-none opacity-0": !visible,
       })}
     >
-      <img
-        {...REMOTE_IMAGE_PROPS}
-        className={clsx("h-full w-full", {
-          "object-cover": cover,
-          "object-contain": !cover,
-        })}
-        alt=""
-        src={src}
-      />
+      <PosterStill key={sources.join(" ")} sources={sources} cover={cover} />
     </div>
+  );
+}
+
+function PosterStill({
+  sources,
+  cover,
+}: {
+  sources: readonly string[];
+  cover: boolean;
+}) {
+  const [index, setIndex] = useState(0);
+  const [loaded, setLoaded] = useState(false);
+  const src = sources[index];
+
+  const settle = (image: HTMLImageElement) => {
+    const missing = image.naturalWidth <= YOUTUBE_MISSING_THUMBNAIL_WIDTH;
+    if (missing && index < sources.length - 1) setIndex(index + 1);
+    else setLoaded(image.naturalWidth > 0);
+  };
+
+  if (!src) return null;
+
+  return (
+    <img
+      {...REMOTE_IMAGE_PROPS}
+      className={clsx("h-full w-full transition-opacity", {
+        "object-cover": cover,
+        "object-contain": !cover,
+        "opacity-0": !loaded,
+      })}
+      alt=""
+      src={src}
+      onLoad={(event) => settle(event.currentTarget)}
+      onError={(event) => settle(event.currentTarget)}
+    />
   );
 }
 
