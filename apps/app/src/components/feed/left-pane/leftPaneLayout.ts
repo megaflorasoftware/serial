@@ -41,11 +41,8 @@ export function measureLeftBoundary(
 
 /** The left edge of a pane that floats over the page, kept in step with the layout. */
 export function useLeftPaneLeft() {
-  const [left, setLeft] = useState<number | null>(() =>
-    typeof document === "undefined"
-      ? null
-      : Math.round(measureLeftBoundary(getScrollContainer())),
-  );
+  // Measured after mount; the panes only open after that.
+  const [left, setLeft] = useState<number | null>(null);
 
   useLayoutEffect(() => {
     const scrollContainer = getScrollContainer();
