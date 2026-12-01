@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   selectBookmarkPreviewThumbnail,
   youtubeThumbnailUrl,
+  youtubeThumbnailUrls,
 } from "@serial/bookmark-capture";
 import type { BookmarkClassification } from "~/lib/content/classification";
 import {
@@ -162,6 +163,17 @@ describe("content classification", () => {
   it("only creates the reliable YouTube thumbnail for a valid ID", () => {
     expect(youtubeThumbnailUrl(YOUTUBE_ID)).toContain(YOUTUBE_ID);
     expect(youtubeThumbnailUrl("invalid")).toBeNull();
+  });
+
+  it("lists YouTube stills sharpest first, ending with the reliable one", () => {
+    const stills = youtubeThumbnailUrls(YOUTUBE_ID);
+    expect(stills.map((url) => url.split("/").at(-1))).toEqual([
+      "maxresdefault.jpg",
+      "sddefault.jpg",
+      "hqdefault.jpg",
+    ]);
+    expect(stills.at(-1)).toBe(youtubeThumbnailUrl(YOUTUBE_ID));
+    expect(youtubeThumbnailUrls("invalid")).toEqual([]);
   });
 
   it.each([

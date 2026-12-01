@@ -314,7 +314,7 @@ export function SocialVideoPlayer({
           />
         ))}
       </video>
-      <VideoPoster src={video.thumbnailUrl} visible={showPoster} />
+      <VideoPoster sources={[video.thumbnailUrl]} visible={showPoster} />
       {!video.gif && !failed && (
         <VideoPlayToggle
           data-social-post-video-toggle=""

@@ -15,6 +15,7 @@ async function mockYouTubePlayer(
     readyDelayMs?: number;
   } = {},
 ) {
+  await page.route("https://i.ytimg.com/**", (route) => route.abort());
   await page.route(/\/\/www\.youtube\.com\/iframe_api/, async (route) => {
     await route.fulfill({
       contentType: "application/javascript",
