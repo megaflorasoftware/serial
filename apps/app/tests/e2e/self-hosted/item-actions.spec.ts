@@ -92,11 +92,23 @@ test.describe("feed item actions", () => {
     const body = page.getByText("Paragraph 1:");
     await expect(body).toBeVisible();
 
-    // Hold the Archive response so the reconciliation it publishes lands
-    // first, as it can over a real network. The reconciled row has no body.
+    // Hold the Archive response until the reconciliation it publishes has
+    // reached the page, as it can over a real network. The reconciled row has
+    // no body. The reconciliation is buffered so it arrives whole.
+    let markReconciled!: () => void;
+    const reconciled = new Promise<void>((resolve) => {
+      markReconciled = resolve;
+    });
+    await page.route(
+      "**/api/rpc/initial/reconcileApplicationState",
+      async (route) => {
+        await route.fulfill({ response: await route.fetch() });
+        markReconciled();
+      },
+    );
     await page.route("**/api/rpc/feedItem/setWatchedValue", async (route) => {
       const response = await route.fetch();
-      await new Promise((resolve) => setTimeout(resolve, 1_500));
+      await reconciled;
       await route.fulfill({ response });
     });
     const archived = page.waitForResponse(
