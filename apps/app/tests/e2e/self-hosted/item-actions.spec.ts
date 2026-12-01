@@ -74,6 +74,53 @@ test.describe("feed item actions", () => {
     await expect(readArticle).toBeVisible({ timeout: 10000 });
   });
 
+  test("keeps the article body after archiving from the reader", async ({
+    page,
+  }) => {
+    const { email, password, feedItemId } = await seedArticleData(
+      SELF_HOSTED_TURSO_PORT,
+      SELF_HOSTED_APP_PORT,
+    );
+    testEmail = email;
+
+    await signIn({ page, email, password });
+    await page
+      .locator(`article[data-item-id="${feedItemId}"]`)
+      .getByRole("link")
+      .click();
+    await expect(page).toHaveURL(`/read/${feedItemId}`);
+    const body = page.getByText("Paragraph 1:");
+    await expect(body).toBeVisible();
+
+    // Hold the Archive response until the reconciliation it publishes has
+    // reached the page, as it can over a real network. The reconciled row has
+    // no body. The reconciliation is buffered so it arrives whole.
+    let markReconciled!: () => void;
+    const reconciled = new Promise<void>((resolve) => {
+      markReconciled = resolve;
+    });
+    await page.route(
+      "**/api/rpc/initial/reconcileApplicationState",
+      async (route) => {
+        await route.fulfill({ response: await route.fetch() });
+        markReconciled();
+      },
+    );
+    await page.route("**/api/rpc/feedItem/setWatchedValue", async (route) => {
+      const response = await route.fetch();
+      await reconciled;
+      await route.fulfill({ response });
+    });
+    const archived = page.waitForResponse(
+      "**/api/rpc/feedItem/setWatchedValue",
+    );
+    await page.getByRole("button", { name: "Archive" }).click();
+    await expect(page.getByRole("button", { name: "Unarchive" })).toBeVisible();
+    await archived;
+
+    await expect(body).toBeVisible();
+  });
+
   test("restores the selected root item or its successor without animation", async ({
     page,
   }) => {

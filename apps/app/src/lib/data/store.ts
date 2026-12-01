@@ -10,7 +10,7 @@ import {
   getPersistedFeedItemRetentionState,
   removeRetainedFeedItems,
 } from "./feed-page-retention";
-import { mergeFeedItem } from "./feed-items/mergeFeedItem";
+import { keepLoadedFeedBody, mergeFeedItem } from "./feed-items/mergeFeedItem";
 import { hasFeedItemListProjectionChanged } from "./feed-items/listProjection";
 import { clearPendingFeedItemOverrides } from "./feed-items/pendingMutations";
 import { feedsStore } from "./feeds/store";
@@ -21,11 +21,7 @@ import {
   reconcileScopeMembershipsForItems,
 } from "./scopeMembership";
 import { refreshNavigationSnapshotSafely } from "./navigation/store";
-import {
-  hasRetainedFeedBody,
-  isEligibleFeedBody,
-  retainEligibleFeedBody,
-} from "./offline-content";
+import { hasRetainedFeedBody, isEligibleFeedBody } from "./offline-content";
 import type {
   RetainedFeedPage,
   RetainFeedItemPageInput,
@@ -180,7 +176,7 @@ const vanillaApplicationStore = createStore<ApplicationStore>()(
         const previousItem = state.feedItemsDict[id];
         const retainedItem = retainEqualEntity(
           previousItem,
-          retainEligibleFeedBody(previousItem, item),
+          keepLoadedFeedBody(previousItem, item),
         );
         const retainedFeedItemBodyIds = {
           ...state.retainedFeedItemBodyIds,
@@ -225,7 +221,7 @@ const vanillaApplicationStore = createStore<ApplicationStore>()(
         for (const item of items) {
           const retainedItem = retainEqualEntity(
             state.feedItemsDict[item.id],
-            retainEligibleFeedBody(state.feedItemsDict[item.id], item),
+            keepLoadedFeedBody(state.feedItemsDict[item.id], item),
           );
           if (
             hasFeedItemListProjectionChanged(

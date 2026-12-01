@@ -1,7 +1,4 @@
-import {
-  hasContentRevisionChanged,
-  hasReaderBodyContent,
-} from "./feed-items/readerBody";
+import { hasReaderBodyContent } from "./feed-items/readerBody";
 import type { ApplicationFeedItem } from "~/server/db/schema";
 import type { ApplicationBookmark } from "~/server/mixed-content/projection";
 import type { ConnectionState } from "./atoms";
@@ -21,29 +18,6 @@ export function hasRetainedFeedBody(
   isRetained: boolean,
 ) {
   return isRetained && isEligibleFeedBody(item);
-}
-
-export function retainEligibleFeedBody(
-  previousItem: ApplicationFeedItem | undefined,
-  nextItem: ApplicationFeedItem,
-) {
-  if (nextItem.contentType !== "text" || nextItem.isWatched) {
-    return nextItem;
-  }
-  // List rows never carry a body; keep the loaded one unless the revision moved.
-  if (
-    !hasReaderBodyContent(nextItem.body) &&
-    previousItem &&
-    !hasContentRevisionChanged(previousItem, nextItem) &&
-    isEligibleFeedBody(previousItem)
-  ) {
-    return {
-      ...nextItem,
-      body: previousItem.body,
-      contentSnippet: nextItem.contentSnippet || previousItem.contentSnippet,
-    };
-  }
-  return nextItem;
 }
 
 // Memoized per entity object so repeated persistence flushes hand the
