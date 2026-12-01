@@ -69,6 +69,7 @@ import { getAssumedFeedPlatform } from "~/server/rss/validateFeedUrl";
 import { useSaveBookmarkMutation } from "~/lib/data/bookmarks/mutations";
 import { BookmarkOrganizationEditor } from "~/components/bookmarks/BookmarkOrganizationEditor";
 import { useCanMutate } from "~/lib/data/offline-mutations";
+import { cn } from "~/lib/utils";
 import {
   getAtmosphereOrigin,
   getFeedRssUrl,
@@ -416,27 +417,31 @@ function FeedActiveSwitch({
   );
 }
 
-function EditFeedDialogFooter({
-  canMutate,
-  isFormDisabled,
-  actions,
+/** Save, and Delete where the feed may be deleted from here. */
+export function EditFeedFooter({
+  editFeed,
+  canDelete,
 }: {
-  canMutate: boolean;
-  isFormDisabled: boolean;
-  actions: ReturnType<typeof useEditFeedDialogActions>;
+  editFeed: EditFeedState;
+  canDelete: boolean;
 }) {
+  const { actions, form } = editFeed;
+  const canMutate = editFeed.canMutate && !editFeed.isRevalidating;
+
   return (
     <div className="flex gap-2">
+      {canDelete && (
+        <Button
+          disabled={!canMutate || actions.isDeletingFeed}
+          className="flex-1"
+          variant="destructive"
+          onClick={actions.handleDelete}
+        >
+          {actions.isDeletingFeed ? "Deleting..." : "Delete"}
+        </Button>
+      )}
       <Button
-        disabled={!canMutate || actions.isDeletingFeed}
-        className="flex-1"
-        variant="destructive"
-        onClick={actions.handleDelete}
-      >
-        {actions.isDeletingFeed ? "Deleting..." : "Delete"}
-      </Button>
-      <Button
-        disabled={!canMutate || isFormDisabled || actions.isUpdatingFeed}
+        disabled={!canMutate || !form.name || actions.isUpdatingFeed}
         data-onboarding="save-feed"
         onClick={actions.handleSave}
         className="flex-1"
@@ -444,6 +449,20 @@ function EditFeedDialogFooter({
         {actions.isUpdatingFeed ? "Saving..." : "Save"}
       </Button>
     </div>
+  );
+}
+
+export function EditFeedActiveSwitch({
+  editFeed,
+}: {
+  editFeed: EditFeedState;
+}) {
+  return (
+    <FeedActiveSwitch
+      canMutate={editFeed.canMutate && !editFeed.isRevalidating}
+      feed={editFeed.form.feed}
+      selectedFeedId={editFeed.selectedFeedId}
+    />
   );
 }
 
@@ -498,11 +517,14 @@ function FeedNameField({
   name,
   setName,
   feed,
+  stackActions = false,
   children,
 }: {
   name: string;
   setName: (name: string) => void;
   feed: ApplicationFeed | undefined;
+  /** Puts the icon buttons on their own row, for narrow containers. */
+  stackActions?: boolean;
   children?: ReactNode;
 }) {
   const websiteUrl = feed && getFeedWebsiteUrl(feed);
@@ -514,14 +536,14 @@ function FeedNameField({
   return (
     <div className="grid gap-2">
       <Label htmlFor="name">Name</Label>
-      <div className="flex gap-2">
+      <div className={cn("flex gap-2", stackActions && "flex-wrap")}>
         <Input
           id="name"
           type="text"
           value={name}
           placeholder="My Feed"
           onChange={(e) => setName(e.target.value)}
-          className="flex-1"
+          className={cn("flex-1", stackActions && "basis-full")}
         />
         {children}
         {publicationUri && (
@@ -752,38 +774,114 @@ function EditFeedTagsField({
   );
 }
 
-export function EditFeedDialog({
-  selectedFeedId,
-  onClose,
-}: {
-  selectedFeedId: null | number;
-  onClose: () => void;
-}) {
+/** The edit-feed form state and actions, shared by the dialog and the left pane. */
+export function useEditFeed(
+  selectedFeedId: null | number,
+  onClose: () => void,
+) {
   const canMutate = useCanMutate();
-  const {
-    name,
-    setName,
-    selectedCategories,
-    setSelectedCategories,
-    selectedViewIds,
-    setSelectedViewIds,
-    selectedOpenLocation,
-    setSelectedOpenLocation,
-    feed,
-  } = useEditFeedForm(selectedFeedId);
+  const form = useEditFeedForm(selectedFeedId);
   const actions = useEditFeedDialogActions({
     canMutate,
     selectedFeedId,
-    name,
-    selectedCategories,
-    selectedViewIds,
-    selectedOpenLocation,
+    name: form.name,
+    selectedCategories: form.selectedCategories,
+    selectedViewIds: form.selectedViewIds,
+    selectedOpenLocation: form.selectedOpenLocation,
     onClose,
   });
-
-  const { mutate: revalidateFeed } = useRevalidateFeedMutation();
   const isRevalidating = useIsFeedRevalidating(selectedFeedId);
-  const isFormDisabled = !name || isRevalidating;
+
+  return { selectedFeedId, canMutate, form, actions, isRevalidating };
+}
+
+type EditFeedState = ReturnType<typeof useEditFeed>;
+
+function RevalidateFeedButton({ editFeed }: { editFeed: EditFeedState }) {
+  const { mutate: revalidateFeed } = useRevalidateFeedMutation();
+  const { selectedFeedId, isRevalidating, actions } = editFeed;
+
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          variant="outline"
+          size="icon"
+          className="shrink-0"
+          aria-label="Revalidate Feed"
+          aria-busy={isRevalidating}
+          disabled={
+            !editFeed.canMutate ||
+            !editFeed.form.feed ||
+            isRevalidating ||
+            actions.isUpdatingFeed ||
+            actions.isDeletingFeed
+          }
+          onClick={() => {
+            if (selectedFeedId !== null)
+              revalidateFeed({ feedId: selectedFeedId });
+          }}
+        >
+          <RefreshCwIcon
+            size={16}
+            className={isRevalidating ? "animate-spin" : undefined}
+          />
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>Revalidate Feed</TooltipContent>
+    </Tooltip>
+  );
+}
+
+export function EditFeedFields({
+  editFeed,
+  stackNameActions,
+}: {
+  editFeed: EditFeedState;
+  stackNameActions?: boolean;
+}) {
+  const { canMutate, form } = editFeed;
+
+  return (
+    <div className="grid gap-6">
+      <FeedNameField
+        name={form.name}
+        setName={form.setName}
+        feed={form.feed}
+        stackActions={stackNameActions}
+      >
+        <RevalidateFeedButton editFeed={editFeed} />
+      </FeedNameField>
+      <EditFeedViewsField
+        canMutate={canMutate}
+        selectedViewIds={form.selectedViewIds}
+        setSelectedViewIds={form.setSelectedViewIds}
+      />
+      <EditFeedTagsField
+        canMutate={canMutate}
+        selectedCategories={form.selectedCategories}
+        setSelectedCategories={form.setSelectedCategories}
+        selectedViewIds={form.selectedViewIds}
+      />
+      <FeedOpenLocationToggleGroup
+        feedPlatform={form.feed?.platform ?? "youtube"}
+        openLocation={form.selectedOpenLocation}
+        setOpenLocation={form.setSelectedOpenLocation}
+      />
+    </div>
+  );
+}
+
+export function EditFeedDialog({
+  selectedFeedId,
+  onClose,
+  canDelete = true,
+}: {
+  selectedFeedId: null | number;
+  onClose: () => void;
+  canDelete?: boolean;
+}) {
+  const editFeed = useEditFeed(selectedFeedId, onClose);
 
   return (
     <ControlledResponsiveDialog
@@ -795,69 +893,12 @@ export function EditFeedDialog({
       title="Edit Feed"
       headerRight={
         <div className="flex items-center gap-2">
-          <FeedActiveSwitch
-            canMutate={canMutate && !isRevalidating}
-            feed={feed}
-            selectedFeedId={selectedFeedId}
-          />
+          <EditFeedActiveSwitch editFeed={editFeed} />
         </div>
       }
-      footer={
-        <EditFeedDialogFooter
-          canMutate={canMutate && !isRevalidating}
-          isFormDisabled={isFormDisabled}
-          actions={actions}
-        />
-      }
+      footer={<EditFeedFooter editFeed={editFeed} canDelete={canDelete} />}
     >
-      <div className="grid gap-6">
-        <FeedNameField name={name} setName={setName} feed={feed}>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant="outline"
-                size="icon"
-                className="shrink-0"
-                aria-label="Revalidate Feed"
-                aria-busy={isRevalidating}
-                disabled={
-                  !canMutate ||
-                  !feed ||
-                  isRevalidating ||
-                  actions.isUpdatingFeed ||
-                  actions.isDeletingFeed
-                }
-                onClick={() => {
-                  if (selectedFeedId !== null)
-                    revalidateFeed({ feedId: selectedFeedId });
-                }}
-              >
-                <RefreshCwIcon
-                  size={16}
-                  className={isRevalidating ? "animate-spin" : undefined}
-                />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Revalidate Feed</TooltipContent>
-          </Tooltip>
-        </FeedNameField>
-        <EditFeedViewsField
-          canMutate={canMutate}
-          selectedViewIds={selectedViewIds}
-          setSelectedViewIds={setSelectedViewIds}
-        />
-        <EditFeedTagsField
-          canMutate={canMutate}
-          selectedCategories={selectedCategories}
-          setSelectedCategories={setSelectedCategories}
-          selectedViewIds={selectedViewIds}
-        />
-        <FeedOpenLocationToggleGroup
-          feedPlatform={feed?.platform ?? "youtube"}
-          openLocation={selectedOpenLocation}
-          setOpenLocation={setSelectedOpenLocation}
-        />
-      </div>
+      <EditFeedFields editFeed={editFeed} />
     </ControlledResponsiveDialog>
   );
 }

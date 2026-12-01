@@ -3,10 +3,12 @@ import { DesignTab } from "./DesignTab";
 import { VideosTab } from "./VideosTab";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
 
+export type AppearanceTab = "design" | "videos" | "articles";
+
 export function AppearanceTabs({
   defaultTab = "design",
 }: {
-  defaultTab?: "design" | "videos" | "articles";
+  defaultTab?: AppearanceTab;
 }) {
   return (
     <Tabs defaultValue={defaultTab}>

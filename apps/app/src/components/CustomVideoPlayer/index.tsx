@@ -235,7 +235,9 @@ function CustomVideoPlayerContent(props: IResponsiveVideoProps) {
     <div
       ref={videoContainerRef}
       {...VIDEO_PLAYER_ROOT_PROPS}
-      className="relative h-full w-full bg-black"
+      // Its own stacking context, so the chrome's layers never rise over
+      // the page around it (the sticky header's buttons, say).
+      className="relative isolate h-full w-full bg-black"
     >
       {props.videoID && (
         <>

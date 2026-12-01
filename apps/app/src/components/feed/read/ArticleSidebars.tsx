@@ -1,5 +1,6 @@
 "use client";
 
+import { useAtomValue } from "jotai";
 import { ListTree } from "lucide-react";
 import {
   createElement,
@@ -28,12 +29,18 @@ import {
   HoverCardContent,
   HoverCardTrigger,
 } from "~/components/ui/hover-card";
+import {
+  getLeftBoundaryElement,
+  LEFT_PANE_WIDTH,
+  measureLeftBoundary,
+} from "~/components/feed/left-pane/leftPaneLayout";
+import { LeftPaneShell } from "~/components/feed/left-pane/LeftPaneShell";
+import { leftPaneAtom } from "~/lib/data/atoms";
 import { useMediaQuery } from "~/lib/hooks/use-media-query";
 import { getScrollContainer } from "~/lib/scroll";
 import { useFlagState } from "~/lib/hooks/useFlagState";
 
 const PREFERRED_PANE_WIDTH = 240;
-const PREFERRED_CONTENTS_PANE_WIDTH = 264;
 const MINIMUM_PANE_WIDTH = 240;
 const PANE_GAP = 16;
 const FOOTNOTE_GAP = 12;
@@ -431,22 +438,15 @@ function TableOfContentsPane({
   scrollToElement,
 }: TableOfContentsPaneProps) {
   return (
-    <aside
-      aria-label="Table of contents"
-      className="group fixed top-1/2 z-10 flex h-[50svh] -translate-y-1/2 items-center"
-      style={{ left, width }}
+    <LeftPaneShell
+      label="Table of contents"
+      title="Contents"
+      icon={ListTree}
+      left={left}
+      width={width}
+      revealOnHover={display === "hover"}
     >
-      <nav
-        className={`bg-background/95 border-border max-h-full w-full overflow-y-auto rounded-lg border p-2 shadow-sm backdrop-blur-sm transition-opacity ${
-          display === "hover"
-            ? "opacity-0 group-hover:opacity-100 focus-within:opacity-100"
-            : ""
-        }`}
-      >
-        <div className="text-muted-foreground flex items-center gap-2 px-2 py-1.5 text-xs font-medium tracking-wide uppercase">
-          <ListTree aria-hidden="true" className="size-3.5" />
-          Contents
-        </div>
+      <nav>
         <ol className="mt-1 space-y-0.5">
           {headings.map((heading) => {
             const isActive = heading.id === activeHeadingId;
@@ -470,7 +470,7 @@ function TableOfContentsPane({
           })}
         </ol>
       </nav>
-    </aside>
+    </LeftPaneShell>
   );
 }
 
@@ -655,9 +655,7 @@ function useArticleSidebarController({
   useLayoutEffect(() => {
     if (!article) return;
     const scrollContainer = getScrollContainer();
-    const leftBoundaryElement = document.querySelector<HTMLElement>(
-      "[data-serial-reader-left-boundary]",
-    );
+    const leftBoundaryElement = getLeftBoundaryElement();
     const rightBoundaryElement = document.querySelector<HTMLElement>(
       "[data-serial-reader-right-boundary]",
     );
@@ -665,9 +663,10 @@ function useArticleSidebarController({
     const updatePaneVisibility = () => {
       const articleRect = article.getBoundingClientRect();
       const containerRect = scrollContainer.getBoundingClientRect();
-      const leftBoundary =
-        leftBoundaryElement?.getBoundingClientRect().left ??
-        containerRect.left + 24;
+      const leftBoundary = measureLeftBoundary(
+        scrollContainer,
+        leftBoundaryElement,
+      );
       const rightBoundary =
         rightBoundaryElement?.getBoundingClientRect().right ??
         containerRect.right - 36;
@@ -682,7 +681,7 @@ function useArticleSidebarController({
       );
       const nextPaneWidth =
         availablePaneWidth >= MINIMUM_PANE_WIDTH
-          ? Math.min(PREFERRED_CONTENTS_PANE_WIDTH, availablePaneWidth)
+          ? Math.min(LEFT_PANE_WIDTH, availablePaneWidth)
           : null;
 
       dispatch({
@@ -690,7 +689,7 @@ function useArticleSidebarController({
         paneWidth: nextPaneWidth,
         contentsPaneLeft: Math.round(leftBoundary),
         footnotesPaneWidth:
-          rightAvailablePaneWidth < PREFERRED_CONTENTS_PANE_WIDTH
+          rightAvailablePaneWidth < LEFT_PANE_WIDTH
             ? rightAvailablePaneWidth
             : PREFERRED_PANE_WIDTH,
       });
@@ -942,10 +941,11 @@ export function ArticleSidebars({
     activeFootnote,
     fallbackAnchorRect,
   } = state;
+  const openLeftPane = useAtomValue(leftPaneAtom);
 
   return (
     <>
-      {paneWidth !== null && headings.length > 0 && (
+      {openLeftPane === null && paneWidth !== null && headings.length > 0 && (
         <TableOfContentsPane
           headings={headings}
           activeHeadingId={activeHeadingId}

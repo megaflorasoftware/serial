@@ -3,20 +3,18 @@
 import clsx from "clsx";
 import { useAtomValue } from "jotai";
 import { useLocation, useRouter } from "@tanstack/react-router";
-import { HeaderCenterContent } from "./HeaderCenterContent";
+import { FeedLoader } from "./FeedLoader";
 import { TopLeftButton } from "./TopLeftButton";
 import { TopRightHeaderContent } from "./TopRightHeaderContent";
 import { barsHiddenAtom } from "~/lib/data/atoms";
+import { useContentPage } from "~/lib/hooks/useContentPage";
 import { useShortcut } from "~/lib/hooks/useShortcut";
 
 export function Header() {
   const location = useLocation();
   const router = useRouter();
   const barsHidden = useAtomValue(barsHiddenAtom);
-
-  const isContentPage =
-    location.pathname.includes("/read/") ||
-    location.pathname.includes("/watch/");
+  const isContentPage = useContentPage() !== null;
 
   useShortcut("h", () => {
     if (location.pathname === "/") return;
@@ -38,7 +36,7 @@ export function Header() {
       <span className="inline-flex w-auto items-center justify-start md:w-16">
         <TopLeftButton />
       </span>
-      <HeaderCenterContent />
+      <FeedLoader />
       <span className="inline-flex w-auto items-center justify-end md:w-16">
         <TopRightHeaderContent />
       </span>
