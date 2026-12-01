@@ -150,6 +150,7 @@ export function SocialPostCard({ post, text, quote }: SocialPostCardProps) {
                 key={post.video.playlistUrl}
                 video={post.video}
                 platform={platform}
+                postUrl={post.url}
                 style={aspectStyle(post.video.aspectRatio)}
               />
             )}

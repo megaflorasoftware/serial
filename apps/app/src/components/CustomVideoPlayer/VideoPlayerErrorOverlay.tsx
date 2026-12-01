@@ -2,19 +2,26 @@ import clsx from "clsx";
 import { ExternalLinkIcon } from "lucide-react";
 import { Button } from "../ui/button";
 
-type YouTubePlayerErrorOverlayProps = {
+type VideoPlayerErrorOverlayProps = {
   errorMessage: string;
-  isInactive: boolean;
+  isInactive?: boolean;
   originActionLabel: string;
-  onOpenOrigin: () => void;
+  originUrl: string | undefined;
 };
 
-export function YouTubePlayerErrorOverlay({
+/** Covers a player that cannot play, with a way out to the original. */
+export function VideoPlayerErrorOverlay({
   errorMessage,
-  isInactive,
+  isInactive = false,
   originActionLabel,
-  onOpenOrigin,
-}: YouTubePlayerErrorOverlayProps) {
+  originUrl,
+}: VideoPlayerErrorOverlayProps) {
+  const openOrigin = () => {
+    if (!originUrl) return;
+
+    window.open(originUrl, "_blank", "noopener noreferrer");
+  };
+
   return (
     <div
       role="alert"
@@ -33,7 +40,7 @@ export function YouTubePlayerErrorOverlay({
           <p className="sr-only">{errorMessage}</p>
         </div>
         <Button
-          onClick={onOpenOrigin}
+          onClick={openOrigin}
           variant="outline"
           size="lg"
           className="gap-2 border-white bg-white text-black shadow-lg hover:bg-neutral-100 hover:text-black"

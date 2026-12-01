@@ -10,7 +10,7 @@ export const YOUTUBE_PLAYER_STATES = {
   HELD: 6,
 } as const;
 
-export const YOUTUBE_PLAYBACK_SPEEDS = [
+export const PLAYBACK_SPEEDS = [
   {
     label: "0.50x",
     value: 0.5,
@@ -40,8 +40,8 @@ export const YOUTUBE_PLAYBACK_SPEEDS = [
     value: 2,
   },
 ];
-export const YOUTUBE_FASTEST_SPEED =
-  YOUTUBE_PLAYBACK_SPEEDS[YOUTUBE_PLAYBACK_SPEEDS.length - 1]!.value;
+export const FASTEST_PLAYBACK_SPEED =
+  PLAYBACK_SPEEDS[PLAYBACK_SPEEDS.length - 1]!.value;
 
 const YOUTUBE_VIDEO_TYPES = ["video", "live"] as const;
 export type YouTubeVideoType = (typeof YOUTUBE_VIDEO_TYPES)[number];

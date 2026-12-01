@@ -1,28 +1,22 @@
 "use client";
 
-import clsx from "clsx";
-import {
-  FullscreenIcon,
-  Loader2Icon,
-  PlayIcon,
-  Volume2Icon,
-  VolumeXIcon,
-} from "lucide-react";
+import { FullscreenIcon, Volume2Icon, VolumeXIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { CSSProperties, ReactNode } from "react";
+import type { CSSProperties } from "react";
 import type { ReaderSocialVideo } from "@serial/standard-site";
-import { ButtonWithShortcut } from "~/components/ButtonWithShortcut";
-import { YOUTUBE_PLAYBACK_SPEEDS } from "~/components/CustomVideoPlayer/constants";
-import { Slider } from "~/components/ui/slider";
-import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group";
 import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "~/components/ui/tooltip";
-import { useFlagState } from "~/lib/hooks/useFlagState";
-import { REMOTE_IMAGE_PROPS } from "~/lib/remoteMedia";
-import { transformSecondsToFormattedTime } from "~/lib/transformSecondsToFormattedTime";
+  useVideoShortcuts,
+  VIDEO_PLAYER_ROOT_PROPS,
+} from "~/components/CustomVideoPlayer/useVideoShortcuts";
+import {
+  PlaybackSpeedRail,
+  VideoControlBar,
+  VideoControlButton,
+  VideoPlayToggle,
+  VideoPoster,
+  VideoTimestamps,
+} from "~/components/CustomVideoPlayer/VideoPlayerChrome";
+import { VideoPlayerErrorOverlay } from "~/components/CustomVideoPlayer/VideoPlayerErrorOverlay";
 
 type HlsInstance = { destroy: () => void };
 
@@ -74,39 +68,6 @@ function useInView(
   }, [enabled, ref]);
 }
 
-/** One shortcut button of the control bar, named by its tooltip. */
-function ControlButton({
-  shortcut,
-  label,
-  onClick,
-  children,
-}: {
-  shortcut: string;
-  label: string;
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  const [hasInlineShortcutsVisible] = useFlagState("INLINE_SHORTCUTS");
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <ButtonWithShortcut
-          shortcut={shortcut}
-          size="icon"
-          variant={
-            hasInlineShortcutsVisible === "show-shortcuts" ? "outline" : "ghost"
-          }
-          aria-label={label}
-          onClick={onClick}
-        >
-          {children}
-        </ButtonWithShortcut>
-      </TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
-    </Tooltip>
-  );
-}
-
 /** The chrome over a started video: speed rail, timestamps, mute, fullscreen and scrubber. */
 function VideoControls({
   speed,
@@ -129,55 +90,32 @@ function VideoControls({
 }) {
   return (
     <>
-      <div className="dark absolute inset-y-0 right-0 z-30 flex flex-col items-end justify-center bg-gradient-to-l from-black/50 from-70% to-transparent p-3 pl-8 text-white opacity-0 transition-opacity group-hover:opacity-100">
-        <ToggleGroup
-          type="single"
-          value={speed.toString()}
-          onValueChange={(value) => {
-            if (value) onSpeedChange(parseFloat(value));
-          }}
-          size="xs"
-          className="flex flex-col items-center justify-center font-mono"
-        >
-          {YOUTUBE_PLAYBACK_SPEEDS.map((entry) => (
-            <ToggleGroupItem key={entry.value} value={entry.value.toString()}>
-              {entry.label}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
-      </div>
-      <div className="dark absolute inset-x-0 bottom-0 z-30 flex flex-col justify-end bg-gradient-to-t from-black/50 from-70% to-transparent p-3 pt-8 text-white opacity-0 transition-opacity group-hover:opacity-100">
-        <div className="flex items-center justify-between">
-          <div className="w-max font-mono text-sm font-bold">
-            {transformSecondsToFormattedTime(progress)} /{" "}
-            {transformSecondsToFormattedTime(duration)}
-          </div>
-          <div className="flex items-center gap-2">
-            <ControlButton
+      <PlaybackSpeedRail speed={speed} onSpeedChange={onSpeedChange} />
+      <VideoControlBar
+        progress={progress}
+        duration={duration}
+        seekStep={0.1}
+        onSeek={onSeek}
+        start={<VideoTimestamps progress={progress} duration={duration} />}
+        end={
+          <>
+            <VideoControlButton
               shortcut="m"
               label="Toggle mute"
               onClick={onToggleMute}
             >
               {muted ? <VolumeXIcon size={16} /> : <Volume2Icon size={16} />}
-            </ControlButton>
-            <ControlButton
+            </VideoControlButton>
+            <VideoControlButton
               shortcut="f"
               label="Toggle fullscreen"
               onClick={onToggleFullscreen}
             >
               <FullscreenIcon size={16} />
-            </ControlButton>
-          </div>
-        </div>
-        <Slider
-          value={[progress]}
-          min={0}
-          max={duration || 1}
-          step={0.1}
-          onValueChange={(value) => onSeek(value[0]!)}
-          className="mt-2 mr-4"
-        />
-      </div>
+            </VideoControlButton>
+          </>
+        }
+      />
     </>
   );
 }
@@ -189,68 +127,26 @@ function playerState(failed: boolean, playing: boolean, started: boolean) {
   return started ? "paused" : "poster";
 }
 
-/** The button over the whole video: play, pause, or the spinner while it loads. */
-function PlayToggle({
-  platform,
-  failed,
-  loading,
-  playing,
-  onClick,
-}: {
-  platform: string;
-  failed: boolean;
-  loading: boolean;
-  playing: boolean;
-  onClick: () => void;
-}) {
-  const label = failed
-    ? `Video from the post on ${platform} could not be played`
-    : loading
-      ? "Video loading"
-      : playing
-        ? "Pause video"
-        : "Play video";
-  return (
-    <button
-      type="button"
-      data-social-post-video-toggle
-      aria-label={label}
-      aria-disabled={failed}
-      onClick={onClick}
-      className={clsx(
-        "absolute inset-0 z-20 grid place-items-center",
-        failed ? "cursor-default" : "cursor-pointer",
-      )}
-    >
-      <span
-        className={clsx(
-          "bg-background grid size-16 place-items-center rounded-2xl shadow-2xl transition-all group-hover:scale-105",
-          { "opacity-0": playing && !loading },
-        )}
-      >
-        {loading ? (
-          <Loader2Icon aria-hidden="true" className="animate-spin" size={28} />
-        ) : (
-          <PlayIcon aria-hidden="true" size={28} />
-        )}
-      </span>
-    </button>
-  );
+function toggleLabel(loading: boolean, playing: boolean) {
+  if (loading) return "Video loading";
+  return playing ? "Pause video" : "Play video";
 }
 
 /**
  * A Bluesky video inside a social card, drawn with the custom player's
- * chrome: poster and play button until first play, then the speed rail,
- * mute, fullscreen, timestamps and scrubber over the stream. A gif-style
- * video instead loops silently while it is on screen, like Bluesky.
+ * chrome and shortcuts: poster and play button until first play, then the
+ * speed rail, mute, fullscreen, timestamps and scrubber over the stream. A
+ * gif-style video instead loops silently while it is on screen, like Bluesky.
  */
 export function SocialVideoPlayer({
   video,
   platform,
+  postUrl,
   style,
 }: {
   video: ReaderSocialVideo;
   platform: string;
+  postUrl: string;
   style?: CSSProperties;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -337,16 +233,20 @@ export function SocialVideoPlayer({
     setMuted(element.muted);
   };
 
+  // Speed and seek wait for the stream; attaching it would reset both.
   const changeSpeed = (value: number) => {
+    const element = videoRef.current;
+    if (!element || !startedRef.current) return;
     setSpeed(value);
-    if (videoRef.current) videoRef.current.playbackRate = value;
+    element.playbackRate = value;
   };
 
   const seek = (seconds: number) => {
     const element = videoRef.current;
-    if (!element) return;
-    element.currentTime = seconds;
-    setProgress(seconds);
+    if (!element || !startedRef.current) return;
+    const clamped = Math.min(Math.max(seconds, 0), element.duration || 0);
+    element.currentTime = clamped;
+    setProgress(clamped);
   };
 
   const toggleFullscreen = () => {
@@ -356,11 +256,26 @@ export function SocialVideoPlayer({
     else void element.requestFullscreen?.();
   };
 
+  useVideoShortcuts(
+    {
+      progress,
+      duration,
+      speed,
+      togglePlayback: toggle,
+      seekTo: seek,
+      changeSpeed,
+      toggleMute,
+      toggleFullscreen,
+    },
+    { disabled: video.gif || failed, articlePlayerRef: containerRef },
+  );
+
   const showPoster = !started || (!playing && !loading && progress === 0);
 
   return (
     <div
       ref={containerRef}
+      {...(video.gif ? {} : VIDEO_PLAYER_ROOT_PROPS)}
       data-social-post-video-player={video.gif ? "gif" : "video"}
       data-social-post-video-state={playerState(failed, playing, started)}
       className="group relative w-full overflow-hidden rounded bg-black"
@@ -399,34 +314,22 @@ export function SocialVideoPlayer({
           />
         ))}
       </video>
-      <div
-        className={clsx("absolute inset-0 transition-opacity", {
-          "pointer-events-none opacity-0": !showPoster,
-        })}
-      >
-        <img
-          {...REMOTE_IMAGE_PROPS}
-          className="h-full w-full object-contain"
-          alt=""
-          src={video.thumbnailUrl}
-        />
-      </div>
-      {!video.gif && (
-        <PlayToggle
-          platform={platform}
-          failed={failed}
+      <VideoPoster src={video.thumbnailUrl} visible={showPoster} />
+      {!video.gif && !failed && (
+        <VideoPlayToggle
+          data-social-post-video-toggle=""
+          label={toggleLabel(loading, playing)}
           loading={loading}
-          playing={playing}
+          faceVisible={!playing || loading}
           onClick={toggle}
         />
       )}
       {failed && (
-        <p
-          data-social-post-video-error
-          className="absolute inset-x-0 bottom-0 z-30 bg-black/60 p-2 text-center text-xs text-white"
-        >
-          This video could not be played.
-        </p>
+        <VideoPlayerErrorOverlay
+          errorMessage={`Video from the post on ${platform} could not be played.`}
+          originActionLabel={`View on ${platform}`}
+          originUrl={postUrl}
+        />
       )}
       {started && !failed && !video.gif && (
         <VideoControls

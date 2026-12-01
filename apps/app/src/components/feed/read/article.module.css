@@ -182,15 +182,30 @@
   width: auto;
 }
 
-.article :global([data-article-video-embed="serial"]) * + * {
+/* Both custom players keep their own chrome: no prose flow gap, width cap
+   or article font inside them. */
+.article
+  :global(
+    :is([data-article-video-embed="serial"], [data-social-post-video-player])
+  )
+  *
+  + * {
   margin-block-start: 0;
 }
 
-.article :global([data-article-video-embed="serial"]) * {
+.article
+  :global(
+    :is([data-article-video-embed="serial"], [data-social-post-video-player])
+  )
+  * {
   max-width: none;
 }
 
-.article :global([data-article-video-embed="serial"]) :global(.font-mono) {
+.article
+  :global(
+    :is([data-article-video-embed="serial"], [data-social-post-video-player])
+  )
+  :global(.font-mono) {
   font-family: var(--font-mono);
 }
 
