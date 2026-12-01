@@ -3,7 +3,6 @@
 import { useAtom } from "jotai";
 import { PaletteIcon, SettingsIcon } from "lucide-react";
 import { useCallback, useEffect } from "react";
-import { appearanceTabFor } from "./LeftPaneButtons";
 import {
   LEFT_PANE_ID,
   LEFT_PANE_MEDIA_QUERY,
@@ -20,7 +19,10 @@ import {
   EditFeedFooter,
   useEditFeed,
 } from "~/components/AddFeedDialog";
-import { AppearanceTabs } from "~/components/color-theme/AppearanceTabs";
+import {
+  appearanceTabFor,
+  AppearanceTabs,
+} from "~/components/color-theme/AppearanceTabs";
 import { leftPaneAtom } from "~/lib/data/atoms";
 import { useBookmarkValue } from "~/lib/data/bookmarks";
 import { useFeedItemValue } from "~/lib/data/store";
@@ -54,7 +56,7 @@ function SettingsPane({
       footer={<EditFeedFooter editFeed={editFeed} canDelete={false} />}
     >
       <div className="px-2 pt-2 pb-1">
-        <EditFeedFields editFeed={editFeed} stackNameActions />
+        <EditFeedFields editFeed={editFeed} stackActions />
       </div>
     </FloatingLeftPane>
   );

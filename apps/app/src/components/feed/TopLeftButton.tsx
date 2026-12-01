@@ -11,6 +11,7 @@ import {
   AppearancePaneButton,
   SettingsPaneButton,
 } from "./left-pane/LeftPaneButtons";
+import { HeaderButton } from "./HeaderButton";
 import { RefetchItemsButton } from "./RefetchItemsButton";
 import type { ComponentProps } from "react";
 import { ButtonWithShortcut } from "~/components/ButtonWithShortcut";
@@ -37,14 +38,14 @@ function MenuButton() {
 }
 
 function HomeButton(
-  props: Omit<ComponentProps<typeof ButtonWithShortcut>, "shortcut">,
+  props: Omit<
+    ComponentProps<typeof HeaderButton>,
+    "label" | "icon" | "shortcut"
+  >,
 ) {
   return (
     <Link to="/">
-      <ButtonWithShortcut size="icon" shortcut="h" variant="outline" {...props}>
-        <HomeIcon size={16} />
-        <span className="hidden pl-1 md:block">Home</span>
-      </ButtonWithShortcut>
+      <HeaderButton label="Home" icon={HomeIcon} shortcut="h" {...props} />
     </Link>
   );
 }

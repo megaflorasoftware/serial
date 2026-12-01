@@ -591,7 +591,7 @@ function FeedNameField({
   );
 }
 
-function useEditFeedDialogActions({
+function useEditFeedActions({
   canMutate,
   selectedFeedId,
   name,
@@ -781,7 +781,7 @@ export function useEditFeed(
 ) {
   const canMutate = useCanMutate();
   const form = useEditFeedForm(selectedFeedId);
-  const actions = useEditFeedDialogActions({
+  const actions = useEditFeedActions({
     canMutate,
     selectedFeedId,
     name: form.name,
@@ -835,10 +835,11 @@ function RevalidateFeedButton({ editFeed }: { editFeed: EditFeedState }) {
 
 export function EditFeedFields({
   editFeed,
-  stackNameActions,
+  stackActions,
 }: {
   editFeed: EditFeedState;
-  stackNameActions?: boolean;
+  /** Puts the name field's icon buttons on their own row. */
+  stackActions?: boolean;
 }) {
   const { canMutate, form } = editFeed;
 
@@ -848,7 +849,7 @@ export function EditFeedFields({
         name={form.name}
         setName={form.setName}
         feed={form.feed}
-        stackActions={stackNameActions}
+        stackActions={stackActions}
       >
         <RevalidateFeedButton editFeed={editFeed} />
       </FeedNameField>

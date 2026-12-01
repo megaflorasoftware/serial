@@ -56,13 +56,11 @@ test.describe("reader left panes", () => {
       header(page).locator("> span").first(),
       header(page).locator("> span").last(),
     ];
-    await expect(left.getByRole("button")).toHaveCount(3);
-    await expect(left.getByRole("button").nth(1)).toHaveAccessibleName(
-      "Settings",
-    );
-    await expect(left.getByRole("button").nth(2)).toHaveAccessibleName(
-      "Appearance",
-    );
+    const leftButtons = left.getByRole("button");
+    await expect(leftButtons).toHaveCount(3);
+    await expect(leftButtons.nth(0)).toHaveAccessibleName("Home");
+    await expect(leftButtons.nth(1)).toHaveAccessibleName("Settings");
+    await expect(leftButtons.nth(2)).toHaveAccessibleName("Appearance");
     await expect(
       header(page).getByRole("button", { name: "Menu" }),
     ).toHaveCount(0);
@@ -71,6 +69,7 @@ test.describe("reader left panes", () => {
     await expect(rightButtons.nth(0)).toHaveAccessibleName("Zoom out");
     await expect(rightButtons.nth(1)).toHaveAccessibleName("Zoom in");
     await expect(rightButtons.nth(2)).toHaveAccessibleName("Copy URL");
+    await expect(rightButtons.nth(3)).toHaveAccessibleName(/Website/);
   });
 
   test("a header button over an article video takes the click", async ({
@@ -101,14 +100,37 @@ test.describe("reader left panes", () => {
     }, target);
     await expect(header(page)).not.toHaveClass(/-translate-y-full/);
 
-    const settings = headerButton(page, "Settings");
-    const box = (await settings.boundingBox())!;
-    const video = (await page
-      .locator("[data-article-video-embed]")
-      .boundingBox())!;
-    expect(box.y).toBeGreaterThan(video.y);
-    await expect(settings).toBeVisible();
-    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    // Every enabled header button over the video receives the pointer.
+    const buttonsOverVideo = await page.evaluate(() => {
+      const video = document
+        .querySelector("[data-article-video-embed]")!
+        .getBoundingClientRect();
+      return Array.from(
+        document.querySelectorAll<HTMLButtonElement>("header button"),
+      )
+        .filter((button) => !button.disabled)
+        .map((button) => {
+          const box = button.getBoundingClientRect();
+          const x = box.left + box.width / 2;
+          const y = box.top + box.height / 2;
+          return {
+            name: button.getAttribute("aria-label") ?? button.textContent,
+            overVideo:
+              x > video.left &&
+              x < video.right &&
+              y > video.top &&
+              y < video.bottom,
+            takesPointer: button.contains(document.elementFromPoint(x, y)),
+          };
+        })
+        .filter((button) => button.overVideo);
+    });
+    expect(buttonsOverVideo.length).toBeGreaterThan(0);
+    expect(buttonsOverVideo.filter((button) => !button.takesPointer)).toEqual(
+      [],
+    );
+
+    await headerButton(page, "Settings").click();
     await expect(pane(page, "Settings")).toBeVisible();
   });
 
@@ -120,6 +142,18 @@ test.describe("reader left panes", () => {
     const tableOfContents = pane(page, "Table of contents");
     await expect(tableOfContents).toBeAttached();
 
+    // Read partway down, then scroll back up to bring the header back, as
+    // a reader reaching for Appearance would.
+    const scroller = page.locator('[data-slot="sidebar-inset"]');
+    await scroller.evaluate((element) => {
+      element.scrollTop = 900;
+    });
+    await expect(header(page)).toHaveClass(/-translate-y-full/);
+    await scroller.evaluate((element) => {
+      element.scrollTop = 800;
+    });
+    await expect(header(page)).not.toHaveClass(/-translate-y-full/);
+
     await headerButton(page, "Appearance").click();
     const appearance = pane(page, "Appearance");
     await expect(appearance).toBeVisible();
@@ -129,20 +163,26 @@ test.describe("reader left panes", () => {
     );
     await expect(tableOfContents).toHaveCount(0);
 
-    // A larger font grows the article without moving the pane.
+    // A larger font grows the article above the reading position, which
+    // scrolls the page; the pane stays where it was.
     const before = await appearance.boundingBox();
     const fontSize = appearance
       .getByText("Font Size")
       .locator("..")
       .getByRole("button");
     for (let step = 0; step < 3; step++) await fontSize.last().click();
-    expect(await appearance.boundingBox()).toEqual(before);
+    await expect.poll(() => appearance.boundingBox()).toEqual(before);
+    await expect(appearance).toBeVisible();
     for (let step = 0; step < 3; step++) await fontSize.first().click();
 
     await page.keyboard.press(",");
     const settings = pane(page, "Settings");
     await expect(settings).toBeVisible();
     await expect(appearance).toHaveCount(0);
+    await expect(headerButton(page, "Appearance")).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
     await expect(settings.getByRole("button", { name: "Save" })).toBeVisible();
     await expect(settings.getByRole("button", { name: "Delete" })).toHaveCount(
       0,
@@ -152,7 +192,12 @@ test.describe("reader left panes", () => {
     await expect(settings).toHaveCount(0);
     await expect(tableOfContents).toBeAttached();
 
-    await headerButton(page, "Appearance").click();
+    await page.keyboard.press(",");
+    await settings.getByRole("button", { name: "Save" }).click();
+    await expect(settings).toHaveCount(0);
+
+    await page.keyboard.press("p");
+    await expect(appearance).toBeVisible();
     await headerButton(page, "Appearance").click();
     await expect(appearance).toHaveCount(0);
   });

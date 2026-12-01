@@ -1,9 +1,15 @@
 import { ArticlesTab } from "./ArticlesTab";
 import { DesignTab } from "./DesignTab";
 import { VideosTab } from "./VideosTab";
+import type { ContentPage } from "~/lib/hooks/useContentPage";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
 
 export type AppearanceTab = "design" | "videos" | "articles";
+
+/** The tab for an article or video page. */
+export function appearanceTabFor(kind: ContentPage["kind"]): AppearanceTab {
+  return kind === "watch" ? "videos" : "articles";
+}
 
 export function AppearanceTabs({
   defaultTab = "design",
