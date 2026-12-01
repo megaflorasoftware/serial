@@ -1,10 +1,9 @@
 "use client";
 
-import { CopyIcon, ExternalLinkIcon, MinusIcon, PlusIcon } from "lucide-react";
+import { CopyIcon, ExternalLinkIcon } from "lucide-react";
 import { AddFeedButton } from "./AddFeedButton";
 import { ManageFeedsButton } from "./ManageFeedsButton";
 import { OpenRightSidebarButton } from "./OpenRightSidebarButton";
-import { MAX_ZOOM, MIN_ZOOM, useZoom } from "./watch/[id]/useZoom";
 import { ButtonWithShortcut } from "~/components/ButtonWithShortcut";
 import { SHORTCUT_KEYS } from "~/lib/constants/shortcuts";
 import { PLATFORM_TO_FORMATTED_NAME_MAP } from "~/lib/data/feeds/utils";
@@ -13,39 +12,6 @@ import { useBookmarkValue } from "~/lib/data/bookmarks";
 import { useContentItemActions } from "~/lib/hooks/useContentItemActions";
 import { useContentPage } from "~/lib/hooks/useContentPage";
 import { useShortcut } from "~/lib/hooks/useShortcut";
-
-function ZoomButtons() {
-  const { zoom, zoomIn, zoomOut } = useZoom();
-
-  useShortcut("=", zoomIn);
-  useShortcut("-", zoomOut);
-
-  // Hidden on phones, which are narrower than the narrowest reading width.
-  return (
-    <div className="hidden items-center gap-2 sm:flex">
-      <ButtonWithShortcut
-        aria-label="Zoom out"
-        variant="outline"
-        shortcut="-"
-        size="icon"
-        onClick={zoomOut}
-        disabled={zoom === MIN_ZOOM}
-      >
-        <MinusIcon size={16} />
-      </ButtonWithShortcut>
-      <ButtonWithShortcut
-        aria-label="Zoom in"
-        variant="outline"
-        shortcut="+"
-        size="icon"
-        onClick={zoomIn}
-        disabled={zoom === MAX_ZOOM}
-      >
-        <PlusIcon size={16} />
-      </ButtonWithShortcut>
-    </div>
-  );
-}
 
 function CopyUrlButton({ contentId }: { contentId: string }) {
   const { copyUrl } = useContentItemActions(contentId);
@@ -100,7 +66,6 @@ export function TopRightHeaderContent() {
   if (contentPage) {
     return (
       <div className="flex items-center gap-2">
-        <ZoomButtons />
         <CopyUrlButton contentId={contentPage.id} />
         <OpenOriginalButton contentId={contentPage.id} />
       </div>

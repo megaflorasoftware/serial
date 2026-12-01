@@ -8,6 +8,7 @@ import { TopLeftButton } from "./TopLeftButton";
 import { TopRightHeaderContent } from "./TopRightHeaderContent";
 import { barsHiddenAtom } from "~/lib/data/atoms";
 import { useContentPage } from "~/lib/hooks/useContentPage";
+import { usePageWidthShortcuts } from "~/lib/hooks/usePageWidth";
 import { useShortcut } from "~/lib/hooks/useShortcut";
 
 export function Header() {
@@ -16,6 +17,7 @@ export function Header() {
   const barsHidden = useAtomValue(barsHiddenAtom);
   const isContentPage = useContentPage() !== null;
 
+  usePageWidthShortcuts();
   useShortcut("h", () => {
     if (location.pathname === "/") return;
     void router.navigate({

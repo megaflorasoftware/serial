@@ -949,6 +949,10 @@ export const userConfig = sqliteTable("user_config", {
   darkHSL: text("dark_hsl", { length: 16 }).notNull().default(""),
   articleFontSize: integer("article_font_size"),
   articleFontFamily: text("article_font_family", { length: 64 }),
+  // Page Width steps (see lib/constants/page-widths); null is the default.
+  articlePageWidth: integer("article_page_width"),
+  videoPageWidth: integer("video_page_width"),
+  verticalVideoPageWidth: integer("vertical_video_page_width"),
 });
 export type DatabaseUserConfig = typeof userConfig.$inferSelect;
 

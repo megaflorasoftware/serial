@@ -60,7 +60,7 @@ export function TopLeftButton() {
       <div className="flex gap-2">
         <HomeButton data-serial-reader-left-boundary />
         <SettingsPaneButton page={contentPage} />
-        <AppearancePaneButton page={contentPage} />
+        <AppearancePaneButton />
       </div>
     );
   }

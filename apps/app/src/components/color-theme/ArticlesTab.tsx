@@ -1,11 +1,11 @@
 "use client";
 
 import { useMutation } from "@tanstack/react-query";
-import { MinusIcon, PlusIcon } from "lucide-react";
 import { useState } from "react";
-import { Button } from "../ui/button";
 import { Label } from "../ui/label";
 import { ToggleGroup, ToggleGroupItem } from "../ui/toggle-group";
+import { PageWidthControl } from "./PageWidthControl";
+import { SettingStepper } from "./SettingStepper";
 import { ShowExternalContentToggle } from "./ShowExternalContentToggle";
 import type { ArticleFontFamily } from "~/lib/constants/article-fonts";
 import { orpc } from "~/lib/orpc";
@@ -54,34 +54,22 @@ function FontSizeControl() {
   };
 
   return (
-    <div className="mt-4">
-      <div className="flex items-center justify-between">
-        <Label className="font-semibold">Font Size</Label>
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="icon"
-            className="h-7 w-7"
-            onClick={() => update(fontSize - 1)}
-            disabled={!canMutate || fontSize <= MIN_FONT_SIZE}
-          >
-            <MinusIcon className="h-3 w-3" />
-          </Button>
-          <span className="w-8 text-center text-sm tabular-nums">
-            {fontSize}
-          </span>
-          <Button
-            variant="outline"
-            size="icon"
-            className="h-7 w-7"
-            onClick={() => update(fontSize + 1)}
-            disabled={!canMutate || fontSize >= MAX_FONT_SIZE}
-          >
-            <PlusIcon className="h-3 w-3" />
-          </Button>
-        </div>
-      </div>
-    </div>
+    <SettingStepper
+      label="Font Size"
+      value={
+        <span className="w-8 text-center text-sm tabular-nums">{fontSize}</span>
+      }
+      decrease={{
+        label: "Smaller text",
+        onClick: () => update(fontSize - 1),
+        disabled: !canMutate || fontSize <= MIN_FONT_SIZE,
+      }}
+      increase={{
+        label: "Larger text",
+        onClick: () => update(fontSize + 1),
+        disabled: !canMutate || fontSize >= MAX_FONT_SIZE,
+      }}
+    />
   );
 }
 
@@ -184,6 +172,7 @@ export function ArticlesTab() {
       <ReaderSidebarControls />
       <FontFamilyControl />
       <FontSizeControl />
+      <PageWidthControl kind="article" />
     </>
   );
 }

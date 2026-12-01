@@ -234,8 +234,8 @@ test.describe("feed item actions", () => {
 
     const headerActions = page.locator("header > span").last();
     const buttons = headerActions.getByRole("button");
-    await expect(buttons.nth(2)).toHaveAccessibleName("Copy URL");
-    await expect(buttons).toHaveCount(4);
+    await expect(buttons.first()).toHaveAccessibleName("Copy URL");
+    await expect(buttons).toHaveCount(2);
     await expect(page.getByRole("button", { name: "Copy URL" })).toHaveCount(1);
   });
 
@@ -260,8 +260,8 @@ test.describe("feed item actions", () => {
 
     const headerActions = page.locator("header > span").last();
     const buttons = headerActions.getByRole("button");
-    await expect(buttons.nth(2)).toHaveAccessibleName("Copy URL");
-    await expect(buttons).toHaveCount(4);
+    await expect(buttons.first()).toHaveAccessibleName("Copy URL");
+    await expect(buttons).toHaveCount(2);
     await expect(page.getByRole("button", { name: "Copy URL" })).toHaveCount(1);
 
     await page.keyboard.press("Shift+C");

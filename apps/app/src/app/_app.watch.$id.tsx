@@ -4,10 +4,10 @@ import { createFileRoute } from "@tanstack/react-router";
 import clsx from "clsx";
 import { useEffect } from "react";
 import { useView } from "~/components/feed/watch/[id]/useView";
-import { useZoom } from "~/components/feed/watch/[id]/useZoom";
 import { VideoDisplay } from "~/components/feed/watch/[id]/VideoDisplay";
 import useIsInactive from "~/lib/hooks/useIsInactive";
 import { useFeedItemValue } from "~/lib/data/store";
+import { pageWidthMaxWidth } from "~/lib/constants/page-widths";
 import { useOpenOriginalShortcut } from "~/lib/hooks/useOpenOriginalShortcut";
 import { useRefreshFeedItem } from "~/lib/hooks/useRefreshFeedItem";
 import { useRetentionPin } from "~/lib/hooks/useRetentionPin";
@@ -61,10 +61,11 @@ function VideoPage({
   useRetentionPin(bookmark ? "bookmark" : "feed-item", id);
 
   const { view } = useView();
-  const { zoom, isVertical } = useZoom();
 
   const isInactive = useIsInactive();
   const feedItem = useFeedItemValue(id);
+  const isVertical =
+    (bookmark?.orientation ?? feedItem?.orientation) === "vertical";
 
   useEffect(() => {
     if (isInactive) {
@@ -81,26 +82,20 @@ function VideoPage({
   // Shortcut to open original URL
   useOpenOriginalShortcut(bookmark?.sourceUrl ?? feedItem?.url);
 
-  const isWindowedVertical = view === "windowed" && isVertical;
-  const isWindowedHorizontal = view === "windowed" && !isVertical;
-
   return (
     <div
       className={clsx("mx-auto grid h-full w-full place-items-center", {
         "bg-background absolute inset-0 z-30": view === "fullscreen",
-        "max-w-xl":
-          (isWindowedHorizontal && zoom === 0) ||
-          (isWindowedVertical && zoom === 3),
-        "max-w-2xl": isWindowedHorizontal && zoom === 1,
-        "max-w-3xl": isWindowedHorizontal && zoom === 2,
-        "max-w-4xl": isWindowedHorizontal && zoom === 3,
-        "max-w-5xl": isWindowedHorizontal && zoom === 4,
-        "max-w-6xl": isWindowedHorizontal && zoom === 5,
-        "max-w-7xl": isWindowedHorizontal && zoom === 6,
-        "max-w-sm": isWindowedVertical && zoom === 0,
-        "max-w-md": isWindowedVertical && zoom === 1,
-        "max-w-lg": isWindowedVertical && zoom === 2,
       })}
+      style={
+        view === "windowed"
+          ? {
+              maxWidth: pageWidthMaxWidth(
+                isVertical ? "verticalVideo" : "video",
+              ),
+            }
+          : undefined
+      }
     >
       <div
         className={clsx("h-full w-full", {

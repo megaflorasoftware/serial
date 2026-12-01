@@ -2,11 +2,10 @@
 
 import clsx from "clsx";
 import type { ReactNode } from "react";
-import { getArticleWidthClassName } from "~/components/content-reader/articleWidth";
-import { useZoom } from "~/components/feed/watch/[id]/useZoom";
+import { pageWidthMaxWidth } from "~/lib/constants/page-widths";
 
 /**
- * The reader column every `/read` surface shares: zoom-driven width, the
+ * The reader column every `/read` surface shares: the article Page Width, the
  * source row above the article, and the sticky action bar below it.
  */
 export function ReaderLayout({
@@ -20,13 +19,10 @@ export function ReaderLayout({
   barsHidden?: boolean;
   children: ReactNode;
 }) {
-  const { zoom } = useZoom();
   return (
     <div
-      className={clsx(
-        "mx-auto grid h-full w-full grid-cols-1 place-items-center",
-        getArticleWidthClassName(zoom),
-      )}
+      className="mx-auto grid h-full w-full grid-cols-1 place-items-center"
+      style={{ maxWidth: pageWidthMaxWidth("article") }}
     >
       <div
         data-reader-source

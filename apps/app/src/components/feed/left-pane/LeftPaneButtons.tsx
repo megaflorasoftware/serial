@@ -3,7 +3,7 @@
 import { useAtom } from "jotai";
 import { PaletteIcon, SettingsIcon } from "lucide-react";
 import { useCallback } from "react";
-import { LEFT_PANE_ID, LEFT_PANE_MEDIA_QUERY } from "./leftPaneLayout";
+import { LEFT_PANE_MEDIA_QUERY, leftPaneId } from "./leftPaneLayout";
 import type { LeftPane } from "~/lib/data/atoms";
 import type { ContentPage } from "~/lib/hooks/useContentPage";
 import { AppearanceDropdown } from "~/components/color-theme/AppearanceDropdown";
@@ -11,6 +11,7 @@ import { HeaderButton } from "~/components/feed/HeaderButton";
 import { leftPaneAtom } from "~/lib/data/atoms";
 import { useBookmarkValue } from "~/lib/data/bookmarks";
 import { useMediaQuery } from "~/lib/hooks/use-media-query";
+import { usePageWidthKind } from "~/lib/hooks/usePageWidth";
 import { useShortcut } from "~/lib/hooks/useShortcut";
 
 /** Opens `pane` in the left slot, or closes it when it is already open. */
@@ -29,7 +30,7 @@ function useLeftPaneToggle(pane: LeftPane, shortcut: string) {
     isWide,
     toggleProps: {
       "aria-expanded": isOpen,
-      "aria-controls": isWide && isOpen ? LEFT_PANE_ID : undefined,
+      "aria-controls": isWide && isOpen ? leftPaneId(pane) : undefined,
       onClick: toggle,
     },
   };
@@ -55,8 +56,9 @@ export function SettingsPaneButton({ page }: { page: ContentPage }) {
 }
 
 /** Toggles the pane from 640px up; below, opens the phone drawer. */
-export function AppearancePaneButton({ page }: { page: ContentPage }) {
+export function AppearancePaneButton() {
   const { isWide, toggleProps } = useLeftPaneToggle("appearance", "p");
+  const kind = usePageWidthKind() ?? undefined;
   const button = (
     <HeaderButton
       label="Appearance"
@@ -69,6 +71,6 @@ export function AppearancePaneButton({ page }: { page: ContentPage }) {
   return isWide ? (
     button
   ) : (
-    <AppearanceDropdown kind={page.kind}>{button}</AppearanceDropdown>
+    <AppearanceDropdown kind={kind}>{button}</AppearanceDropdown>
   );
 }
