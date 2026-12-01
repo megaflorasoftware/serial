@@ -1,7 +1,6 @@
 "use client";
 
 import { useAtom } from "jotai";
-import { PaletteIcon, SettingsIcon } from "lucide-react";
 import { useCallback, useEffect } from "react";
 import {
   LEFT_PANE_ID,
@@ -45,25 +44,30 @@ function SettingsPane({
 }) {
   const editFeed = useEditFeed(feedId, onClose);
 
+  // The Edit Feed dialog's layout: title and active switch, fields, Save.
   return (
     <FloatingLeftPane
       label="Settings"
-      title="Settings"
-      icon={SettingsIcon}
-      titleAction={<EditFeedActiveSwitch editFeed={editFeed} />}
       footer={<EditFeedFooter editFeed={editFeed} canDelete={false} />}
     >
-      <div className="px-2 pt-2 pb-1">
+      <div className="grid gap-4 p-2">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-lg leading-none font-semibold tracking-tight">
+            Edit Feed
+          </h2>
+          <EditFeedActiveSwitch editFeed={editFeed} />
+        </div>
         <EditFeedFields editFeed={editFeed} stackActions />
       </div>
     </FloatingLeftPane>
   );
 }
 
+// The Appearance popover's content and padding.
 function AppearancePane({ tab }: { tab: AppearanceTab }) {
   return (
-    <FloatingLeftPane label="Appearance" title="Appearance" icon={PaletteIcon}>
-      <div className="px-2 pt-1 pb-1">
+    <FloatingLeftPane label="Appearance">
+      <div className="p-2">
         <AppearanceTabs key={tab} defaultTab={tab} />
       </div>
     </FloatingLeftPane>

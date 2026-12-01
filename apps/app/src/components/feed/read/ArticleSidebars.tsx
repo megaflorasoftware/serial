@@ -440,13 +440,15 @@ function TableOfContentsPane({
   return (
     <LeftPaneShell
       label="Table of contents"
-      title="Contents"
-      icon={ListTree}
       left={left}
       width={width}
       revealOnHover={display === "hover"}
     >
       <nav>
+        <div className="text-muted-foreground flex items-center gap-2 px-2 py-1.5 text-xs font-medium tracking-wide uppercase">
+          <ListTree aria-hidden="true" className="size-3.5" />
+          Contents
+        </div>
         <ol className="mt-1 space-y-0.5">
           {headings.map((heading) => {
             const isActive = heading.id === activeHeadingId;

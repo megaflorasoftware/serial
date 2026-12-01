@@ -2,7 +2,6 @@
 
 import clsx from "clsx";
 import { LEFT_PANE_WIDTH } from "./leftPaneLayout";
-import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 /**
@@ -13,9 +12,6 @@ import type { ReactNode } from "react";
 export function LeftPaneShell({
   id,
   label,
-  title,
-  icon: Icon,
-  titleAction,
   footer,
   left,
   width = LEFT_PANE_WIDTH,
@@ -24,9 +20,7 @@ export function LeftPaneShell({
 }: {
   id?: string;
   label: string;
-  title: string;
-  icon: LucideIcon;
-  titleAction?: ReactNode;
+  /** Stays below the scrolling content. */
   footer?: ReactNode;
   left: number;
   width?: number;
@@ -47,17 +41,8 @@ export function LeftPaneShell({
             "opacity-0 group-hover:opacity-100 focus-within:opacity-100",
         )}
       >
-        <div className="min-h-0 overflow-y-auto p-2">
-          <div className="flex items-center justify-between gap-2">
-            <div className="text-muted-foreground flex items-center gap-2 px-2 py-1.5 text-xs font-medium tracking-wide uppercase">
-              <Icon aria-hidden="true" className="size-3.5" />
-              {title}
-            </div>
-            {titleAction}
-          </div>
-          {children}
-        </div>
-        {footer && <div className="shrink-0 border-t p-2">{footer}</div>}
+        <div className="min-h-0 overflow-y-auto p-2">{children}</div>
+        {footer && <div className="shrink-0 px-4 pb-4">{footer}</div>}
       </div>
     </aside>
   );
