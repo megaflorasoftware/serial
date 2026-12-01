@@ -30,7 +30,7 @@ function PlatformIcon({ platform }: { platform: ContentPlatform }) {
   }
 }
 
-function FeedMedia({
+export function FeedMedia({
   imageUrl,
   title,
   platform,

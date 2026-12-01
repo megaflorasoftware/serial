@@ -108,3 +108,9 @@ export function sortIdsByName(ids: number[], namesMap: Map<number, string>) {
       (namesMap.get(a) ?? "").localeCompare(namesMap.get(b) ?? ""),
     );
 }
+
+export function sortedNames(ids: number[], namesMap: Map<number, string>) {
+  return ids
+    .flatMap((id) => namesMap.get(id) ?? [])
+    .sort((a, b) => a.localeCompare(b));
+}

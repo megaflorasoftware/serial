@@ -1,19 +1,32 @@
 "use client";
 
 import { createFileRoute } from "@tanstack/react-router";
-import { PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import { PencilIcon, PlusIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { BulkEditViewsDialog, EditViewDialog } from "~/components/view-dialog";
 import { ButtonWithShortcut } from "~/components/ButtonWithShortcut";
 import { useDialogStore } from "~/components/feed/dialogStore";
 import { FeedManagementTabs } from "~/components/feed/FeedManagementTabs";
+import {
+  BulkActionButton,
+  BulkDeleteButton,
+  ManageBulkBar,
+} from "~/components/feed/manage/ManageBulkBar";
+import {
+  MANAGE_CARD_PREVIEW_LIMIT,
+  ManageCard,
+  ManageCardBadges,
+  ManageCardList,
+  useManageCards,
+} from "~/components/feed/manage/ManageCard";
+import { ManageToolbar } from "~/components/feed/manage/ManageToolbar";
+import { sortedNames } from "~/components/feed/manage/useFeedMaps";
 import { SelectableManagementRow } from "~/components/feed/SelectableManagementRow";
 import { useFeedManagementShortcuts } from "~/components/feed/useManagementShortcuts";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
-import { Input } from "~/components/ui/input";
 import { ControlledResponsiveDialog } from "~/components/ui/responsive-dropdown";
 import { useContentCategories } from "~/lib/data/content-categories";
 import { useFeeds } from "~/lib/data/feeds";
@@ -68,6 +81,7 @@ function ManageViewsPageContent() {
   const [editingViewId, setEditingViewId] = useState<number | null>(null);
   const headerRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const showCards = useManageCards();
 
   useEffect(() => {
     if (!headerRef.current) return;
@@ -214,6 +228,89 @@ function ManageViewsPageContent() {
     );
   }
 
+  const viewItems = filteredViews.map((view) => {
+    const isSelected = selectedViewIds.has(view.id);
+    const feedIds = view.feedIds;
+    const categoryIds = view.categoryIds;
+    const editButton = (
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label={`Edit ${view.name}`}
+        onClick={(event) => {
+          event.stopPropagation();
+          setEditingViewId(view.id);
+        }}
+      >
+        <PencilIcon size={16} />
+      </Button>
+    );
+
+    if (showCards) {
+      return (
+        <ManageCard
+          key={view.id}
+          title={view.name}
+          selectionLabel={`Select view ${view.name}`}
+          selected={isSelected}
+          action={editButton}
+          onSelect={(event) => handleViewSelect(view.id, event)}
+        >
+          <ManageCardBadges
+            label="Feeds"
+            names={sortedNames(feedIds, feedNamesMap)}
+            variant="secondary"
+            limit={MANAGE_CARD_PREVIEW_LIMIT}
+          />
+          <ManageCardBadges
+            label="Tags"
+            names={sortedNames(categoryIds, categoryNamesMap)}
+            variant="outline"
+            limit={MANAGE_CARD_PREVIEW_LIMIT}
+          />
+        </ManageCard>
+      );
+    }
+
+    return (
+      <SelectableManagementRow
+        key={view.id}
+        title={view.name}
+        selectionLabel={`Select view ${view.name}`}
+        selected={isSelected}
+        onSelect={(event) => handleViewSelect(view.id, event)}
+        leading={
+          <Checkbox
+            id={`view-${view.id}`}
+            aria-label={`Select view ${view.name}`}
+            checked={isSelected}
+            onCheckedChange={() => handleViewSelect(view.id)}
+            onClick={(e) => e.stopPropagation()}
+          />
+        }
+        details={
+          <div className="flex flex-wrap items-center gap-3">
+            {feedIds.length === 1 ? (
+              <Badge variant="secondary">
+                {feedNamesMap.get(feedIds[0]!) ?? "1 Feed"}
+              </Badge>
+            ) : feedIds.length > 1 ? (
+              <Badge variant="secondary">{feedIds.length} Feeds</Badge>
+            ) : null}
+            {categoryIds.length === 1 ? (
+              <Badge variant="outline">
+                {categoryNamesMap.get(categoryIds[0]!) ?? "1 Tag"}
+              </Badge>
+            ) : categoryIds.length > 1 ? (
+              <Badge variant="outline">{categoryIds.length} Tags</Badge>
+            ) : null}
+          </div>
+        }
+        action={editButton}
+      />
+    );
+  });
+
   return (
     <div>
       <div ref={headerRef} className="mx-auto max-w-3xl px-6 pt-6">
@@ -230,142 +327,62 @@ function ManageViewsPageContent() {
         </div>
       </div>
 
-      <div
-        className={`bg-background sticky top-0 z-10 border-b transition-[border-color] ${
-          isScrolled ? "border-border" : "border-transparent"
-        }`}
-      >
-        <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-6 py-4">
-          <Input
-            placeholder="Search views..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="flex-1"
-          />
-          <div className="flex gap-2">
-            <ButtonWithShortcut
-              variant="outline"
-              onClick={selectAll}
-              disabled={allSelected}
-              shortcut="s"
-            >
-              Select All
-            </ButtonWithShortcut>
-            <ButtonWithShortcut
-              variant="outline"
-              onClick={deselectAll}
-              disabled={selectedCount === 0}
-              shortcut="esc"
-            >
-              Deselect All
-            </ButtonWithShortcut>
-          </div>
-        </div>
-      </div>
+      <ManageToolbar
+        placeholder="Search views..."
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        isScrolled={isScrolled}
+        allSelected={allSelected}
+        hasSelection={selectedCount > 0}
+        onSelectAll={selectAll}
+        onDeselectAll={deselectAll}
+      />
 
       <div className="mx-auto max-w-3xl px-6">
-        <div className="-mx-3">
-          {filteredViews.map((view) => {
-            const isSelected = selectedViewIds.has(view.id);
-            const feedIds = view.feedIds;
-            const categoryIds = view.categoryIds;
-
-            return (
-              <SelectableManagementRow
-                key={view.id}
-                title={view.name}
-                selectionLabel={`Select view ${view.name}`}
-                selected={isSelected}
-                onSelect={(event) => handleViewSelect(view.id, event)}
-                leading={
-                  <Checkbox
-                    id={`view-${view.id}`}
-                    aria-label={`Select view ${view.name}`}
-                    checked={isSelected}
-                    onCheckedChange={() => handleViewSelect(view.id)}
-                    onClick={(e) => e.stopPropagation()}
-                  />
-                }
-                details={
-                  <div className="flex flex-wrap items-center gap-3">
-                    {feedIds.length === 1 ? (
-                      <Badge variant="secondary">
-                        {feedNamesMap.get(feedIds[0]!) ?? "1 Feed"}
-                      </Badge>
-                    ) : feedIds.length > 1 ? (
-                      <Badge variant="secondary">{feedIds.length} Feeds</Badge>
-                    ) : null}
-                    {categoryIds.length === 1 ? (
-                      <Badge variant="outline">
-                        {categoryNamesMap.get(categoryIds[0]!) ?? "1 Tag"}
-                      </Badge>
-                    ) : categoryIds.length > 1 ? (
-                      <Badge variant="outline">{categoryIds.length} Tags</Badge>
-                    ) : null}
-                  </div>
-                }
-                action={
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label={`Edit ${view.name}`}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      setEditingViewId(view.id);
-                    }}
-                  >
-                    <PencilIcon size={16} />
-                  </Button>
-                }
-              />
-            );
-          })}
-
-          {filteredViews.length === 0 && searchQuery && (
-            <p className="text-muted-foreground py-8 text-center">
-              No views match &quot;{searchQuery}&quot;
-            </p>
-          )}
-          <div ref={bottomRef} />
-        </div>
+        {showCards ? (
+          <ManageCardList>{viewItems}</ManageCardList>
+        ) : (
+          <div className="-mx-3">{viewItems}</div>
+        )}
+        {filteredViews.length === 0 && searchQuery && (
+          <p className="text-muted-foreground py-8 text-center">
+            No views match &quot;{searchQuery}&quot;
+          </p>
+        )}
+        <div ref={bottomRef} />
       </div>
 
       {selectedCount > 0 && (
-        <div
-          className={`bg-background sticky bottom-0 z-10 border-t transition-[border-color] ${
-            isAtBottom ? "border-transparent" : "border-border"
-          }`}
-        >
-          <div className="mx-auto flex max-w-3xl items-center justify-between px-6 py-4">
-            <div className="flex gap-2">
-              <ButtonWithShortcut
-                variant="outline"
-                onClick={() => setShowBulkEditDialog(true)}
-                shortcut="e"
-              >
-                Edit
-              </ButtonWithShortcut>
-            </div>
-            <div className="flex gap-2">
-              <ButtonWithShortcut
+        <ManageBulkBar
+          selectedCount={selectedCount}
+          isAtBottom={isAtBottom}
+          onDeselectAll={deselectAll}
+          leading={
+            <BulkActionButton
+              variant="outline"
+              onClick={() => setShowBulkEditDialog(true)}
+              shortcut="e"
+            >
+              Edit
+            </BulkActionButton>
+          }
+          trailing={
+            <>
+              <BulkActionButton
                 variant="outline"
                 onClick={handleClear}
                 shortcut="c"
               >
                 Clear
-              </ButtonWithShortcut>
-              <ButtonWithShortcut
-                variant="destructive"
+              </BulkActionButton>
+              <BulkDeleteButton
+                selectedCount={selectedCount}
                 onClick={() => setShowDeleteDialog(true)}
                 disabled={isDeletingView}
-                shortcut="d"
-              >
-                <Trash2Icon size={16} className="mr-2" />
-                Delete ({selectedCount})
-              </ButtonWithShortcut>
-            </div>
-          </div>
-        </div>
+              />
+            </>
+          }
+        />
       )}
 
       <ControlledResponsiveDialog
