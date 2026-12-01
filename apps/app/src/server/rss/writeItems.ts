@@ -90,6 +90,7 @@ function datedObservation(
   stored: Sources,
   row: DatabaseFeedItem | undefined,
   now: Date,
+  position: number,
 ): ItemObservation {
   if (
     observation.kind !== "rss" ||
@@ -104,6 +105,7 @@ function datedObservation(
         ? new Date(stored.rss.value.publishedAt)
         : row?.postedAt,
       now,
+      position,
     ).toISOString(),
   };
 }
@@ -134,6 +136,7 @@ function sameStoredObservation(
 /**
  * Everything one batch changes, worked out from the matched items alone:
  * identity, the visible composite, each origin's observation, and aliases.
+ * Incoming observations arrive in the order their source states them.
  */
 function planItemWrites(
   feedId: number,
@@ -148,7 +151,7 @@ function planItemWrites(
   const changed = new Map<string, typeof feedItems.$inferInsert>();
   const touched = new Set<string>();
   const removedItemIds: string[] = [];
-  for (const entry of incoming) {
+  for (const [position, entry] of incoming.entries()) {
     const { observation } = entry;
     // RSS GUIDs may be reused across distinct URLs. Only documents
     // have a stable identity that can establish a URL change.
@@ -186,6 +189,7 @@ function planItemWrites(
         values,
         row,
         now,
+        position,
       ),
       digest: entry.digest,
     };

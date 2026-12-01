@@ -388,7 +388,7 @@ async function insertFeedItems(
   const existingByUrl = new Map(existingItems.map((item) => [item.url, item]));
 
   const firstSeenAt = new Date();
-  const feedItemListWithHash = feedItemList.map((item) => {
+  const feedItemListWithHash = feedItemList.map((item, position) => {
     // Undated items retain their first-seen time across refreshes and edits.
     const datedItem = {
       ...item,
@@ -396,6 +396,7 @@ async function insertFeedItems(
         item.postedAt,
         existingByUrl.get(item.url)?.postedAt,
         firstSeenAt,
+        position,
       ),
     };
     return { ...datedItem, contentHash: computeItemHash(datedItem) };

@@ -92,6 +92,75 @@ describe("syndication parser", () => {
     );
     expect(result.items[0]?.content).toContain("<p>First &amp; second</p>");
   });
+  describe("item dates", () => {
+    const rssDate = (dates: string) =>
+      parseSyndicationFeed(
+        `<rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:dcterms="http://purl.org/dc/terms/"><channel><title>Example</title><link>https://example.com</link><description>Feed</description><item><guid>post</guid><link>https://example.com/post</link>${dates}</item></channel></rss>`,
+        "https://example.com/rss",
+      ).items[0]?.publishedDate;
+
+    it.each([
+      "dc:date",
+      "atom:published",
+      "dcterms:issued",
+      "dcterms:created",
+      "atom:updated",
+      "dcterms:modified",
+    ])("reads an RSS item dated only by %s", (element) => {
+      expect(rssDate(`<${element}>2026-11-24T10:00:00Z</${element}>`)).toBe(
+        "2026-11-24T10:00:00Z",
+      );
+    });
+
+    it("prefers publication dates and keeps a readable date as stated", () => {
+      expect(
+        rssDate(
+          "<atom:updated>2026-11-25T10:00:00Z</atom:updated><pubDate>Mon, 24 Nov 2026 10:00:00 GMT</pubDate>",
+        ),
+      ).toBe("Mon, 24 Nov 2026 10:00:00 GMT");
+    });
+
+    it("passes over a stated date that does not read", () => {
+      expect(
+        rssDate(
+          "<pubDate>sometime last week</pubDate><atom:published>2026-11-24T10:00:00Z</atom:published>",
+        ),
+      ).toBe("2026-11-24T10:00:00Z");
+    });
+
+    it.each([
+      ["CET", "2026-11-24T09:00:00.000Z"],
+      ["CEST", "2026-11-24T08:00:00.000Z"],
+      ["BST", "2026-11-24T09:00:00.000Z"],
+      ["AEST", "2026-11-24T00:00:00.000Z"],
+    ])("reads the %s zone abbreviation", (zone, instant) => {
+      expect(
+        rssDate(`<pubDate>Mon, 24 Nov 2026 10:00:00 ${zone}</pubDate>`),
+      ).toBe(instant);
+    });
+
+    it.each(["IST", "XYZT"])(
+      "leaves a date in the ambiguous or unknown %s zone unread",
+      (zone) => {
+        const stated = `Mon, 24 Nov 2026 10:00:00 ${zone}`;
+        const date = rssDate(`<pubDate>${stated}</pubDate>`);
+        expect(date).toBe(stated);
+        expect(Number.isFinite(new Date(date!).getTime())).toBe(false);
+      },
+    );
+
+    it("reads an Atom entry dated only by dc:date", () => {
+      const result = parseSyndicationFeed(
+        `<feed xmlns="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/elements/1.1/"><id>site</id><title>Example</title><entry><id>post</id><link href="https://example.com/post"/><dc:date>2026-11-24T10:00:00Z</dc:date></entry></feed>`,
+        "https://example.com/atom",
+      );
+      expect(result.items[0]?.publishedDate).toBe("2026-11-24T10:00:00Z");
+    });
+
+    it("leaves an undated item undated", () => {
+      expect(rssDate("<dc:creator>Alice</dc:creator>")).toBe("");
+    });
+  });
   it.each([false, true])(
     "preserves composite thumbnail priority with RSS enclosure=%s",
     (enclosure) => {

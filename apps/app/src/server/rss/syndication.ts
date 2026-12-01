@@ -1,6 +1,7 @@
 import { parseFeed } from "feedsmith";
 import { decodeHTML } from "entities";
 import { httpUrl } from "@serial/feed-discovery";
+import { statedItemDate } from "./publishedDate";
 import type { Atom, DeepPartial } from "feedsmith/types";
 import type { FeedFetchMetadata, RSSContent } from "./types";
 
@@ -128,7 +129,11 @@ export function parseSyndicationFeed(
         author: (item.authors ?? item.source?.authors ?? feed.authors ?? [])
           .flatMap((author) => (author.name ? [author.name] : []))
           .join(", "),
-        publishedDate: item.published ?? item.updated ?? "",
+        publishedDate: statedItemDate(
+          item.published,
+          item.updated,
+          item.dc?.date,
+        ),
         updatedDate: item.updated,
         tags: (item.categories ?? []).flatMap((category) =>
           category.term ? [category.term] : [],
@@ -180,7 +185,7 @@ export function parseSyndicationFeed(
         author: (item.authors ?? feed.authors ?? [])
           .flatMap((author) => (author.name ? [author.name] : []))
           .join(", "),
-        publishedDate: item.date_published ?? item.date_modified ?? "",
+        publishedDate: statedItemDate(item.date_published, item.date_modified),
         updatedDate: item.date_modified,
         tags: item.tags ?? [],
         content,
@@ -232,8 +237,15 @@ export function parseSyndicationFeed(
         item.dc?.creators?.join(", ") ??
         ("authors" in item ? item.authors?.join(", ") : undefined) ??
         "",
-      publishedDate:
-        ("pubDate" in item ? item.pubDate : undefined) ?? item.dc?.date ?? "",
+      publishedDate: statedItemDate(
+        "pubDate" in item ? item.pubDate : undefined,
+        item.dc?.date,
+        item.atom?.published,
+        item.dcterms?.issued,
+        item.dcterms?.created,
+        item.atom?.updated,
+        item.dcterms?.modified,
+      ),
       tags:
         "categories" in item
           ? item.categories?.flatMap((category) =>
