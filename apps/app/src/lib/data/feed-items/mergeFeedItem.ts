@@ -53,46 +53,29 @@ function hasSameKnownRevision(
 }
 
 /**
- * Three cases by content revision. The server names a revision the client
- * has not seen: the incoming record replaces everything, so a stale body
- * cannot survive. Known and equal: the existing record stays and only user
- * state moves. Unknown on the server side: the incoming record wins field by
- * field, but a body already loaded is kept because list rows never carry
- * one. A body the server just sent is always the freshest, and the hash
- * rides along so the next revision is detectable.
+ * A matching known revision keeps the existing record and moves only user
+ * state. Otherwise the incoming record wins field by field, except for what
+ * `keepLoadedFeedBody` keeps of a loaded body; a revision the client has not
+ * seen keeps nothing, so a stale body cannot survive.
  */
 export function mergeFeedItem(
   existingItem: ApplicationFeedItem | undefined,
   incomingItem: IncomingFeedItem,
 ): ApplicationFeedItem {
   const normalizedIncomingItem = normalizeIncomingFeedItem(incomingItem);
+  const keptItem = keepLoadedFeedBody(existingItem, normalizedIncomingItem);
 
-  if (!existingItem || hasContentRevisionChanged(existingItem, incomingItem)) {
-    return applyPendingFeedItemOverrides(normalizedIncomingItem);
-  }
-
-  const body = hasReaderBodyContent(normalizedIncomingItem.body)
-    ? normalizedIncomingItem.body
-    : existingItem.body;
-  const contentHash =
-    normalizedIncomingItem.contentHash ?? existingItem.contentHash;
-
-  if (!hasSameKnownRevision(existingItem, incomingItem)) {
-    return applyPendingFeedItemOverrides({
-      ...normalizedIncomingItem,
-      body,
-      contentHash,
-    });
+  if (!existingItem || !hasSameKnownRevision(existingItem, incomingItem)) {
+    return applyPendingFeedItemOverrides(keptItem);
   }
 
   return applyPendingFeedItemOverrides(
     mergeItemMetadata(
       {
         ...existingItem,
-        body,
-        contentHash,
-        contentSnippet:
-          existingItem.contentSnippet || normalizedIncomingItem.contentSnippet,
+        body: keptItem.body,
+        contentHash: keptItem.contentHash,
+        contentSnippet: existingItem.contentSnippet || keptItem.contentSnippet,
       },
       normalizedIncomingItem,
     ),
@@ -100,26 +83,31 @@ export function mergeFeedItem(
 }
 
 /**
- * List rows never carry a body, so one already loaded stays in the live store
- * until the content revision moves, whatever the item's archive state or
- * content type. Offline eligibility decides only what is retained and
- * persisted, never what an open reader can still draw.
+ * Which body survives an update. List rows never carry a body, so one already
+ * loaded, including a known-empty one, stays with its snippet until the
+ * content revision moves, whatever the item's archive state or content type.
+ * A body the server just sent is the freshest. The known hash stays when a
+ * row names none, so a later row naming it again is not mistaken for a new
+ * revision. Offline eligibility decides only what is retained and persisted,
+ * never what an open reader can still draw.
  */
 export function keepLoadedFeedBody(
   previousItem: ApplicationFeedItem | undefined,
   nextItem: ApplicationFeedItem,
 ): ApplicationFeedItem {
-  if (
-    !previousItem ||
-    hasReaderBodyContent(nextItem.body) ||
-    !hasReaderBodyContent(previousItem.body) ||
-    hasContentRevisionChanged(previousItem, nextItem)
-  ) {
+  if (!previousItem || hasContentRevisionChanged(previousItem, nextItem)) {
     return nextItem;
+  }
+  const contentHash = nextItem.contentHash ?? previousItem.contentHash;
+  if (hasReaderBodyContent(nextItem.body) || !previousItem.body) {
+    return contentHash === nextItem.contentHash
+      ? nextItem
+      : { ...nextItem, contentHash };
   }
   return {
     ...nextItem,
     body: previousItem.body,
-    contentSnippet: nextItem.contentSnippet || previousItem.contentSnippet,
+    contentHash,
+    contentSnippet: previousItem.contentSnippet || nextItem.contentSnippet,
   };
 }

@@ -184,6 +184,19 @@ describe("mergeFeedItem", () => {
     expect(mergeFeedItem(existingItem, incomingItem).body).toBeNull();
   });
 
+  it("keeps the loaded snippet with a body kept across an unknown revision", () => {
+    const existingItem = makeItem({ contentHash: null });
+    const incomingItem = makeItem({
+      body: undefined,
+      contentHash: null,
+      contentSnippet: "Row snippet",
+    });
+
+    expect(mergeFeedItem(existingItem, incomingItem).contentSnippet).toBe(
+      "Original snippet",
+    );
+  });
+
   it("keeps a loaded body but takes the incoming record when no revision is known", () => {
     // Rows ingested before hashing and list payloads both lack a hash; the
     // body loaded by a direct open must survive the next list refresh, while
@@ -237,14 +250,37 @@ describe("keepLoadedFeedBody", () => {
     const listRow = makeItem({
       isWatched: true,
       body: null,
-      contentSnippet: "",
+      contentSnippet: "Row snippet",
     });
 
     const kept = keepLoadedFeedBody(loadedItem, listRow);
 
     expect(kept.body).toEqual(loadedItem.body);
+    // The snippet stays paired with the body it was loaded with.
     expect(kept.contentSnippet).toBe("Original snippet");
     expect(kept.isWatched).toBe(true);
+  });
+
+  it("keeps a known-empty body when a list row arrives without one", () => {
+    const loadedItem = makeItem({ body: htmlBody("") });
+    const listRow = makeItem({ body: null });
+
+    expect(keepLoadedFeedBody(loadedItem, listRow).body).toEqual(htmlBody(""));
+  });
+
+  it("keeps the known revision when a row names none", () => {
+    const loadedItem = makeItem();
+    const hashlessRow = makeItem({ body: null, contentHash: null });
+
+    const kept = keepLoadedFeedBody(loadedItem, hashlessRow);
+
+    expect(kept.body).toEqual(loadedItem.body);
+    expect(kept.contentHash).toBe("hash-1");
+    // A later row naming the original revision again keeps the body.
+    expect(
+      keepLoadedFeedBody(kept, makeItem({ body: null, contentHash: "hash-1" }))
+        .body,
+    ).toEqual(loadedItem.body);
   });
 
   it("keeps a loaded body for video items", () => {
