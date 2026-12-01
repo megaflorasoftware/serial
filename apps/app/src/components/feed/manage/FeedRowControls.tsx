@@ -12,11 +12,13 @@ export function FeedRowBadges({
   namesMap,
   variant,
   keyPrefix,
+  badgeClassName,
 }: {
   ids: number[];
   namesMap: Map<number, string>;
   variant: "outline" | "secondary";
   keyPrefix: string;
+  badgeClassName?: string;
 }) {
   if (ids.length === 0) return null;
 
@@ -26,7 +28,11 @@ export function FeedRowBadges({
         const name = namesMap.get(id);
         if (!name) return null;
         return (
-          <Badge key={`${keyPrefix}-${id}`} variant={variant}>
+          <Badge
+            key={`${keyPrefix}-${id}`}
+            variant={variant}
+            className={badgeClassName}
+          >
             {name}
           </Badge>
         );
