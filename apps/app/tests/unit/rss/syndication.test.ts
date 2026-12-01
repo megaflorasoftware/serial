@@ -157,6 +157,25 @@ describe("syndication parser", () => {
       expect(result.items[0]?.publishedDate).toBe("2026-11-24T10:00:00Z");
     });
 
+    it("reads a JSON Feed item's modified date when its published date does not read", () => {
+      const result = parseSyndicationFeed(
+        JSON.stringify({
+          version: "https://jsonfeed.org/version/1.1",
+          title: "Example",
+          items: [
+            {
+              id: "post",
+              url: "https://example.com/post",
+              date_published: "sometime last week",
+              date_modified: "2026-11-24T10:00:00Z",
+            },
+          ],
+        }),
+        "https://example.com/json",
+      );
+      expect(result.items[0]?.publishedDate).toBe("2026-11-24T10:00:00Z");
+    });
+
     it("leaves an undated item undated", () => {
       expect(rssDate("<dc:creator>Alice</dc:creator>")).toBe("");
     });
