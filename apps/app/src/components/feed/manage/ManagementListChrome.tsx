@@ -30,8 +30,9 @@ export function ManagementToolbar({
   return (
     <div
       className={cn(
-        // Row checkboxes sit at z-10 too; below `md` they must scroll under.
-        "bg-background sticky top-0 z-10 border-b transition-[border-color] max-md:z-20",
+        // Row checkboxes, switches and edit buttons sit at z-10 and come later
+        // in the page, so the bar needs a higher layer for them to scroll under.
+        "bg-background sticky top-0 z-20 border-b transition-[border-color]",
         isScrolled ? "border-border" : "border-transparent",
       )}
     >
@@ -87,7 +88,8 @@ export function ManagementBulkBar({
   return (
     <div
       className={cn(
-        "bg-background sticky bottom-0 z-10 border-t transition-[border-color]",
+        // Same layer as the toolbar, so row controls never show through it.
+        "bg-background sticky bottom-0 z-20 border-t transition-[border-color]",
         isAtBottom ? "border-transparent" : "border-border",
       )}
     >
