@@ -67,7 +67,11 @@ const vanillaNavigationSnapshotStore = createStore<NavigationSnapshotStore>()(
           do {
             refetchRequested = false;
             const fetchGeneration = requestGeneration;
-            set({ fetchStatus: "fetching" });
+            // A loaded snapshot stays loaded while it revalidates, so the
+            // sidebar keeps its rows instead of flashing back to skeletons.
+            if (get().fetchStatus !== "success") {
+              set({ fetchStatus: "fetching" });
+            }
             try {
               const snapshot =
                 await orpcRouterClient.initial.getNavigationSnapshot();
@@ -75,7 +79,10 @@ const vanillaNavigationSnapshotStore = createStore<NavigationSnapshotStore>()(
                 get().set(snapshot);
               }
             } catch (error) {
-              if (fetchGeneration === requestGeneration) {
+              if (
+                fetchGeneration === requestGeneration &&
+                get().fetchStatus === "fetching"
+              ) {
                 set({ fetchStatus: "idle" });
               }
               throw error;
