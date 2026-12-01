@@ -269,7 +269,7 @@ function CustomVideoPlayerContent(props: IResponsiveVideoProps) {
                   cover={props.orientation === "vertical"}
                 />
                 <VideoPlayToggle
-                  aria-label={
+                  label={
                     shouldShowLoadingSpinner ? "Video loading" : "Play video"
                   }
                   loading={shouldShowLoadingSpinner}

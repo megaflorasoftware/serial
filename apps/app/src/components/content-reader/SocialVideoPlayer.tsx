@@ -318,7 +318,7 @@ export function SocialVideoPlayer({
       {!video.gif && !failed && (
         <VideoPlayToggle
           data-social-post-video-toggle=""
-          aria-label={toggleLabel(loading, playing)}
+          label={toggleLabel(loading, playing)}
           loading={loading}
           faceVisible={!playing || loading}
           onClick={toggle}

@@ -88,6 +88,18 @@ function render(doc: ReaderDocument) {
   );
   return { container, unmount: () => act(() => root.unmount()) };
 }
+/** Selects the card as the article's current stop, as article navigation does. */
+function selectCard(container: HTMLElement | null) {
+  act(() =>
+    getDefaultStore().set(
+      articleSelectedElementAtom,
+      container?.querySelector<HTMLElement>("[data-social-post]") ?? null,
+    ),
+  );
+}
+function releaseKey(init: KeyboardEventInit) {
+  act(() => window.dispatchEvent(new KeyboardEvent("keyup", init)));
+}
 const links = (container: HTMLElement) =>
   [...container.querySelectorAll("a")].map((link) => [
     link.getAttribute("href"),
@@ -326,27 +338,84 @@ describe("social post cards", () => {
       ]),
     );
     const [own, quotedVideo] = container.querySelectorAll("video");
-    const pressMute = () =>
-      act(() =>
-        window.dispatchEvent(
-          new KeyboardEvent("keyup", { key: "m", code: "KeyM" }),
-        ),
-      );
 
-    pressMute();
+    releaseKey({ key: "m", code: "KeyM" });
     expect(own!.muted).toBe(false);
 
-    act(() =>
-      getDefaultStore().set(
-        articleSelectedElementAtom,
-        container.querySelector<HTMLElement>("[data-social-post]"),
-      ),
-    );
-    pressMute();
+    selectCard(container);
+    releaseKey({ key: "m", code: "KeyM" });
     expect(own!.muted).toBe(true);
     expect(quotedVideo!.muted).toBe(false);
 
-    act(() => getDefaultStore().set(articleSelectedElementAtom, null));
+    selectCard(null);
+    unmount();
+  });
+
+  it("starts a selected video on space and holds seek and speed keys until it has", () => {
+    const play = vi
+      .spyOn(HTMLMediaElement.prototype, "play")
+      .mockResolvedValue(undefined);
+    // The started controls' slider measures itself.
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe = vi.fn();
+        unobserve = vi.fn();
+        disconnect = vi.fn();
+      },
+    );
+    const { container, unmount } = render(
+      document([
+        {
+          kind: "socialPost",
+          source: null,
+          align: null,
+          post: { ...post, images: [], video: clip },
+        },
+      ]),
+    );
+    const player = container.querySelector<HTMLElement>(
+      "[data-social-post-video-player]",
+    )!;
+    selectCard(container);
+
+    releaseKey({ key: "5", code: "Digit5" });
+    releaseKey({ key: ">", code: "Period", shiftKey: true });
+    expect(player.getAttribute("data-social-post-video-state")).toBe("poster");
+    expect(play).not.toHaveBeenCalled();
+    expect(player.querySelector("video")!.playbackRate).toBe(1);
+
+    releaseKey({ key: " ", code: "Space" });
+    expect(play).toHaveBeenCalled();
+    expect(player.getAttribute("data-social-post-video-state")).toBe("paused");
+
+    selectCard(null);
+    unmount();
+    play.mockRestore();
+    vi.unstubAllGlobals();
+  });
+
+  it("leaves a gif-style video out of the shortcuts", () => {
+    const { container, unmount } = render(
+      document([
+        {
+          kind: "socialPost",
+          source: null,
+          align: null,
+          post: { ...post, images: [], video: { ...clip, gif: true } },
+        },
+      ]),
+    );
+    const player = container.querySelector<HTMLElement>(
+      "[data-social-post-video-player='gif']",
+    )!;
+    expect(player.hasAttribute("data-video-player")).toBe(false);
+    selectCard(container);
+
+    releaseKey({ key: "m", code: "KeyM" });
+    expect(player.querySelector("video")!.muted).toBe(true);
+
+    selectCard(null);
     unmount();
   });
 });

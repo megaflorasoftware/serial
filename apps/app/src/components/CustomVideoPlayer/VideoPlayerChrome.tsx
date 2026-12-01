@@ -59,12 +59,14 @@ export function VideoPoster({
 
 /** The button over the whole player: play or pause, with a spinner while it loads. */
 export function VideoPlayToggle({
+  label,
   loading,
   faceVisible,
   isInactive = false,
   className,
   ...props
-}: ComponentProps<"button"> & {
+}: Omit<ComponentProps<"button">, "aria-label"> & {
+  label: string;
   loading: boolean;
   faceVisible: boolean;
   isInactive?: boolean;
@@ -78,6 +80,7 @@ export function VideoPlayToggle({
         className,
       )}
       {...props}
+      aria-label={label}
     >
       <span
         className={clsx(

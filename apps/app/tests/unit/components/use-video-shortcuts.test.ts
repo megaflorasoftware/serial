@@ -41,9 +41,10 @@ function actions(
 function mountVideoShortcuts(
   player: VideoShortcutActions,
   articlePlayerRef?: RefObject<HTMLElement | null>,
+  disabled = false,
 ) {
   function VideoShortcutHarness() {
-    useVideoShortcuts(player, { articlePlayerRef });
+    useVideoShortcuts(player, { articlePlayerRef, disabled });
     return null;
   }
 
@@ -190,5 +191,48 @@ describe("useVideoShortcuts", () => {
     releaseKey({ key: "m", code: "KeyM" });
     expect(first.toggleMute).toHaveBeenCalledTimes(1);
     expect(second.toggleMute).not.toHaveBeenCalled();
+  });
+
+  it("keeps the speed within the rail", () => {
+    const fastest = actions({ speed: 2 });
+    mountVideoShortcuts(fastest);
+    releaseKey({ key: ">", code: "Period", shiftKey: true });
+    expect(fastest.changeSpeed).not.toHaveBeenCalled();
+
+    const slowest = actions({ speed: 0.5 });
+    mountVideoShortcuts(slowest);
+    releaseKey({ key: "<", code: "Comma", shiftKey: true });
+    expect(slowest.changeSpeed).not.toHaveBeenCalled();
+  });
+
+  it("toggles windowed fullscreen on backtick", () => {
+    const player = actions();
+    mountVideoShortcuts(player);
+    releaseKey({ key: "`", code: "Backquote" });
+
+    expect(player.toggleWindowedFullscreen).toHaveBeenCalledTimes(1);
+  });
+
+  it("does nothing while disabled", () => {
+    const player = actions();
+    mountVideoShortcuts(player, undefined, true);
+    releaseKey({ key: "m", code: "KeyM" });
+    releaseKey({ key: " ", code: "Space" });
+
+    expect(player.toggleMute).not.toHaveBeenCalled();
+    expect(player.togglePlayback).not.toHaveBeenCalled();
+  });
+
+  it("stops acting once the selection moves to another stop", () => {
+    const stop = document.createElement("div");
+    const other = document.createElement("div");
+    document.body.append(stop, other);
+    const player = actions();
+    mountVideoShortcuts(player, playerIn(stop));
+
+    select(other);
+    releaseKey({ key: "m", code: "KeyM" });
+
+    expect(player.toggleMute).not.toHaveBeenCalled();
   });
 });
