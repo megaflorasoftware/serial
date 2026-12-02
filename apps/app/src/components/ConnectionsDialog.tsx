@@ -7,6 +7,14 @@ import {
   InstapaperConnectionPane,
 } from "./connections/InstapaperConnection";
 import { ControlledResponsiveDialog } from "./ui/responsive-dropdown";
+// PROTOTYPE: storage location mockups, remove before merging.
+import {
+  StorageLocationPrototypePane,
+  StoragePrototypeSwitcher,
+  closePrototypeSubview,
+  prototypeSubviewHeading,
+  useStoragePrototype,
+} from "./connections/prototype/StorageLocationPrototype";
 import type { ConnectionsPane } from "~/components/feed/dialogStore";
 import { useDialogStore } from "~/components/feed/dialogStore";
 
@@ -52,20 +60,37 @@ export function ConnectionsDialog() {
   const setView = (pane: ConnectionsPane) => {
     launchDialog("connections", { connectionsPane: pane });
   };
+  // PROTOTYPE: storage location mockups, remove before merging.
+  const prototype = useStoragePrototype();
+  const subview = prototype.active ? prototypeSubviewHeading(prototype) : null;
 
   return (
-    <ControlledResponsiveDialog
+    <>
+      <StoragePrototypeSwitcher />
+      <ControlledResponsiveDialog
       open={dialog === "connections"}
       onOpenChange={onDialogOpenChange}
-      title={VIEW_TITLES[view]}
-      description={VIEW_DESCRIPTIONS[view]}
-      onBack={view !== "list" ? () => setView("list") : undefined}
+      title={subview?.title ?? VIEW_TITLES[view]}
+      description={subview?.description ?? VIEW_DESCRIPTIONS[view]}
+      onBack={
+        subview
+          ? closePrototypeSubview
+          : view !== "list"
+            ? () => setView("list")
+            : undefined
+      }
     >
       {view === "list" && <ConnectionsList onSelectService={setView} />}
       {view === "instapaper" && (
         <InstapaperConnectionPane onConnected={() => setView("list")} />
       )}
-      {view === "atproto" && <AtprotoConnectionPane />}
+      {view === "atproto" &&
+        (prototype.active ? (
+          <StorageLocationPrototypePane />
+        ) : (
+          <AtprotoConnectionPane />
+        ))}
     </ControlledResponsiveDialog>
+    </>
   );
 }
