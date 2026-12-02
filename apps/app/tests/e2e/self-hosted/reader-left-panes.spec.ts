@@ -111,7 +111,7 @@ test.describe("reader left panes", () => {
     );
   }
 
-  test("orders the header Home, Settings, Appearance and Copy URL, Open", async ({
+  test("orders the header Home, Appearance, Settings and Copy URL, Open", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -123,8 +123,8 @@ test.describe("reader left panes", () => {
       .getByRole("button");
     await expect(leftButtons).toHaveCount(3);
     await expect(leftButtons.nth(0)).toHaveAccessibleName("Home");
-    await expect(leftButtons.nth(1)).toHaveAccessibleName("Settings");
-    await expect(leftButtons.nth(2)).toHaveAccessibleName("Appearance");
+    await expect(leftButtons.nth(1)).toHaveAccessibleName("Appearance");
+    await expect(leftButtons.nth(2)).toHaveAccessibleName("Settings");
     const rightButtons = header(page)
       .locator("> span")
       .last()
