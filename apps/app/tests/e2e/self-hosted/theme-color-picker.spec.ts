@@ -135,13 +135,19 @@ test.describe("theme color picker", () => {
     const entered = [...leftSoFar, { theme: "dark", hsl: [220, 40, 30] }];
     await expect.poll(() => saves).toEqual(entered);
 
-    // An emptied field leaves the page alone and keeps its number.
+    // An emptied field leaves the page alone.
     await hue.fill("");
     await page.waitForTimeout(200);
     expect(await themeColor(page, "dark")).toEqual([220, 40, 30]);
-    expect(saves).toEqual(entered);
+
+    // Left empty, it takes back its number, even after a digit was previewed.
+    await hue.fill("9");
+    await expect.poll(() => themeColor(page, "dark")).toEqual([9, 40, 30]);
+    await hue.fill("");
     await hue.blur();
     await expect(hue).toHaveValue("220");
+    await expect.poll(() => themeColor(page, "dark")).toEqual([220, 40, 30]);
+    expect(saves).toEqual(entered);
 
     expect(await themeColor(page, "dark")).toEqual([220, 40, 30]);
     expect(await themeColor(page, "light")).toEqual([60, 10, 100]);

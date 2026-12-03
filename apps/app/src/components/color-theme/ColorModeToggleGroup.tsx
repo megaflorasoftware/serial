@@ -4,6 +4,7 @@ import { LaptopIcon, MoonIcon, SunIcon } from "lucide-react";
 import { useTheme } from "next-themes";
 import { ToggleGroup, ToggleGroupItem } from "../ui/toggle-group";
 import type { ThemeMode } from "~/lib/constants/theme-colors";
+import { cn } from "~/lib/utils";
 
 /** The Theme Color saved for `mode`, read from the page so it follows every repaint. */
 const modeColor = (mode: ThemeMode) =>
@@ -51,7 +52,7 @@ export function ColorModeToggleGroup({
       {MODES.map(({ value, label, Icon, color }) => (
         <ToggleGroupItem
           key={value}
-          className="w-full gap-2"
+          className={cn("w-full", showColors && "gap-2")}
           value={value}
           aria-label={label}
         >

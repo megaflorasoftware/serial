@@ -145,11 +145,17 @@ function ChannelField({
   onPreview: (value: number) => void;
   onCommit: (value: number) => void;
 }) {
-  const [typed, setTyped] = useState<string | null>(null);
+  // `from` is the number the field held when typing began.
+  const [typing, setTyping] = useState<{ text: string; from: number } | null>(
+    null,
+  );
   const save = () => {
-    if (typed === null) return;
-    setTyped(null);
-    onCommit(typedNumber(typed) ?? value);
+    if (typing === null) return;
+    setTyping(null);
+    const number = typedNumber(typing.text);
+    // Left empty: put back what was there, undoing any digits previewed on the way.
+    if (number === undefined) onPreview(typing.from);
+    else onCommit(number);
   };
 
   return (
@@ -158,11 +164,12 @@ function ChannelField({
       <Input
         className="h-8 px-2 font-sans"
         type="number"
-        value={typed ?? value}
+        value={typing?.text ?? value}
         disabled={disabled}
         onChange={(event) => {
-          setTyped(event.target.value);
-          const number = typedNumber(event.target.value);
+          const text = event.target.value;
+          setTyping({ text, from: typing?.from ?? value });
+          const number = typedNumber(text);
           if (number !== undefined) onPreview(number);
         }}
         onBlur={save}
