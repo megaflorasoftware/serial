@@ -5,7 +5,7 @@ import { ThemeColorPicker } from "./ThemeColorPicker";
 export function DesignTab() {
   return (
     <>
-      <ColorModeToggleGroup />
+      <ColorModeToggleGroup showColors />
       <div className="h-4" />
       <ThemeColorPicker />
       <div className="h-6" />

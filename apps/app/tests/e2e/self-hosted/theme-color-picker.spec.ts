@@ -3,7 +3,7 @@ import { signUp, waitForReactHydration } from "../fixtures/auth";
 import { SELF_HOSTED_TURSO_PORT } from "../fixtures/ports";
 import { cleanupUser, generateTestEmail } from "../fixtures/seed-db";
 import { openSidebar } from "../fixtures/sidebar";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 const themeColor = (page: Page, mode: "light" | "dark") =>
   page.evaluate((prefix) => {
@@ -145,6 +145,15 @@ test.describe("theme color picker", () => {
 
     expect(await themeColor(page, "dark")).toEqual([220, 40, 30]);
     expect(await themeColor(page, "light")).toEqual([60, 10, 100]);
+
+    // Each mode's button carries its own color: dark's is the page's now.
+    const backgroundOf = (locator: Locator) =>
+      locator.evaluate((node) => getComputedStyle(node).backgroundColor);
+    const modeColor = (name: string) =>
+      backgroundOf(page.getByRole("radio", { name }).locator("span"));
+    const pageColor = await backgroundOf(page.getByRole("menu"));
+    expect(await modeColor("Toggle dark mode")).toBe(pageColor);
+    expect(await modeColor("Toggle light mode")).not.toBe(pageColor);
     await expect(colorField(page)).toHaveAttribute(
       "aria-valuetext",
       "Hue 220, saturation 40%",
