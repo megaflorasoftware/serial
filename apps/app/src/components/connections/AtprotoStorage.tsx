@@ -23,6 +23,7 @@ import { Label } from "~/components/ui/label";
 import {
   ATPROTO_PRIVATE_SPACE_UNSUPPORTED_NOTICE,
   ATPROTO_PUBLIC_COPIES_NOTICE,
+  ATPROTO_STORAGE_ACTIVITY,
   ATPROTO_STORAGE_LOCATION_COPY,
   ATPROTO_STORAGE_LOCATIONS,
   ATPROTO_STORAGE_PAUSE_NOTICES,
@@ -142,21 +143,32 @@ function StoragePausedBanner({
  */
 export function AtprotoStorageRow({
   storage,
+  syncEnabled,
   disabled,
   onOpen,
 }: {
   storage: AtprotoStorageStatus;
+  /** A sync method other than None is saved. */
+  syncEnabled: boolean;
   disabled: boolean;
   onOpen: () => void;
 }) {
   const { subscriptionCount } = useAtprotoStorageOverview(storage);
   // A move in progress holds the location until it finishes.
   const locked = disabled || storage.moving;
-  const statusText = storage.moving
-    ? "Moving…"
-    : subscriptionCount === null
+  // Sync that waits for the private space is still what the row is doing.
+  // The banner beneath says why it waits.
+  const syncWaiting = syncEnabled && storage.paused === "private";
+  const activity = storage.moving
+    ? ATPROTO_STORAGE_ACTIVITY.moving
+    : syncWaiting
+      ? ATPROTO_STORAGE_ACTIVITY.syncing
+      : null;
+  const statusText =
+    activity ??
+    (subscriptionCount === null
       ? " "
-      : subscriptionCountLabel(subscriptionCount);
+      : subscriptionCountLabel(subscriptionCount));
 
   return (
     <div className="grid gap-2">

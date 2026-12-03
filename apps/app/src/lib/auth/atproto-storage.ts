@@ -124,13 +124,16 @@ export const ATPROTO_STORAGE_LOCATION_COPY: Record<
 export const ATPROTO_PRIVATE_SPACE_UNSUPPORTED_NOTICE =
   "Your PDS doesn't support private spaces yet.";
 
-/** What the banner says, by the side of the storage the grant cannot reach. */
+/**
+ * What the banner says, by the side of the storage the grant cannot reach.
+ * It gives the reason only: the row above it already says what is waiting.
+ */
 export const ATPROTO_STORAGE_PAUSE_NOTICES: Record<
   AtprotoStorageLocation,
   string
 > = {
-  private: "Sync paused. Serial can't reach your private space.",
-  public: "Move paused. Serial can't write to your public repository.",
+  private: "Serial can't reach your private space.",
+  public: "Serial can't write to your public repository.",
 };
 
 /** What the permission request is for, by where the data is going. */
@@ -147,6 +150,12 @@ export const ATPROTO_STORAGE_PERMISSIONS_NOTICES: Record<
 /** Shown under Move existing data when the data leaves the public repository. */
 export const ATPROTO_PUBLIC_COPIES_NOTICE =
   "Other services may already have a copy of what was public.";
+
+/** What the row says is under way, in place of the subscription count. */
+export const ATPROTO_STORAGE_ACTIVITY = {
+  moving: "Moving...",
+  syncing: "Syncing...",
+} as const;
 
 /** "42 subscriptions", or wording that needs no count when none is known. */
 export function subscriptionCountLabel(count: number | null | undefined) {

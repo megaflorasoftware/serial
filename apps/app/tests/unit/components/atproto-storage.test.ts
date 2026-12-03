@@ -85,14 +85,14 @@ const storage: {
   hasPublicWriteScope: true,
   hasPrivateScope: true,
 };
-function connected(overrides: Partial<typeof storage> = {}) {
+function connected(overrides: Partial<typeof storage> = {}, method = "none") {
   connectionStatus.mockResolvedValue({
     isConnected: true,
     needsReconnect: false,
     isConfigured: true,
     handle: "alice.example",
     hasWriteScope: true,
-    syncPreferences: { method: "none", importAsInactive: false },
+    syncPreferences: { method, importAsInactive: false },
     storage: { ...storage, ...overrides },
   });
 }
@@ -165,7 +165,7 @@ it("shows where the data is and how much, and opens its own steps", async () => 
 
 it("locks the row while the data is still moving", async () => {
   connected({ location: "private", moving: true });
-  const container = await renderPane("Moving…");
+  const container = await renderPane("Moving...");
   expect(buttonNamed(container, "Private space").disabled).toBe(true);
 });
 
@@ -179,11 +179,26 @@ it("pauses behind a banner whose one action asks for the permission again", asyn
     saved: false,
     consentUrl: "#consent",
   });
-  const container = await renderPane("Sync paused");
+  const container = await renderPane("Serial can't reach your private space.");
+  // Sync is off here, so the row has nothing under way to name.
+  expect(container.textContent).not.toContain("Syncing...");
   await act(async () => {
     buttonNamed(container, "Restore access").click();
     await vi.waitFor(() => expect(window.location.hash).toBe("#consent"));
   });
+});
+
+it("names waiting sync on the row and leaves the reason to the banner", async () => {
+  connected(
+    { location: "private", paused: "private", hasPrivateScope: false },
+    "bidirectional",
+  );
+  const container = await renderPane("Syncing...");
+  expect(container.textContent).toContain(
+    "Serial can't reach your private space.",
+  );
+  // Unlike a move, waiting sync does not hold the location.
+  expect(buttonNamed(container, "Private space").disabled).toBe(false);
 });
 
 it("says which side a stalled move is waiting for, and keeps the row locked", async () => {
@@ -193,8 +208,12 @@ it("says which side a stalled move is waiting for, and keeps the row locked", as
     paused: "public",
     hasPublicWriteScope: false,
   });
-  const container = await renderPane("Move paused");
-  expect(container.textContent).not.toContain("Sync paused");
+  const container = await renderPane(
+    "Serial can't write to your public repository.",
+  );
+  // The row says what is waiting and the banner says why, once each.
+  expect(container.textContent).toContain("Moving...");
+  expect(container.textContent).not.toContain("paused");
   expect(buttonNamed(container, "Private space").disabled).toBe(true);
   expect(buttonNamed(container, "Restore access").disabled).toBe(false);
 });

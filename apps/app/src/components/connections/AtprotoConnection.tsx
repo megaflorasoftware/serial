@@ -255,6 +255,7 @@ export function ConnectedAtmospherePane({
         storage={
           <AtprotoStorageRow
             storage={status.storage}
+            syncEnabled={status.syncPreferences.method !== "none"}
             disabled={unavailable}
             onOpen={onOpenStorage}
           />
