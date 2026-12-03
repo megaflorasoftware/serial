@@ -27,7 +27,6 @@ import {
   ATPROTO_STORAGE_LOCATION_COPY,
   ATPROTO_STORAGE_LOCATIONS,
   ATPROTO_STORAGE_PAUSE_NOTICES,
-  ATPROTO_STORAGE_PERMISSIONS_NOTICES,
   otherStorageLocation,
   storageMoveWritesPublicly,
   subscriptionCountLabel,
@@ -344,6 +343,12 @@ const EXISTING_DATA_VERBS = {
   },
 };
 
+/** The action says so itself when pressing it requests a permission first. */
+const CHANGE_LABELS = {
+  change: "Change location",
+  consent: "Update Permissions and Change Location",
+};
+
 /**
  * Step 2: what happens to the data already saved. Composed like the plan
  * switch confirmation: where the data is going, the choice, then the action.
@@ -409,11 +414,6 @@ export function AtprotoStorageDataStep({
         options={options}
         orientation="vertical"
       />
-      {needsConsent && (
-        <p className="text-muted-foreground text-sm">
-          {ATPROTO_STORAGE_PERMISSIONS_NOTICES[target]}
-        </p>
-      )}
       <Button
         type="button"
         className="w-full"
@@ -423,7 +423,7 @@ export function AtprotoStorageDataStep({
         {busy ? (
           <Loader2Icon className="animate-spin" size={16} />
         ) : (
-          "Change location"
+          CHANGE_LABELS[needsConsent ? "consent" : "change"]
         )}
       </Button>
     </div>

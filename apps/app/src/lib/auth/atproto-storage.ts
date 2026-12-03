@@ -136,17 +136,6 @@ export const ATPROTO_STORAGE_PAUSE_NOTICES: Record<
   public: "Serial can't write to your public repository.",
 };
 
-/** What the permission request is for, by where the data is going. */
-export const ATPROTO_STORAGE_PERMISSIONS_NOTICES: Record<
-  AtprotoStorageLocation,
-  string
-> = {
-  public:
-    "In order to save to your public repository, we need additional permissions.",
-  private:
-    "In order to save to a private space on your PDS, we need additional permissions.",
-};
-
 /** Shown under Move existing data when the data leaves the public repository. */
 export const ATPROTO_PUBLIC_COPIES_NOTICE =
   "Other services may already have a copy of what was public.";

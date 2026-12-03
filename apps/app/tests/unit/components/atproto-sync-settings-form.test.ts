@@ -7,7 +7,6 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { OnboardingSyncSlide } from "~/components/onboarding/OnboardingSyncSlide";
 import { AtprotoConnectionPane } from "~/components/connections/AtprotoConnection";
-import { ATPROTO_PERMISSIONS_NOTICE } from "~/components/connections/AtprotoSyncSettingsForm";
 
 const {
   saveSettings,
@@ -211,9 +210,7 @@ it("enables Save for a saved write method whose grant lost write, and saves it a
     syncPreferences: saved,
   });
   const granted = await renderPane();
-  expect(granted.container.textContent).not.toContain(
-    ATPROTO_PERMISSIONS_NOTICE,
-  );
+  expect(granted.save.textContent).toBe("Save");
   expect(granted.save.disabled).toBe(true);
 
   connectionStatus.mockResolvedValue({
@@ -222,7 +219,8 @@ it("enables Save for a saved write method whose grant lost write, and saves it a
   });
   saveSettings.mockResolvedValue({ saved: false, consentUrl: "#consent" });
   const { container, save } = await renderPane();
-  expect(container.textContent).toContain(ATPROTO_PERMISSIONS_NOTICE);
+  // Pressing the button is where the permission is requested, so it says so.
+  expect(save.textContent).toBe("Update Permissions and Save");
   expect(save.disabled).toBe(false);
   await act(async () => {
     submit(container);

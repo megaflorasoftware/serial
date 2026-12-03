@@ -29,6 +29,8 @@ async function privateSubscriptions(did: string) {
   });
   return privateRecords;
 }
+/** The action when pressing it sends the user to consent first. */
+const CONSENT_CHANGE = "Update Permissions and Change Location";
 const storageRow = (page: Page, location: string) =>
   page.getByRole("button", { name: new RegExp(`^${location}`) });
 /** The location has changed and every record has arrived. */
@@ -65,11 +67,9 @@ test("moves subscriptions into a private space after consent, and back with a co
       "2 subscriptions move to your private space and leave your public repository.",
     ),
   ).toBeVisible();
-  // The identity-only grant covers neither the space nor the public deletes.
-  await expect(page.getByText(/we need additional permissions/)).toBeVisible();
-  await page
-    .getByRole("button", { name: "Change location", exact: true })
-    .click();
+  // The identity-only grant covers neither the space nor the public deletes,
+  // and the button that asks for them says so.
+  await page.getByRole("button", { name: CONSENT_CHANGE, exact: true }).click();
   // Nothing changes until consent comes back.
   await expect(
     page.getByRole("heading", { name: "Authorize Serial" }),
@@ -96,9 +96,6 @@ test("moves subscriptions into a private space after consent, and back with a co
   await page
     .getByRole("radio", { name: /Keep a copy in your private space/ })
     .click();
-  await expect(
-    page.getByText(/we need additional permissions/),
-  ).not.toBeVisible();
   await page
     .getByRole("button", { name: "Change location", exact: true })
     .click();
@@ -118,9 +115,7 @@ test("leaves everything in place when consent is denied", async ({ page }) => {
   await storageRow(page, "Public repository").click();
   await storageRow(page, "Private space").click();
   await page.getByRole("button", { name: "Continue", exact: true }).click();
-  await page
-    .getByRole("button", { name: "Change location", exact: true })
-    .click();
+  await page.getByRole("button", { name: CONSENT_CHANGE, exact: true }).click();
   await page.getByRole("link", { name: "Deny", exact: true }).click();
   await expect(storageRow(page, "Public repository")).toBeVisible();
   expect(await connection(did)).toMatchObject({
@@ -159,9 +154,7 @@ test("disables Private space once the PDS returns a grant without it", async ({
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   // The earlier check passed; the permission request is the real test.
   await pdsControl({ operation: "disable-spaces", repo: did });
-  await page
-    .getByRole("button", { name: "Change location", exact: true })
-    .click();
+  await page.getByRole("button", { name: CONSENT_CHANGE, exact: true }).click();
   await page.getByRole("link", { name: "Approve", exact: true }).click();
   await expect(storageRow(page, "Private space")).toBeDisabled();
   await expect(storageRow(page, "Private space")).toContainText(

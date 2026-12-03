@@ -56,7 +56,9 @@ test("real linking and consent denial preserve settings; approval persists the b
   expect(beforeConsent?.session).not.toContain("access_token");
   await openAtmosphere(page);
   await page.getByRole("radio", { name: "Bidirectional", exact: true }).click();
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Update Permissions and Save", exact: true })
+    .click();
   await page.getByRole("link", { name: "Deny", exact: true }).click();
   await expect
     .poll(async () => (await connection(did))?.scopes)
@@ -68,7 +70,9 @@ test("real linking and consent denial preserve settings; approval persists the b
   });
   await openAtmosphere(page);
   await page.getByRole("radio", { name: "Bidirectional", exact: true }).click();
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Update Permissions and Save", exact: true })
+    .click();
   await page.getByRole("link", { name: "Approve", exact: true }).click();
   await expect
     .poll(async () => (await connection(did))?.scopes)
@@ -104,8 +108,15 @@ for (const method of [
     // None is the initial method. Change its independent preference to exercise Save.
     if (method === "None")
       await page.getByRole("radio", { name: "Inactive", exact: true }).click();
-    await page.getByRole("button", { name: "Save", exact: true }).click();
-    if (method === "Export to Atmosphere" || method === "Bidirectional") {
+    const needsConsent =
+      method === "Export to Atmosphere" || method === "Bidirectional";
+    await page
+      .getByRole("button", {
+        name: needsConsent ? "Update Permissions and Save" : "Save",
+        exact: true,
+      })
+      .click();
+    if (needsConsent) {
       await page.getByRole("link", { name: "Approve", exact: true }).click();
       await expect
         .poll(async () => (await connection(did))?.exportSubscriptions)
@@ -267,7 +278,9 @@ test("onboarding resumes after real consent denial and completes after approval"
   });
   await expect(syncHeading).toBeVisible();
   await page.getByRole("radio", { name: "Bidirectional", exact: true }).click();
-  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Update Permissions and Next", exact: true })
+    .click();
   await page.getByRole("link", { name: "Deny", exact: true }).click();
   await expect(syncHeading).toBeVisible();
   expect(await readPublicationUser(userId)).toMatchObject({
@@ -281,7 +294,9 @@ test("onboarding resumes after real consent denial and completes after approval"
     exportSubscriptions: false,
   });
   await page.getByRole("radio", { name: "Bidirectional", exact: true }).click();
-  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Update Permissions and Next", exact: true })
+    .click();
   await page.getByRole("link", { name: "Approve", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "That's it!", exact: true }),

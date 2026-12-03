@@ -19,8 +19,14 @@ import {
 import { orpc } from "~/lib/orpc";
 import { refreshPublicationSyncProgress } from "~/lib/data/publication-sync";
 
-export const ATPROTO_PERMISSIONS_NOTICE =
-  "In order to save Serial subscriptions to your PDS, we need additional permissions.";
+/**
+ * What the submit button says. Pressing it is where a missing permission is
+ * requested, so the button says so itself when one is needed.
+ */
+const SUBMIT_LABELS = {
+  settings: { save: "Save", consent: "Update Permissions and Save" },
+  onboarding: { save: "Next", consent: "Update Permissions and Next" },
+};
 
 /** The pane shares this operation state across Save and account actions. */
 export function useAtprotoSyncSettingsSave(onSaved?: () => void) {
@@ -98,6 +104,7 @@ export function AtprotoSyncSettingsForm({
   // A saved write method whose grant lost write saves again unchanged:
   // consent restores the grant.
   const submittable = onboarding || dirty || needsConsent;
+  const submitLabels = SUBMIT_LABELS[onboarding ? "onboarding" : "settings"];
 
   return (
     // This client-only settings form submits through the shared oRPC mutation.
@@ -133,11 +140,6 @@ export function AtprotoSyncSettingsForm({
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
-        {needsConsent && (
-          <p className="text-muted-foreground text-sm">
-            {ATPROTO_PERMISSIONS_NOTICE}
-          </p>
-        )}
       </div>
       {storage}
       <div className="grid gap-2">
@@ -166,10 +168,8 @@ export function AtprotoSyncSettingsForm({
       <Button type="submit" disabled={disabled || saving || !submittable}>
         {saving ? (
           <Loader2Icon className="animate-spin" size={16} />
-        ) : onboarding ? (
-          "Next"
         ) : (
-          "Save"
+          submitLabels[needsConsent ? "consent" : "save"]
         )}
       </Button>
     </form>

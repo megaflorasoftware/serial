@@ -268,7 +268,9 @@ it("moves existing data by default and reports the change", async () => {
   expect(container.textContent).toContain(
     "Other services may already have a copy of what was public.",
   );
-  expect(container.textContent).not.toContain("additional permissions");
+  expect(buttonNamed(container, "Change location").textContent).toBe(
+    "Change location",
+  );
   await act(async () => {
     buttonNamed(container, "Change location").click();
     await vi.waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1));
@@ -290,11 +292,8 @@ it("asks the same question on the way back, and says when consent is needed", as
     "Keep a copy in your private space",
   );
   expect(container.textContent).not.toContain("may already have a copy");
-  expect(container.textContent).toContain(
-    "In order to save to your public repository, we need additional permissions.",
-  );
   await act(async () => {
-    buttonNamed(container, "Change location").click();
+    buttonNamed(container, "Update Permissions and Change Location").click();
     await vi.waitFor(() => expect(window.location.hash).toBe("#consent"));
   });
   // Nothing changed yet: the consent screen is the confirmation.
