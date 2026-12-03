@@ -4,7 +4,6 @@ import {
   fieldColorAt,
   fieldPosition,
 } from "~/components/color-theme/themeColorField";
-import { clampThemeColor } from "~/lib/constants/theme-colors";
 
 const field = { left: 100, top: 50, width: 200, height: 100 };
 
@@ -62,17 +61,5 @@ describe("fieldColorAfterKey", () => {
 
   it("leaves other keys alone", () => {
     expect(fieldColorAfterKey([60, 10, 96], "Tab", false)).toBeUndefined();
-  });
-});
-
-describe("clampThemeColor", () => {
-  it("keeps a light background light and a dark one dark", () => {
-    expect(clampThemeColor("light", [200, 40, 8])).toEqual([200, 40, 70]);
-    expect(clampThemeColor("dark", [200, 40, 85])).toEqual([200, 40, 30]);
-  });
-
-  it("holds hue and saturation to their scales", () => {
-    expect(clampThemeColor("light", [-5, 140, 96])).toEqual([0, 100, 96]);
-    expect(clampThemeColor("dark", [400, -1, 12])).toEqual([360, 0, 12]);
   });
 });

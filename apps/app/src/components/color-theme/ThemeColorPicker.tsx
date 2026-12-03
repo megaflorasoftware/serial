@@ -58,6 +58,7 @@ function ColorField({
       className="border-border focus-visible:ring-ring relative h-24 cursor-crosshair touch-none rounded-md border focus-visible:ring-1 focus-visible:outline-hidden aria-disabled:pointer-events-none aria-disabled:opacity-50"
       style={{ background: fieldBackground(mode) }}
       onPointerDown={(event) => {
+        if (event.button !== 0) return;
         event.currentTarget.setPointerCapture(event.pointerId);
         onPreview(colorAt(event));
       }}
@@ -67,8 +68,12 @@ function ColorField({
       onPointerUp={(event) => {
         if (isDragging(event)) onCommit(colorAt(event));
       }}
-      onPointerCancel={() => onCommit(color)}
+      onPointerCancel={(event) => {
+        if (isDragging(event)) onCommit(color);
+      }}
       onKeyDown={(event) => {
+        // Focus outlasts going offline, so the keys need their own check.
+        if (disabled) return;
         const moved = fieldColorAfterKey(color, event.key, event.shiftKey);
         if (!moved) return;
         event.preventDefault();

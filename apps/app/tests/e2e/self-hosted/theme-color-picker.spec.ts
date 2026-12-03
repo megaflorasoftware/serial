@@ -15,6 +15,15 @@ const themeColor = (page: Page, mode: "light" | "dark") =>
 
 const colorField = (page: Page) => page.getByRole("slider", { name: "Color" });
 
+/** Resolves once the server has stored exactly `hsl`. */
+const savedColor = (page: Page, hsl: number[]) =>
+  page.waitForResponse(
+    (response) =>
+      response.url().includes("/api/rpc/userConfig/setThemeHSL") &&
+      response.ok() &&
+      String(response.request().postDataJSON().json.hsl) === String(hsl),
+  );
+
 async function openAppearance(page: Page) {
   await openSidebar(page);
   const appearance = page.getByRole("button", { name: "Appearance" }).first();
@@ -67,25 +76,27 @@ test.describe("theme color picker", () => {
     expect(saves).toEqual([]);
 
     // Past the field's edges the color holds at the edge.
+    const released = savedColor(page, [360, 100, 100]);
     await page.mouse.move(field.x + field.width + 80, field.y - 80);
     await page.mouse.up();
-    await expect
-      .poll(() => saves)
-      .toEqual([{ theme: "light", hsl: [360, 100, 100] }]);
+    await released;
+    expect(saves).toEqual([{ theme: "light", hsl: [360, 100, 100] }]);
     await expect(colorField(page)).toHaveAttribute(
       "aria-valuetext",
       "Hue 360, saturation 100%",
     );
 
-    const saved = page.waitForResponse(
-      (response) => response.url().includes("setThemeHSL") && response.ok(),
-    );
-    await page.getByRole("slider", { name: "Brightness" }).focus();
-    await page.keyboard.press("ArrowLeft");
-    await saved;
+    const stepped = savedColor(page, [359, 100, 100]);
+    await colorField(page).press("ArrowLeft");
+    await stepped;
+
+    const dimmed = savedColor(page, [359, 100, 99]);
+    await page.getByRole("slider", { name: "Brightness" }).press("ArrowLeft");
+    await dimmed;
+    expect(saves).toHaveLength(3);
 
     await page.reload();
-    await expect.poll(() => themeColor(page, "light")).toEqual([360, 100, 99]);
+    await expect.poll(() => themeColor(page, "light")).toEqual([359, 100, 99]);
     expect(await themeColor(page, "dark")).toEqual([60, 10, 15]);
   });
 
@@ -104,25 +115,34 @@ test.describe("theme color picker", () => {
     const lightness = page.getByRole("spinbutton", { name: "Lightness" });
     await expect(hue).toHaveValue("60");
 
+    // Each number saves when its field is left, not while it is typed.
     await hue.fill("220");
     await saturation.fill("40");
     // A dark background stops at 30.
     await lightness.fill("85");
     await expect(lightness).toHaveValue("85");
+    const leftSoFar = [
+      { theme: "dark", hsl: [220, 10, 15] },
+      { theme: "dark", hsl: [220, 40, 15] },
+    ];
+    await expect.poll(() => saves).toEqual(leftSoFar);
     await lightness.blur();
 
     await expect(lightness).toHaveValue("30");
     await expect
-      .poll(() => saves.at(-1))
-      .toEqual({
-        theme: "dark",
-        hsl: [220, 40, 30],
-      });
+      .poll(() => saves)
+      .toEqual([...leftSoFar, { theme: "dark", hsl: [220, 40, 30] }]);
     expect(await themeColor(page, "dark")).toEqual([220, 40, 30]);
     expect(await themeColor(page, "light")).toEqual([60, 10, 100]);
     await expect(colorField(page)).toHaveAttribute(
       "aria-valuetext",
       "Hue 220, saturation 40%",
     );
+
+    // Custom is closed again the next time the panel opens.
+    await page.keyboard.press("Escape");
+    await expect(colorField(page)).toHaveCount(0);
+    await openAppearance(page);
+    await expect(custom).toHaveAttribute("aria-expanded", "false");
   });
 });

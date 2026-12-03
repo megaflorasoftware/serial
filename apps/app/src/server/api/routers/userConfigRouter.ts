@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { parseHSL, serializeHSL } from "./hsl";
 import { PAGE_WIDTH_COLUMNS } from "./page-widths";
+import type { ThemeMode } from "~/lib/constants/theme-colors";
 import { ARTICLE_FONT_FAMILIES } from "~/lib/constants/article-fonts";
 import { isPageWidthStep, PAGE_WIDTH_KINDS } from "~/lib/constants/page-widths";
 import {
@@ -129,7 +130,7 @@ export const getConfig = publicProcedure.handler(
 const within = ([min, max]: readonly [number, number]) =>
   z.number().min(min).max(max);
 
-const themeColor = (mode: (typeof THEME_MODES)[number]) =>
+const themeColor = (mode: ThemeMode) =>
   z.tuple([
     within(THEME_HUE_RANGE),
     within(THEME_SATURATION_RANGE),
