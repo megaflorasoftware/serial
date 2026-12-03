@@ -28,6 +28,8 @@ import { useSidebar } from "~/components/ui/sidebar";
 import { useDialogStore } from "~/components/feed/dialogStore";
 import { authClient } from "~/lib/auth-client";
 import { useCanMutate } from "~/lib/data/offline-mutations";
+import { THEME_MODES } from "~/lib/constants/theme-colors";
+import { applyThemeColor } from "~/lib/hooks/useThemeColor";
 
 const ONBOARDING_TITLES = {
   introduction: "Welcome to Serial!",
@@ -207,18 +209,7 @@ function ThemePicker() {
   function choose(index: number) {
     setSelected(index);
     const choice = PRESETS[index]!;
-    for (const mode of ["light", "dark"] as const) {
-      const [hue, saturation, lightness] = choice[mode];
-      document.documentElement.style.setProperty(`--${mode}-hue`, `${hue}`);
-      document.documentElement.style.setProperty(
-        `--${mode}-sat`,
-        `${saturation}%`,
-      );
-      document.documentElement.style.setProperty(
-        `--${mode}-lgt`,
-        `${lightness}%`,
-      );
-    }
+    for (const mode of THEME_MODES) applyThemeColor(mode, choice[mode]);
   }
   return (
     <div className="grid gap-6">

@@ -1,0 +1,128 @@
+import { expect, test } from "@playwright/test";
+import { signUp, waitForReactHydration } from "../fixtures/auth";
+import { SELF_HOSTED_TURSO_PORT } from "../fixtures/ports";
+import { cleanupUser, generateTestEmail } from "../fixtures/seed-db";
+import { openSidebar } from "../fixtures/sidebar";
+import type { Page } from "@playwright/test";
+
+const themeColor = (page: Page, mode: "light" | "dark") =>
+  page.evaluate((prefix) => {
+    const style = getComputedStyle(document.documentElement);
+    return ["hue", "sat", "lgt"].map((part) =>
+      parseFloat(style.getPropertyValue(`--${prefix}-${part}`)),
+    );
+  }, mode);
+
+const colorField = (page: Page) => page.getByRole("slider", { name: "Color" });
+
+async function openAppearance(page: Page) {
+  await openSidebar(page);
+  const appearance = page.getByRole("button", { name: "Appearance" }).first();
+  await waitForReactHydration(appearance);
+  await appearance.click();
+  await expect(colorField(page)).toBeVisible();
+}
+
+test.describe("theme color picker", () => {
+  test.use({ serviceWorkers: "block" });
+  let email: string;
+  const saves: unknown[] = [];
+
+  test.beforeEach(async ({ page }) => {
+    saves.length = 0;
+    page.on("request", (request) => {
+      if (request.url().includes("/api/rpc/userConfig/setThemeHSL")) {
+        saves.push(request.postDataJSON().json);
+      }
+    });
+    email = generateTestEmail();
+    await signUp({
+      page,
+      name: "Test User",
+      email,
+      password: "testpassword123",
+    });
+    await page.emulateMedia({ colorScheme: "light" });
+  });
+
+  test.afterEach(async () => {
+    await cleanupUser(SELF_HOSTED_TURSO_PORT, email);
+  });
+
+  test("dragging the color field repaints the page and saves on release", async ({
+    page,
+  }) => {
+    await openAppearance(page);
+    const field = (await colorField(page).boundingBox())!;
+    const at = (across: number, down: number) =>
+      [field.x + field.width * across, field.y + field.height * down] as const;
+
+    await page.mouse.move(...at(0.2, 0.8));
+    await page.mouse.down();
+    await page.mouse.move(...at(0.5, 0.65), { steps: 5 });
+    // The page follows once the drag pauses, before anything is saved.
+    await expect
+      .poll(() => themeColor(page, "light"))
+      .not.toEqual([60, 10, 100]);
+    expect(saves).toEqual([]);
+
+    // Past the field's edges the color holds at the edge.
+    await page.mouse.move(field.x + field.width + 80, field.y - 80);
+    await page.mouse.up();
+    await expect
+      .poll(() => saves)
+      .toEqual([{ theme: "light", hsl: [360, 100, 100] }]);
+    await expect(colorField(page)).toHaveAttribute(
+      "aria-valuetext",
+      "Hue 360, saturation 100%",
+    );
+
+    const saved = page.waitForResponse(
+      (response) => response.url().includes("setThemeHSL") && response.ok(),
+    );
+    await page.getByRole("slider", { name: "Brightness" }).focus();
+    await page.keyboard.press("ArrowLeft");
+    await saved;
+
+    await page.reload();
+    await expect.poll(() => themeColor(page, "light")).toEqual([360, 100, 99]);
+    expect(await themeColor(page, "dark")).toEqual([60, 10, 15]);
+  });
+
+  test("custom sets exact values for the mode that is showing", async ({
+    page,
+  }) => {
+    await openAppearance(page);
+    await page.getByRole("radio", { name: "Toggle dark mode" }).click();
+    await expect(page.locator("html")).toHaveClass(/dark/);
+
+    const custom = page.getByRole("button", { name: "Custom" });
+    await expect(custom).toHaveAttribute("aria-expanded", "false");
+    await custom.click();
+    const hue = page.getByRole("spinbutton", { name: "Hue" });
+    const saturation = page.getByRole("spinbutton", { name: "Saturation" });
+    const lightness = page.getByRole("spinbutton", { name: "Lightness" });
+    await expect(hue).toHaveValue("60");
+
+    await hue.fill("220");
+    await saturation.fill("40");
+    // A dark background stops at 30.
+    await lightness.fill("85");
+    await expect(lightness).toHaveValue("85");
+    await lightness.blur();
+
+    await expect(lightness).toHaveValue("30");
+    await expect
+      .poll(() => saves.at(-1))
+      .toEqual({
+        theme: "dark",
+        hsl: [220, 40, 30],
+      });
+    expect(await themeColor(page, "dark")).toEqual([220, 40, 30]);
+    expect(await themeColor(page, "light")).toEqual([60, 10, 100]);
+    await expect(colorField(page)).toHaveAttribute(
+      "aria-valuetext",
+      "Hue 220, saturation 40%",
+    );
+  });
+});
