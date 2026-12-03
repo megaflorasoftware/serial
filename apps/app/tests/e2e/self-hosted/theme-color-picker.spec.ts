@@ -156,10 +156,12 @@ test.describe("theme color picker", () => {
     const backgroundOf = (locator: Locator) =>
       locator.evaluate((node) => getComputedStyle(node).backgroundColor);
     const modeColor = (name: string) =>
-      backgroundOf(page.getByRole("radio", { name }).locator("span"));
+      backgroundOf(
+        page.getByRole("radio", { name }).locator("span[aria-hidden]"),
+      );
     const pageColor = await backgroundOf(page.getByRole("menu"));
     expect(await modeColor("Toggle dark mode")).toBe(pageColor);
-    expect(await modeColor("Toggle light mode")).not.toBe(pageColor);
+    expect(await modeColor("Toggle light mode")).toBe("rgb(255, 255, 255)");
     await expect(colorField(page)).toHaveAttribute(
       "aria-valuetext",
       "Hue 220, saturation 40%",

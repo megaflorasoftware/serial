@@ -18,8 +18,10 @@ function MediaTab({ kind }: { kind: PageWidthKind }) {
 }
 
 // The tabs run edge to edge along the top of whatever holds them, each
-// with an underline while it is open.
-const TAB_CLASS_NAME = "h-full rounded-none after:inset-x-3 after:-bottom-px";
+// with an underline while it is open. At the edges there is no room for a
+// focus ring outside the tab, so it is drawn inside.
+const TAB_CLASS_NAME =
+  "h-full rounded-none after:inset-x-3 after:-bottom-px focus-visible:ring-inset focus-visible:-outline-offset-1";
 
 /**
  * Every appearance setting, or, on an article or video page (`kind`), Design
@@ -45,6 +47,7 @@ export function AppearanceTabs({ kind }: { kind?: PageWidthKind }) {
           </TabsTrigger>
         ))}
       </TabsList>
+      {/* The other tabs' first control brings this top space itself. */}
       <TabsContent value="design" className="px-4 pt-2 pb-4">
         <DesignTab />
       </TabsContent>

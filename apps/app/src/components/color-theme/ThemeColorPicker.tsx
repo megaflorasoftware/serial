@@ -137,12 +137,14 @@ function ChannelField({
   value,
   disabled,
   onPreview,
+  onRestore,
   onCommit,
 }: {
   label: string;
   value: number;
   disabled: boolean;
   onPreview: (value: number) => void;
+  onRestore: (value: number) => void;
   onCommit: (value: number) => void;
 }) {
   // `from` is the number the field held when typing began.
@@ -154,7 +156,7 @@ function ChannelField({
     setTyping(null);
     const number = typedNumber(typing.text);
     // Left empty: put back what was there, undoing any digits previewed on the way.
-    if (number === undefined) onPreview(typing.from);
+    if (number === undefined) onRestore(typing.from);
     else onCommit(number);
   };
 
@@ -181,9 +183,11 @@ function ChannelField({
   );
 }
 
-type CustomDisclosure = {
+type CustomValuesProps = Omit<ColorControlProps, "mode"> & {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Puts back a color that was only previewed, without saving. */
+  onRestore: (color: ThemeHSL) => void;
 };
 
 const CHANNELS = ["Hue", "Saturation", "Lightness"];
@@ -201,8 +205,9 @@ function CustomValues({
   color,
   disabled,
   onPreview,
+  onRestore,
   onCommit,
-}: Omit<ColorControlProps, "mode"> & CustomDisclosure) {
+}: CustomValuesProps) {
   const valuesId = useId();
 
   return (
@@ -234,6 +239,9 @@ function CustomValues({
               onPreview={(value) =>
                 onPreview(withChannel(color, channel, value))
               }
+              onRestore={(value) =>
+                onRestore(withChannel(color, channel, value))
+              }
               onCommit={(value) => onCommit(withChannel(color, channel, value))}
             />
           ))}
@@ -248,9 +256,9 @@ function ModeColorPicker({
   custom,
 }: {
   mode: ThemeMode;
-  custom: CustomDisclosure;
+  custom: Pick<CustomValuesProps, "open" | "onOpenChange">;
 }) {
-  const { color, preview, commit } = useThemeColor(mode);
+  const { color, preview, restore, commit } = useThemeColor(mode);
   const controls = {
     color,
     disabled: !useCanMutate(),
@@ -262,7 +270,7 @@ function ModeColorPicker({
     <div className="grid gap-3">
       <ColorField mode={mode} {...controls} />
       <BrightnessSlider mode={mode} {...controls} />
-      <CustomValues {...custom} {...controls} />
+      <CustomValues {...custom} {...controls} onRestore={restore} />
     </div>
   );
 }

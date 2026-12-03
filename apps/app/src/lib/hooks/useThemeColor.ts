@@ -35,7 +35,8 @@ const REPAINT_PAUSE_MS = 50;
 
 /**
  * One mode's Theme Color. `preview` repaints the page when a moving control
- * pauses, `commit` repaints at once and saves.
+ * pauses, `commit` repaints at once and saves, and `restore` repaints at once
+ * without saving.
  */
 export function useThemeColor(mode: ThemeMode) {
   const { data } = authClient.useSession();
@@ -57,6 +58,13 @@ export function useThemeColor(mode: ThemeMode) {
     return allowed;
   };
 
+  /** Shows `next` and repaints with it at once. */
+  const apply = (next: ThemeHSL) => {
+    const allowed = show(next);
+    applyThemeColor(mode, allowed);
+    return allowed;
+  };
+
   return {
     color,
     preview: (next: ThemeHSL) => {
@@ -66,9 +74,10 @@ export function useThemeColor(mode: ThemeMode) {
         REPAINT_PAUSE_MS,
       );
     },
+    /** Puts back a color that was only previewed: nothing to wait for, nothing to save. */
+    restore: (next: ThemeHSL) => void apply(next),
     commit: (next: ThemeHSL) => {
-      const allowed = show(next);
-      applyThemeColor(mode, allowed);
+      const allowed = apply(next);
       if (data?.session.id) saveThemeColor({ theme: mode, hsl: allowed });
     },
   };
