@@ -1,7 +1,8 @@
 import {
   AtprotoConnectionListItem,
   AtprotoConnectionPane,
-  AtprotoStorageSteps,
+  AtprotoStorageDataPane,
+  AtprotoStorageLocationPane,
 } from "./connections/AtprotoConnection";
 import {
   InstapaperConnectionListItem,
@@ -93,18 +94,12 @@ export function ConnectionsDialog() {
         />
       )}
       {pane === "atproto-storage" && (
-        <AtprotoStorageSteps
-          step="location"
+        <AtprotoStorageLocationPane
           onContinue={() => setView("atproto-storage-data")}
-          onChanged={() => setView("atproto")}
         />
       )}
       {pane === "atproto-storage-data" && (
-        <AtprotoStorageSteps
-          step="data"
-          onContinue={() => setView("atproto-storage-data")}
-          onChanged={() => setView("atproto")}
-        />
+        <AtprotoStorageDataPane onChanged={() => setView("atproto")} />
       )}
     </ControlledResponsiveDialog>
   );

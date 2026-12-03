@@ -175,6 +175,24 @@ describe("changing the storage location", () => {
     expect((await connection()).storageLocation).toBe("private");
   });
 
+  it("schedules the waiting move again when a lost permission is regained", async () => {
+    await change("private");
+    await fixture.database
+      .update(atprotoConnections)
+      .set({ subscriptionNextAttemptAt: null });
+    const waiting = await connection();
+    // Regaining access asks for the location the connection already has.
+    expect(await change("private", "copy", waiting.syncSettingsVersion)).toBe(
+      true,
+    );
+    expect(await connection()).toMatchObject({
+      storageLocation: "private",
+      storageMove: waiting.storageMove,
+      syncSettingsVersion: waiting.syncSettingsVersion,
+    });
+    expect((await connection()).subscriptionNextAttemptAt).not.toBeNull();
+  });
+
   it("only schedules a run when asked for the location it already has", async () => {
     const before = await connection();
     expect(await change("public")).toBe(true);

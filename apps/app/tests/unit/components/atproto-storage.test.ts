@@ -8,9 +8,13 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { AtprotoStorageStep } from "~/components/connections/AtprotoConnection";
 import {
   AtprotoConnectionPane,
-  AtprotoStorageSteps,
+  AtprotoStorageDataPane,
+  AtprotoStorageLocationPane,
 } from "~/components/connections/AtprotoConnection";
-import { recordPrivateSpaceRefusal } from "~/components/connections/AtprotoStorage";
+import {
+  recordPrivateSpaceRefusal,
+  usePrivateSpaceRefusal,
+} from "~/components/connections/AtprotoStorage";
 
 const {
   connectionStatus,
@@ -106,6 +110,7 @@ beforeEach(() => {
 afterEach(() => {
   for (const root of roots.splice(0)) act(() => root.unmount());
   for (const client of clients.splice(0)) client.clear();
+  usePrivateSpaceRefusal.setState({ refused: false });
   vi.resetAllMocks();
   vi.unstubAllGlobals();
   window.history.replaceState({}, "", "/");
@@ -135,7 +140,9 @@ function renderStep(step: AtprotoStorageStep, text: string) {
   const onContinue = vi.fn();
   const onChanged = vi.fn();
   return render(
-    createElement(AtprotoStorageSteps, { step, onContinue, onChanged }),
+    step === "location"
+      ? createElement(AtprotoStorageLocationPane, { onContinue })
+      : createElement(AtprotoStorageDataPane, { onChanged }),
     text,
   ).then((container) => ({ container, onContinue, onChanged }));
 }
@@ -188,7 +195,11 @@ it("disables Private space with its helper text when the PDS has no spaces", asy
     "location",
     "Your PDS doesn't support private spaces yet.",
   );
-  expect(buttonNamed(container, "Private space").disabled).toBe(true);
+  const option = buttonNamed(container, "Private space");
+  expect(option.getAttribute("aria-disabled")).toBe("true");
+  // Still focusable, and pressing it picks nothing.
+  act(() => option.click());
+  expect(buttonNamed(container, "Continue").disabled).toBe(true);
   expect(container.textContent).not.toContain("Only you and the apps");
 });
 
@@ -198,7 +209,11 @@ it("keeps Private space disabled after the PDS returned a grant without it", asy
     "location",
     "Your PDS doesn't support private spaces yet.",
   );
-  expect(buttonNamed(container, "Private space").disabled).toBe(true);
+  const option = buttonNamed(container, "Private space");
+  expect(option.getAttribute("aria-disabled")).toBe("true");
+  // Still focusable, and pressing it picks nothing.
+  act(() => option.click());
+  expect(buttonNamed(container, "Continue").disabled).toBe(true);
 });
 
 it("moves existing data by default and reports the change", async () => {

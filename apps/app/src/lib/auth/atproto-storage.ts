@@ -40,6 +40,20 @@ export type AtprotoStorageMove = {
 export const DEFAULT_ATPROTO_STORAGE_LOCATION: AtprotoStorageLocation =
   "public";
 
+/**
+ * Whether a connection needs to reach the private space: its data lives
+ * there, or is still on its way out of it.
+ */
+export function usesPrivateStorage(connection: {
+  storageLocation: AtprotoStorageLocation;
+  storageMove: AtprotoStorageMove | null;
+}) {
+  return (
+    connection.storageLocation === "private" ||
+    connection.storageMove?.from === "private"
+  );
+}
+
 /** There are two locations, so a change always goes to the other one. */
 export function otherStorageLocation(
   location: AtprotoStorageLocation,

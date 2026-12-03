@@ -44,6 +44,12 @@ const spaceRevisions = new Map<string, number>();
 /** Accounts whose PDS behaves like one released before spaces existed. */
 const withoutSpaces = new Set<string>();
 const isSpaceScope = (token: string) => token.startsWith("space:");
+/** Whether a granted scope names this space type, as a real PDS checks. */
+const coversSpaceType = (scope: string, spaceType: string) =>
+  scope
+    .split(" ")
+    .filter(isSpaceScope)
+    .some((token) => token.slice(6).split("?")[0] === spaceType);
 
 function hash(value: string) {
   return createHash("sha256").update(value).digest("base64url");
@@ -177,17 +183,18 @@ async function spaceRequest(
   );
   if (withoutSpaces.has(grant.did))
     return [{ error: "MethodNotImplemented" }, 501];
-  if (!grant.scope.split(" ").some(isSpaceScope))
-    return [{ error: "InsufficientScope" }, 403];
   const method = url.pathname.slice("/xrpc/com.atproto.space.".length);
   const input = z
     .object({
       space: z.string().default(""),
       spaceType: z.string().default(""),
       skey: z.string().default(""),
+      policy: z.object({ $type: z.string() }).optional(),
       repo: z.string().default(grant.did),
       collection: z.string().default(""),
       rkey: z.string().default(""),
+      cursor: z.string().optional(),
+      limit: z.coerce.number().positive().optional(),
       record: z.record(z.string(), z.unknown()).default({}),
     })
     .parse(
@@ -196,7 +203,14 @@ async function spaceRequest(
         : Object.fromEntries(url.searchParams),
     );
   requireValue(input.repo === grant.did, "Unauthorized space repository");
+  // `at:space/{did}/{type}/{skey}`: the type is the third segment.
+  const spaceType = input.spaceType || (input.space.split("/")[2] ?? "");
+  if (!coversSpaceType(grant.scope, spaceType))
+    return [{ error: "InsufficientScope" }, 403];
   if (method === "createSpace") {
+    requireValue(input.skey, "The fixture expects a space key");
+    if (input.policy?.$type !== "com.atproto.personalspace.policy")
+      return [{ error: "UnsupportedPolicy" }, 400];
     const space = `at:space/${grant.did}/${input.spaceType}/${input.skey}`;
     if (spaces.has(space)) return [{ error: "SpaceAlreadyExists" }, 400];
     spaces.add(space);
@@ -221,15 +235,22 @@ async function spaceRequest(
   const uri = `${prefix}${input.rkey}`;
   const advance = () =>
     spaceRevisions.set(input.space, (spaceRevisions.get(input.space) ?? 0) + 1);
-  if (method === "listRecords")
+  if (method === "listRecords") {
+    const all = [...spaceRecords]
+      .filter(([recordUri]) => recordUri.startsWith(prefix))
+      .map(([, record]) => record);
+    const offset = Number(input.cursor ?? 0),
+      limit = Math.min(input.limit ?? 50, 1000);
     return [
       {
-        records: [...spaceRecords]
-          .filter(([recordUri]) => recordUri.startsWith(prefix))
-          .map(([, record]) => record),
+        records: all.slice(offset, offset + limit),
+        ...(offset + limit < all.length
+          ? { cursor: String(offset + limit) }
+          : {}),
       },
       200,
     ];
+  }
   if (method === "putRecord") {
     const cid = recordCid(JSON.stringify(input.record));
     spaceRecords.set(uri, {

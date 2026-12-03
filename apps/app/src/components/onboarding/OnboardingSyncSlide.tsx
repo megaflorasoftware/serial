@@ -3,7 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowLeftIcon } from "lucide-react";
 import type { AtprotoStorageStep } from "~/components/connections/AtprotoConnection";
 import {
-  AtprotoStorageSteps,
+  AtprotoStorageDataPane,
+  AtprotoStorageLocationPane,
   ConnectedAtmospherePane,
 } from "~/components/connections/AtprotoConnection";
 import { Button } from "~/components/ui/button";
@@ -102,11 +103,11 @@ function StorageSteps({
         <span>Back</span>
       </button>
       <p className="text-muted-foreground text-sm">{description}</p>
-      <AtprotoStorageSteps
-        step={step}
-        onContinue={() => onStepChange("data")}
-        onChanged={() => onStepChange(null)}
-      />
+      {step === "location" ? (
+        <AtprotoStorageLocationPane onContinue={() => onStepChange("data")} />
+      ) : (
+        <AtprotoStorageDataPane onChanged={() => onStepChange(null)} />
+      )}
     </div>
   );
 }

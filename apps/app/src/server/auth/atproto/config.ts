@@ -174,13 +174,6 @@ export function atprotoScopeWith(
     : identity;
 }
 
-/** A reconnect asks again for exactly what the connection held. */
-export function retainAllowedAtprotoScope(
-  scope: string | null | undefined,
-): string {
-  return atprotoScopeWith(scope);
-}
-
 /** The grant to request so subscriptions can be written in a storage location. */
 export function atprotoScopeForStorage(
   scope: string | null | undefined,

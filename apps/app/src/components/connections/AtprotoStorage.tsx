@@ -48,21 +48,27 @@ export const STORAGE_MOVE_POLL_MS = 3000;
  * has none, whatever the earlier check said. Kept for the page's lifetime so
  * the pane stops offering it.
  */
-const usePrivateSpaceRefusal = create(() => ({ refused: false }));
+export const usePrivateSpaceRefusal = create(() => ({ refused: false }));
 
 export function recordPrivateSpaceRefusal() {
   usePrivateSpaceRefusal.setState({ refused: true });
 }
 
 /** What only the PDS knows: whether it has spaces, and how much is stored. */
-function useAtprotoStorageOverview() {
-  const overview = useQuery(
-    orpc.atproto.getStorageOverview.queryOptions({
-      // A count from the last visit would mislead after a sync.
-      staleTime: 0,
-      meta: { persist: false },
-    }),
-  );
+function useAtprotoStorageOverview(
+  storage: Pick<AtprotoStorageStatus, "location" | "moving">,
+) {
+  const options = orpc.atproto.getStorageOverview.queryOptions({
+    // A count from the last visit would mislead after a sync.
+    staleTime: 0,
+    meta: { persist: false },
+  });
+  const overview = useQuery({
+    ...options,
+    // A count belongs to one location, and one read during a move is
+    // partial, so the end of a move reads it again.
+    queryKey: [...options.queryKey, storage.location, storage.moving],
+  });
   const refused = usePrivateSpaceRefusal((state) => state.refused);
   return {
     subscriptionCount: overview.data?.subscriptionCount ?? null,
@@ -134,7 +140,7 @@ export function AtprotoStorageRow({
   disabled: boolean;
   onOpen: () => void;
 }) {
-  const { subscriptionCount } = useAtprotoStorageOverview();
+  const { subscriptionCount } = useAtprotoStorageOverview(storage);
   // A move in progress holds the location until it finishes.
   const locked = disabled || storage.moving;
   const statusText = storage.moving
@@ -202,9 +208,10 @@ function StorageLocationOption({
   return (
     <button
       type="button"
-      disabled={unsupported}
+      // Stays focusable, so its helper text is reachable from the keyboard.
+      aria-disabled={unsupported}
       aria-pressed={selected}
-      onClick={onSelect}
+      onClick={unsupported ? undefined : onSelect}
       className={clsx(
         "flex items-center justify-between gap-3 rounded-lg border p-4 text-left transition-colors",
         unsupported ? "cursor-not-allowed opacity-60" : "hover:bg-muted",
@@ -239,7 +246,7 @@ export function AtprotoStorageLocationStep({
   storage: AtprotoStorageStatus;
   onContinue: () => void;
 }) {
-  const { privateSupported } = useAtprotoStorageOverview();
+  const { privateSupported } = useAtprotoStorageOverview(storage);
   const [selected, setSelected] = useState(storage.location);
 
   return (
@@ -326,7 +333,7 @@ export function AtprotoStorageDataStep({
   storage: AtprotoStorageStatus;
   onChanged: () => void;
 }) {
-  const { subscriptionCount } = useAtprotoStorageOverview();
+  const { subscriptionCount } = useAtprotoStorageOverview(storage);
   const { change, busy } = useStorageLocationChange(onChanged);
   const [existingData, setExistingData] =
     useState<AtprotoExistingDataChoice>("move");

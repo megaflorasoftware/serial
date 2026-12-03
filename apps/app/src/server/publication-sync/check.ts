@@ -63,37 +63,21 @@ export type SubscriptionRemote = {
   latestRev: (did: string) => Promise<string | null>;
   list: (did: string) => Promise<SubscriptionListing>;
 };
-/** A check only reads. */
-const refuseWrite = () =>
-  Promise.reject(new Error("A sync check does not write"));
-const publicRemote: SubscriptionRemote = {
-  async latestRev(did) {
-    const { createPublicationClient } =
-      await import("~/server/rss/atprotoClient");
-    return createPublicationClient().latestRev(did);
-  },
-  async list(did) {
-    const { createPublicSubscriptionStore } = await import("./record-store");
-    // The collection is public and read without a session.
-    return createPublicSubscriptionStore({
+/** What a check asks a storage location. It only reads. */
+function remoteOf(location: AtprotoStorageLocation): SubscriptionRemote {
+  const store = async (did: string) => {
+    const { createSubscriptionStore } = await import("./location-store");
+    return createSubscriptionStore(location, {
       did,
-      authorizeWrite: refuseWrite,
-    }).list();
-  },
-};
-const privateStore = async (did: string) => {
-  const { createPrivateSubscriptionStore } =
-    await import("./private-record-store");
-  return createPrivateSubscriptionStore({ did, authorizeWrite: refuseWrite });
-};
-const privateRemote: SubscriptionRemote = {
-  latestRev: async (did) => (await privateStore(did)).latestRev(),
-  list: async (did) => (await privateStore(did)).list(),
-};
-const REMOTES: Record<AtprotoStorageLocation, SubscriptionRemote> = {
-  public: publicRemote,
-  private: privateRemote,
-};
+      authorizeWrite: () =>
+        Promise.reject(new Error("A sync check does not write")),
+    });
+  };
+  return {
+    latestRev: async (did) => (await store(did)).latestRev(),
+    list: async (did) => (await store(did)).list(),
+  };
+}
 
 /**
  * One comparable text for a listing: every record by URI and CID, and every
@@ -169,7 +153,7 @@ export async function checkPublicationSync(
       ? { state: "moving" }
       : { state: "disabled" };
   if (!syncsSubscriptions(row)) return { state: "disabled" };
-  const remote = injectedRemote ?? REMOTES[row.storageLocation];
+  const remote = injectedRemote ?? remoteOf(row.storageLocation);
   const retryDue =
     row.subscriptionRetryAt !== null &&
     row.subscriptionRetryAt.getTime() <= now.getTime();

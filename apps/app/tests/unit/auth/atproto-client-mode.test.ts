@@ -43,7 +43,6 @@ const {
   getAtprotoClientMetadata,
   assertAllowedAtprotoScope,
   hasAtprotoWriteScope,
-  retainAllowedAtprotoScope,
   ATPROTO_SPACE_SCOPE,
   atprotoScopeForStorage,
   atprotoScopeWith,
@@ -209,7 +208,7 @@ describe("stored scope helpers", () => {
     const scope =
       "repo?collection=site.standard.graph.recommend&collection=site.standard.graph.subscription atproto";
     expect(hasAtprotoWriteScope(scope)).toBe(true);
-    expect(retainAllowedAtprotoScope(scope)).toBe(
+    expect(atprotoScopeWith(scope)).toBe(
       "atproto include:site.standard.authSocial",
     );
   });
@@ -242,18 +241,18 @@ describe("stored scope helpers", () => {
     "repo:site.standard.graph.subscription?collection=site.standard.graph.recommend",
   ])("rejects unrelated, incomplete, or malformed grants: %s", (grant) => {
     expect(hasAtprotoWriteScope(`atproto ${grant}`)).toBe(false);
-    expect(retainAllowedAtprotoScope(`atproto ${grant}`)).toBe("atproto");
+    expect(atprotoScopeWith(`atproto ${grant}`)).toBe("atproto");
   });
 
   it("re-requests only the allowed tokens of a previous grant on reconnect", () => {
-    expect(retainAllowedAtprotoScope(null)).toBe("atproto");
-    expect(retainAllowedAtprotoScope("atproto")).toBe("atproto");
-    expect(
-      retainAllowedAtprotoScope("atproto include:site.standard.authSocial"),
-    ).toBe("atproto include:site.standard.authSocial");
+    expect(atprotoScopeWith(null)).toBe("atproto");
+    expect(atprotoScopeWith("atproto")).toBe("atproto");
+    expect(atprotoScopeWith("atproto include:site.standard.authSocial")).toBe(
+      "atproto include:site.standard.authSocial",
+    );
     // A token this instance never allowlisted is never forwarded, even if
     // an older grant carried it.
-    expect(retainAllowedAtprotoScope("atproto unknown:scope")).toBe("atproto");
+    expect(atprotoScopeWith("atproto unknown:scope")).toBe("atproto");
   });
 
   it("names the collection so the private space grant needs no published declaration", () => {
@@ -314,7 +313,7 @@ describe("stored scope helpers", () => {
       `atproto ${ATPROTO_SPACE_SCOPE}`,
     );
     // A reconnect keeps the private space, or sync would stay cut off from it.
-    expect(retainAllowedAtprotoScope(`${social} ${ATPROTO_SPACE_SCOPE}`)).toBe(
+    expect(atprotoScopeWith(`${social} ${ATPROTO_SPACE_SCOPE}`)).toBe(
       `${social} ${ATPROTO_SPACE_SCOPE}`,
     );
   });

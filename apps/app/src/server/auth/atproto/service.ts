@@ -29,6 +29,7 @@ import type { AtprotoStorageChange } from "~/lib/auth/atproto-storage";
 import {
   ATPROTO_STORAGE_LOCATIONS,
   atprotoStorageChangeSchema,
+  usesPrivateStorage,
 } from "~/lib/auth/atproto-storage";
 import {
   account,
@@ -125,13 +126,14 @@ export async function atprotoSignInScope(did: string): Promise<string> {
     .select({
       scopes: atprotoConnections.scopes,
       storageLocation: atprotoConnections.storageLocation,
+      storageMove: atprotoConnections.storageMove,
     })
     .from(atprotoConnections)
     .where(eq(atprotoConnections.did, did))
     .get();
   return atprotoScopeWith(connection?.scopes, {
     write: true,
-    space: connection?.storageLocation === "private",
+    space: !!connection && usesPrivateStorage(connection),
   });
 }
 
@@ -580,7 +582,9 @@ export async function unlinkAtprotoConnection(userId: string): Promise<void> {
       .update(atprotoConnections)
       .set({
         userId: null,
-        // The location stays, so a later link never publishes private data.
+        // The location stays for as long as the unbound row does, so linking
+        // again soon does not go back to publishing. An unfinished move is
+        // dropped: what it had not carried over stays where it was.
         storageMove: null,
         subscriptionRepoRev: null,
         subscriptionListingDigest: null,

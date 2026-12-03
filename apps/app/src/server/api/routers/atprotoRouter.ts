@@ -25,6 +25,7 @@ import { storageChangeNeedsWriteScope } from "~/server/auth/atproto/storage-sett
 import {
   atprotoStorageChangeSchema,
   DEFAULT_ATPROTO_STORAGE_LOCATION,
+  usesPrivateStorage,
 } from "~/lib/auth/atproto-storage";
 import { didSchema, identifierSchema } from "~/server/auth/atproto/schemas";
 import {
@@ -104,9 +105,7 @@ export const getConnectionStatus = protectedProcedure.handler(
     const scopes = connection?.scopes;
     const storageLocation =
       connection?.storageLocation ?? DEFAULT_ATPROTO_STORAGE_LOCATION;
-    const storesPrivately =
-      storageLocation === "private" ||
-      connection?.storageMove?.from === "private";
+    const storesPrivately = !!connection && usesPrivateStorage(connection);
 
     return {
       isConnected,
@@ -476,7 +475,7 @@ export const reconnectAccount = protectedProcedure.handler(
         identifier: did,
         userId: context.user.id,
         previousScope: connection?.scopes ?? accountRow?.scope,
-        storesPrivately: connection?.storageLocation === "private",
+        storesPrivately: !!connection && usesPrivateStorage(connection),
       });
       return { url: url.toString() };
     } catch (err) {

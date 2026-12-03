@@ -21,11 +21,12 @@ export function storageChangeNeedsWriteScope(change: AtprotoStorageChange) {
  * over against the new location with a full reconcile.
  *
  * Asking for the location the connection already has changes nothing and
- * only schedules a run, which is what regaining a lost permission needs.
+ * only schedules a run, which is what regaining a lost permission needs. That
+ * also holds while a move is pending, since the move is what was waiting.
  *
- * Resolves to whether the connection took the change. It does not while an
- * earlier change is still moving its data, or when the settings moved on
- * from `expectedVersion`.
+ * Resolves to whether the connection took the request. A change of location
+ * is not taken while an earlier change is still moving its data, and nothing
+ * is once the settings moved on from `expectedVersion`.
  */
 export async function persistAtprotoStorageChange(
   input: {
@@ -41,7 +42,6 @@ export async function persistAtprotoStorageChange(
   const connection = and(
     eq(atprotoConnections.userId, input.userId),
     eq(atprotoConnections.did, input.did),
-    isNull(atprotoConnections.storageMove),
     input.expectedVersion === undefined
       ? undefined
       : eq(atprotoConnections.syncSettingsVersion, input.expectedVersion),
@@ -65,7 +65,14 @@ export async function persistAtprotoStorageChange(
       // A run against the old location must not finish its writes.
       syncSettingsVersion: sql`${atprotoConnections.syncSettingsVersion} + 1`,
     })
-    .where(and(connection, eq(atprotoConnections.storageLocation, from)));
+    .where(
+      and(
+        connection,
+        eq(atprotoConnections.storageLocation, from),
+        // The location holds until the data of the last change has arrived.
+        isNull(atprotoConnections.storageMove),
+      ),
+    );
   if (moved.rowsAffected > 0) return true;
   const kept = await database
     .update(atprotoConnections)

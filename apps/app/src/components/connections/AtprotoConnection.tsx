@@ -167,33 +167,41 @@ export function AtprotoConnectionPane({
 
 export type AtprotoStorageStep = "location" | "data";
 
+function StatusLoading() {
+  return (
+    <Loader2Icon className="text-muted-foreground animate-spin" size={20} />
+  );
+}
+
 /**
  * The two Data storage steps, wherever they are shown: Connections gives each
  * its own pane, and onboarding shows them inside its sync slide.
  */
-export function AtprotoStorageSteps({
-  step,
+export function AtprotoStorageLocationPane({
   onContinue,
-  onChanged,
 }: {
-  step: AtprotoStorageStep;
-  /** Step 1 is done: the user picked the other location. */
+  /** The user picked the other location. */
   onContinue: () => void;
-  /** Step 2 is done: the location changed. */
-  onChanged: () => void;
 }) {
   const { data: status } = useAtprotoConnectionStatus();
-  if (!status) {
-    return (
-      <Loader2Icon className="text-muted-foreground animate-spin" size={20} />
-    );
-  }
-  return step === "location" ? (
+  if (!status) return <StatusLoading />;
+  return (
     <AtprotoStorageLocationStep
       storage={status.storage}
       onContinue={onContinue}
     />
-  ) : (
+  );
+}
+
+export function AtprotoStorageDataPane({
+  onChanged,
+}: {
+  /** The location changed. */
+  onChanged: () => void;
+}) {
+  const { data: status } = useAtprotoConnectionStatus();
+  if (!status) return <StatusLoading />;
+  return (
     <AtprotoStorageDataStep storage={status.storage} onChanged={onChanged} />
   );
 }
