@@ -59,7 +59,9 @@ export function ColorModeToggleGroup({
           {showColors && (
             <span
               aria-hidden
-              className="border-foreground/30 h-3.5 w-3.5 rounded-full border"
+              // An inset ring, not a border: a background repeats under a
+              // border, which leaves slivers of the wrong half on the split dot.
+              className="inset-ring-foreground/30 h-3.5 w-3.5 rounded-full inset-ring"
               style={{ background: color }}
             />
           )}
