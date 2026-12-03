@@ -35,6 +35,8 @@ export type AtprotoStorageMove = {
   from: AtprotoStorageLocation;
   /** The originals stay behind, and stop updating. */
   keepCopy: boolean;
+  /** Passes in a row that failed. It sets the wait before the next one. */
+  failures?: number;
 };
 
 export const DEFAULT_ATPROTO_STORAGE_LOCATION: AtprotoStorageLocation =
@@ -52,6 +54,39 @@ export function usesPrivateStorage(connection: {
     connection.storageLocation === "private" ||
     connection.storageMove?.from === "private"
   );
+}
+
+/**
+ * Whether carrying data to a location writes to the public repository: the
+ * data arrives there, or leaves it for good.
+ */
+export function storageMoveWritesPublicly(
+  to: AtprotoStorageLocation,
+  keepCopy: boolean,
+) {
+  return to === "public" || !keepCopy;
+}
+
+/**
+ * The side of a connection's storage its grant cannot reach, if any. Sync and
+ * a pending move wait for the user to grant it again, and never use the other
+ * location in its place. A connection that only syncs with its public
+ * repository is not held here: its writes have their own retries.
+ */
+export function storagePause(
+  connection: {
+    storageLocation: AtprotoStorageLocation;
+    storageMove: AtprotoStorageMove | null;
+  },
+  grant: { reachesPrivateSpace: boolean; writesPublicRepository: boolean },
+): AtprotoStorageLocation | null {
+  if (usesPrivateStorage(connection) && !grant.reachesPrivateSpace)
+    return "private";
+  const move = connection.storageMove;
+  const moveWritesPublicly =
+    !!move &&
+    storageMoveWritesPublicly(connection.storageLocation, move.keepCopy);
+  return moveWritesPublicly && !grant.writesPublicRepository ? "public" : null;
 }
 
 /** There are two locations, so a change always goes to the other one. */
@@ -88,6 +123,15 @@ export const ATPROTO_STORAGE_LOCATION_COPY: Record<
 
 export const ATPROTO_PRIVATE_SPACE_UNSUPPORTED_NOTICE =
   "Your PDS doesn't support private spaces yet.";
+
+/** What the banner says, by the side of the storage the grant cannot reach. */
+export const ATPROTO_STORAGE_PAUSE_NOTICES: Record<
+  AtprotoStorageLocation,
+  string
+> = {
+  private: "Sync paused. Serial can't reach your private space.",
+  public: "Move paused. Serial can't write to your public repository.",
+};
 
 /** What the permission request is for, by where the data is going. */
 export const ATPROTO_STORAGE_PERMISSIONS_NOTICES: Record<

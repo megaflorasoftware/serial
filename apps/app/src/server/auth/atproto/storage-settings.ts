@@ -1,7 +1,10 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
 import type { AtprotoStorageChange } from "~/lib/auth/atproto-storage";
 import type { FeedDatabase } from "~/server/feeds/origins";
-import { otherStorageLocation } from "~/lib/auth/atproto-storage";
+import {
+  otherStorageLocation,
+  storageMoveWritesPublicly,
+} from "~/lib/auth/atproto-storage";
 import {
   FULL_RECONCILE,
   RETRY_REFUSED_WRITES,
@@ -10,8 +13,10 @@ import { atprotoConnections } from "~/server/db/schema";
 
 /** Whether carrying out a change writes to the public repository. */
 export function storageChangeNeedsWriteScope(change: AtprotoStorageChange) {
-  // Data arrives in the public repository, or leaves it for good.
-  return change.location === "public" || change.existingData === "move";
+  return storageMoveWritesPublicly(
+    change.location,
+    change.existingData === "copy",
+  );
 }
 
 /**

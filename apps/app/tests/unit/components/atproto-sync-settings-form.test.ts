@@ -98,7 +98,7 @@ const connectedStatus = {
   storage: {
     location: "public",
     moving: false,
-    paused: false,
+    paused: null,
     hasPublicWriteScope: false,
     hasPrivateScope: false,
   },

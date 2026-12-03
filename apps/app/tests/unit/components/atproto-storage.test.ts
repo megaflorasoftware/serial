@@ -72,10 +72,16 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 const roots: Array<ReturnType<typeof createRoot>> = [];
 const clients: QueryClient[] = [];
 
-const storage = {
+const storage: {
+  location: string;
+  moving: boolean;
+  paused: string | null;
+  hasPublicWriteScope: boolean;
+  hasPrivateScope: boolean;
+} = {
   location: "public",
   moving: false,
-  paused: false,
+  paused: null,
   hasPublicWriteScope: true,
   hasPrivateScope: true,
 };
@@ -164,7 +170,11 @@ it("locks the row while the data is still moving", async () => {
 });
 
 it("pauses behind a banner whose one action asks for the permission again", async () => {
-  connected({ location: "private", paused: true, hasPrivateScope: false });
+  connected({
+    location: "private",
+    paused: "private",
+    hasPrivateScope: false,
+  });
   restoreStorageAccess.mockResolvedValue({
     saved: false,
     consentUrl: "#consent",
@@ -174,6 +184,19 @@ it("pauses behind a banner whose one action asks for the permission again", asyn
     buttonNamed(container, "Restore access").click();
     await vi.waitFor(() => expect(window.location.hash).toBe("#consent"));
   });
+});
+
+it("says which side a stalled move is waiting for, and keeps the row locked", async () => {
+  connected({
+    location: "private",
+    moving: true,
+    paused: "public",
+    hasPublicWriteScope: false,
+  });
+  const container = await renderPane("Move paused");
+  expect(container.textContent).not.toContain("Sync paused");
+  expect(buttonNamed(container, "Private space").disabled).toBe(true);
+  expect(buttonNamed(container, "Restore access").disabled).toBe(false);
 });
 
 it("continues only once the other location is picked", async () => {

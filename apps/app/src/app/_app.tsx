@@ -22,7 +22,10 @@ import { useAppActivity } from "~/lib/hooks/useAppActivity";
 import { PublicationSyncProgress } from "~/components/connections/PublicationSyncProgress";
 import { refreshPublicationSyncProgress } from "~/lib/data/publication-sync";
 import { Onboarding } from "~/components/onboarding/Onboarding";
-import { recordOnboardingConsentResult } from "~/lib/onboarding/store";
+import {
+  recordOnboardingConsentResult,
+  recordOnboardingStorageReturn,
+} from "~/lib/onboarding/store";
 import FeedLoading from "~/components/loading";
 import { AppLeftSidebar, AppRightSidebar } from "~/components/app-sidebar";
 import { Button } from "~/components/ui/button";
@@ -301,6 +304,7 @@ const ATPROTO_STORAGE_RETURN = {
     "Couldn't update your Atmosphere permissions. Please try again.",
   // A PDS that returned no private space has none: show the pane saying so.
   onResult(result: string) {
+    recordOnboardingStorageReturn();
     if (result !== "unsupported") return undefined;
     recordPrivateSpaceRefusal();
     return "atproto-storage" as const;

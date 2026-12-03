@@ -582,9 +582,10 @@ export async function unlinkAtprotoConnection(userId: string): Promise<void> {
       .update(atprotoConnections)
       .set({
         userId: null,
-        // The location stays for as long as the unbound row does, so linking
-        // again soon does not go back to publishing. An unfinished move is
-        // dropped: what it had not carried over stays where it was.
+        // The location stays, and the sweep keeps a row that chose the
+        // private space, so a later link never goes back to publishing. An
+        // unfinished move is dropped: what it had not carried over stays
+        // where it was.
         storageMove: null,
         subscriptionRepoRev: null,
         subscriptionListingDigest: null,

@@ -25,6 +25,7 @@ import { storageChangeNeedsWriteScope } from "~/server/auth/atproto/storage-sett
 import {
   atprotoStorageChangeSchema,
   DEFAULT_ATPROTO_STORAGE_LOCATION,
+  storagePause,
   usesPrivateStorage,
 } from "~/lib/auth/atproto-storage";
 import { didSchema, identifierSchema } from "~/server/auth/atproto/schemas";
@@ -105,7 +106,6 @@ export const getConnectionStatus = protectedProcedure.handler(
     const scopes = connection?.scopes;
     const storageLocation =
       connection?.storageLocation ?? DEFAULT_ATPROTO_STORAGE_LOCATION;
-    const storesPrivately = !!connection && usesPrivateStorage(connection);
 
     return {
       isConnected,
@@ -125,10 +125,16 @@ export const getConnectionStatus = protectedProcedure.handler(
         /** The data saved before the last change is still on its way. */
         moving: !!connection?.storageMove,
         /**
-         * The grant no longer reaches the private space, so sync waits for
-         * the user to grant it again.
+         * The side of the storage the grant no longer reaches, so sync or
+         * the move waits for the user to grant it again.
          */
-        paused: isConnected && storesPrivately && !hasAtprotoSpaceScope(scopes),
+        paused:
+          isConnected && connection
+            ? storagePause(connection, {
+                reachesPrivateSpace: hasAtprotoSpaceScope(scopes),
+                writesPublicRepository: hasAtprotoWriteScope(scopes),
+              })
+            : null,
         /** Which permissions the stored grant already holds. */
         hasPublicWriteScope: isConnected && hasAtprotoWriteScope(scopes),
         hasPrivateScope: isConnected && hasAtprotoSpaceScope(scopes),
@@ -324,9 +330,8 @@ export const changeStorageLocation = protectedProcedure
   });
 
 /**
- * Ask again for the private space after the grant lost it. Nothing about the
- * location changes: the consent return only schedules the sync that was
- * waiting.
+ * Ask again for what the grant lost. Nothing about the location changes: the
+ * consent return only schedules the sync or the move that was waiting.
  */
 export const restoreStorageAccess = protectedProcedure.handler(
   async ({ context }) => {
@@ -334,10 +339,12 @@ export const restoreStorageAccess = protectedProcedure.handler(
       context.db,
       context.user.id,
     );
+    // The change in force: where the data is, and how the move still under
+    // way treats what it leaves, which decides whether it writes publicly.
+    const leavesNothingBehind = connection.storageMove?.keepCopy === false;
     return requestStorageConsent(context.user.id, connection, {
       location: connection.storageLocation,
-      // Read only by a change that moves data, which this is not.
-      existingData: "copy",
+      existingData: leavesNothingBehind ? "move" : "copy",
     });
   },
 );

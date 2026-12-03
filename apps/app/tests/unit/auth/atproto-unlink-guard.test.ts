@@ -64,7 +64,7 @@ const DID = "did:plc:guarded";
 const publicStorage = {
   location: "public",
   moving: false,
-  paused: false,
+  paused: null,
   hasPublicWriteScope: false,
   hasPrivateScope: false,
 };

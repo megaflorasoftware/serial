@@ -25,8 +25,10 @@ import {
   ATPROTO_PUBLIC_COPIES_NOTICE,
   ATPROTO_STORAGE_LOCATION_COPY,
   ATPROTO_STORAGE_LOCATIONS,
+  ATPROTO_STORAGE_PAUSE_NOTICES,
   ATPROTO_STORAGE_PERMISSIONS_NOTICES,
   otherStorageLocation,
+  storageMoveWritesPublicly,
   subscriptionCountLabel,
 } from "~/lib/auth/atproto-storage";
 import { orpc } from "~/lib/orpc";
@@ -35,7 +37,8 @@ import { orpc } from "~/lib/orpc";
 export type AtprotoStorageStatus = {
   location: AtprotoStorageLocation;
   moving: boolean;
-  paused: boolean;
+  /** The side of the storage the grant cannot reach, if any. */
+  paused: AtprotoStorageLocation | null;
   hasPublicWriteScope: boolean;
   hasPrivateScope: boolean;
 };
@@ -103,11 +106,17 @@ function useStorageAccessRestore() {
  * Sync is waiting for the private space. Same treatment as the reconnect
  * banner: amber strip, state on the left, the one action on the right.
  */
-function StoragePausedBanner({ disabled }: { disabled: boolean }) {
+function StoragePausedBanner({
+  paused,
+  disabled,
+}: {
+  paused: AtprotoStorageLocation;
+  disabled: boolean;
+}) {
   const { restore, busy } = useStorageAccessRestore();
   return (
     <div className="flex items-center justify-between gap-3 bg-amber-500 px-4 py-2 text-sm font-medium text-amber-950">
-      <span>Sync paused. Serial can&apos;t reach your private space.</span>
+      <span>{ATPROTO_STORAGE_PAUSE_NOTICES[paused]}</span>
       <Button
         type="button"
         size="sm"
@@ -184,7 +193,9 @@ export function AtprotoStorageRow({
             <ChevronRightIcon className="text-muted-foreground" size={20} />
           )}
         </button>
-        {storage.paused && <StoragePausedBanner disabled={disabled} />}
+        {storage.paused && (
+          <StoragePausedBanner paused={storage.paused} disabled={disabled} />
+        )}
       </div>
     </div>
   );
@@ -361,9 +372,12 @@ export function AtprotoStorageDataStep({
       description: `${subscriptions} ${verbs.copy} to ${to.phrase}. ${verbs.originals} ${from.visibility} and ${verbs.stop} updating.`,
     },
   ];
-  // Either location is one side of every change, and public records are
-  // written when data arrives there or leaves for good.
-  const writesPublicly = target === "public" || existingData === "move";
+  // Either location is one side of every change, so the private space is
+  // always needed. Public writes depend on the choice.
+  const writesPublicly = storageMoveWritesPublicly(
+    target,
+    existingData === "copy",
+  );
   const needsConsent =
     !storage.hasPrivateScope ||
     (writesPublicly && !storage.hasPublicWriteScope);

@@ -60,7 +60,7 @@ describe("publication sync check and storage location", () => {
   it("reports a pending move before anything else, whichever directions are on", async () => {
     const moving = row({
       storageLocation: "private",
-      scopes: `atproto ${SPACE_SCOPE}`,
+      scopes: `atproto include:site.standard.authSocial ${SPACE_SCOPE}`,
       storageMove: { from: "public", keepCopy: false },
       importSubscriptions: false,
       exportSubscriptions: false,
@@ -82,6 +82,25 @@ describe("publication sync check and storage location", () => {
         remote(),
       ),
     ).toEqual({ state: "disabled" });
+  });
+
+  it("holds a move that must write publicly until the grant allows it", async () => {
+    const leavingPublic = row({
+      storageLocation: "private",
+      scopes: `atproto ${SPACE_SCOPE}`,
+      storageMove: { from: "public", keepCopy: false },
+    });
+    // The originals cannot be deleted without public write.
+    expect(await checkPublicationSync(leavingPublic, remote())).toEqual({
+      state: "disabled",
+    });
+    // Keeping a copy writes nothing publicly, so the same grant is enough.
+    expect(
+      await checkPublicationSync(
+        { ...leavingPublic, storageMove: { from: "public", keepCopy: true } },
+        remote(),
+      ),
+    ).toEqual({ state: "moving" });
   });
 
   it("leaves a connection with sync off and nothing to move alone", async () => {

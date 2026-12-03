@@ -1283,8 +1283,8 @@ export const atprotoConnections = sqliteTable(
       .default(false),
     /**
      * Where this connection keeps its Atmosphere data. Unlink leaves it
-     * alone, so linking again before the unbound row is swept does not go
-     * back to publishing what the user made private.
+     * alone and the sweep keeps an unbound row that chose the private space,
+     * so a later link never publishes what the user made private.
      */
     storageLocation: text("storage_location")
       .$type<AtprotoStorageLocation>()

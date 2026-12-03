@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { and, asc, eq, isNull, lt, lte, or, sql } from "drizzle-orm";
+import { and, asc, eq, isNotNull, isNull, lt, lte, or, sql } from "drizzle-orm";
 import { checkPublicationSync, earliest, syncCheckColumns } from "./check";
 import { nextPublicationSyncAttempt } from "./requests";
+import { retryDelayMs } from "./retry";
 import { scheduleUnchangedSince } from "./state";
 import { throttleWithTrailing } from "./throttle";
 import type { SubscriptionRemote, SyncCheckRow } from "./check";
@@ -102,13 +103,11 @@ async function refreshesInBackground(account: Account) {
   return (await automaticRssOwnerForAccount(account)) === "background-task";
 }
 
-/** How long a move that failed waits before its next pass. */
-const MOVE_RETRY_MS = 60_000;
-
 /**
  * One pass of a storage move, as the result a run reports. Another run is due
  * at once either way: the rest of the move, or the first sync against the new
- * location. A pass that failed waits and tries again, since the user was told
+ * location. A pass that failed tries again on the shared retry rule, a minute
+ * later at first and then less often, and never gives up: the user was told
  * the data is on its way.
  */
 async function runStorageMove(
@@ -117,18 +116,26 @@ async function runStorageMove(
   move: JobDependencies["move"],
 ): Promise<PublicationSyncResult> {
   const counts = emptyPublicationSyncCounts();
+  const storageMove = job.storageMove!;
   try {
     const run =
       move ?? (await import("./storage-move")).moveSubscriptionStorage;
-    await run(database, { ...job, storageMove: job.storageMove! });
+    await run(database, { ...job, storageMove });
     return { ...counts, status: "partial", deferred: 1 };
   } catch (error) {
     logError("[publication-sync] storage move failed", error);
+    const failures = (storageMove.failures ?? 0) + 1;
+    await database
+      .update(connections)
+      .set({ storageMove: { ...storageMove, failures } })
+      .where(
+        and(eq(connections.id, job.id), isNotNull(connections.storageMove)),
+      );
     return {
       ...counts,
       status: "partial",
       deferred: 1,
-      retryAt: new Date(Date.now() + MOVE_RETRY_MS),
+      retryAt: new Date(Date.now() + retryDelayMs(failures)),
     };
   }
 }

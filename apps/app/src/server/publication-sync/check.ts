@@ -4,7 +4,11 @@ import type { SubscriptionListing } from "./record-store";
 import type { DatabaseAtprotoConnection } from "~/server/db/schema";
 import type { AtprotoStorageLocation } from "~/lib/auth/atproto-storage";
 import { atprotoConnections as connections } from "~/server/db/schema";
-import { hasAtprotoSpaceScope } from "~/server/auth/atproto/config";
+import {
+  hasAtprotoSpaceScope,
+  hasAtprotoWriteScope,
+} from "~/server/auth/atproto/config";
+import { storagePause } from "~/lib/auth/atproto-storage";
 
 /** Everything a check reads, so deciding costs one row and no claim. */
 export const syncCheckColumns = {
@@ -111,13 +115,13 @@ function isUsable(row: SyncCheckRow | undefined): row is SyncCheckRow {
   return !!row?.userId && row.hasSession && row.status === "active";
 }
 
-/**
- * Whether the stored grant reaches a private location. Without it Serial
- * waits for the user to grant it again and never uses the public repository
- * in its place.
- */
-function reaches(row: SyncCheckRow, location: AtprotoStorageLocation) {
-  return location === "public" || hasAtprotoSpaceScope(row.scopes);
+/** Whether the stored grant reaches every side of the storage in use. */
+function reachesStorage(row: SyncCheckRow) {
+  const paused = storagePause(row, {
+    reachesPrivateSpace: hasAtprotoSpaceScope(row.scopes),
+    writesPublicRepository: hasAtprotoWriteScope(row.scopes),
+  });
+  return paused === null;
 }
 
 function syncsSubscriptions(row: SyncCheckRow) {
@@ -146,12 +150,10 @@ export async function checkPublicationSync(
   injectedRemote?: SubscriptionRemote,
   now = new Date(),
 ): Promise<SyncCheck> {
-  if (!isUsable(row) || !reaches(row, row.storageLocation))
-    return { state: "disabled" };
-  if (row.storageMove)
-    return reaches(row, row.storageMove.from)
-      ? { state: "moving" }
-      : { state: "disabled" };
+  // Without the permission Serial waits for the user to grant it again, and
+  // never uses the other location in its place.
+  if (!isUsable(row) || !reachesStorage(row)) return { state: "disabled" };
+  if (row.storageMove) return { state: "moving" };
   if (!syncsSubscriptions(row)) return { state: "disabled" };
   const remote = injectedRemote ?? remoteOf(row.storageLocation);
   const retryDue =

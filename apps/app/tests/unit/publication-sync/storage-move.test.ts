@@ -401,7 +401,16 @@ describe("a move in the job queue", () => {
     expect(continued).toBe(false);
     const next = (await connection()).subscriptionNextAttemptAt;
     expect(next!.getTime()).toBeGreaterThan(Date.now() + 30_000);
-    expect((await connection()).storageMove).not.toBeNull();
+    expect((await connection()).storageMove).toMatchObject({ failures: 1 });
+    // The next failure waits longer, on the shared retry rule.
+    await fixture.database
+      .update(atprotoConnections)
+      .set({ subscriptionNextAttemptAt: new Date(0) });
+    await runJobs(moveStorage);
+    expect((await connection()).storageMove).toMatchObject({ failures: 2 });
+    expect(
+      (await connection()).subscriptionNextAttemptAt!.getTime(),
+    ).toBeGreaterThan(Date.now() + 90_000);
   });
 
   it("keeps sync out of both locations until the move is done", async () => {
