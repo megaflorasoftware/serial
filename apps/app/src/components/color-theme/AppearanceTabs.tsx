@@ -45,7 +45,7 @@ export function AppearanceTabs({ kind }: { kind?: PageWidthKind }) {
           </TabsTrigger>
         ))}
       </TabsList>
-      <TabsContent value="design">
+      <TabsContent value="design" className="px-4 pt-2 pb-4">
         <DesignTab />
       </TabsContent>
       {media.map((mediaKind) => (
