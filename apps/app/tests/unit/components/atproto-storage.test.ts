@@ -14,7 +14,7 @@ import {
 import {
   recordPrivateSpaceRefusal,
   usePrivateSpaceRefusal,
-} from "~/components/connections/AtprotoStorage";
+} from "~/components/connections/usePrivateSpaceRefusal";
 
 const {
   connectionStatus,

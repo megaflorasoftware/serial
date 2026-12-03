@@ -140,6 +140,9 @@ export const ATPROTO_STORAGE_PAUSE_NOTICES: Record<
 export const ATPROTO_PUBLIC_COPIES_NOTICE =
   "Other services may already have a copy of what was public.";
 
+/** How often the pane asks whether a move has finished. */
+export const ATPROTO_STORAGE_MOVE_POLL_MS = 3000;
+
 /** What the row says is under way, in place of the subscription count. */
 export const ATPROTO_STORAGE_ACTIVITY = {
   moving: "Moving...",

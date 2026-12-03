@@ -9,13 +9,13 @@ import {
   AtprotoStorageDataStep,
   AtprotoStorageLocationStep,
   AtprotoStorageRow,
-  STORAGE_MOVE_POLL_MS,
 } from "./AtprotoStorage";
 import { ConnectedAccountRow } from "./ConnectedAccountRow";
 import { ConnectionListRow } from "./ConnectionListRow";
 import { useLoadingMode } from "~/lib/data/loading-machine";
 import { AtprotoHandleField } from "~/components/auth/AtprotoHandleField";
 import { Button } from "~/components/ui/button";
+import { ATPROTO_STORAGE_MOVE_POLL_MS } from "~/lib/auth/atproto-storage";
 import { orpc } from "~/lib/orpc";
 
 function AtprotoConnectionForm() {
@@ -57,7 +57,7 @@ function useAtprotoConnectionStatus() {
       const awaitingHandleBackfill =
         !!data?.isConnected && !!data.handle?.startsWith("did:");
       if (awaitingHandleBackfill) return 3000;
-      return data?.storage.moving ? STORAGE_MOVE_POLL_MS : false;
+      return data?.storage.moving ? ATPROTO_STORAGE_MOVE_POLL_MS : false;
     },
   });
 }

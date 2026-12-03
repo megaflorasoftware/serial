@@ -10,8 +10,8 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { create } from "zustand";
 import { useConsentRedirect } from "./useConsentRedirect";
+import { usePrivateSpaceRefusal } from "./usePrivateSpaceRefusal";
 import type {
   AtprotoExistingDataChoice,
   AtprotoStorageLocation,
@@ -42,20 +42,6 @@ export type AtprotoStorageStatus = {
   hasPublicWriteScope: boolean;
   hasPrivateScope: boolean;
 };
-
-/** How often the pane asks whether a move has finished. */
-export const STORAGE_MOVE_POLL_MS = 3000;
-
-/**
- * The PDS returned from a permission request without the private space, so it
- * has none, whatever the earlier check said. Kept for the page's lifetime so
- * the pane stops offering it.
- */
-export const usePrivateSpaceRefusal = create(() => ({ refused: false }));
-
-export function recordPrivateSpaceRefusal() {
-  usePrivateSpaceRefusal.setState({ refused: true });
-}
 
 /** What only the PDS knows: whether it has spaces, and how much is stored. */
 function useAtprotoStorageOverview(
@@ -269,7 +255,12 @@ export function AtprotoStorageLocationStep({
   onContinue: () => void;
 }) {
   const { privateSupported } = useAtprotoStorageOverview(storage);
-  const [selected, setSelected] = useState(storage.location);
+  // There are two locations, so the pick is whether to leave the current
+  // one. It follows the connection if its location changes underneath.
+  const [leaving, setLeaving] = useState(false);
+  const selected = leaving
+    ? otherStorageLocation(storage.location)
+    : storage.location;
 
   return (
     <div className="grid gap-6">
@@ -285,13 +276,13 @@ export function AtprotoStorageLocationStep({
               storage.location !== "private" &&
               !privateSupported
             }
-            onSelect={() => setSelected(location)}
+            onSelect={() => setLeaving(location !== storage.location)}
           />
         ))}
       </div>
       <Button
         type="button"
-        disabled={selected === storage.location || storage.moving}
+        disabled={!leaving || storage.moving}
         onClick={onContinue}
       >
         Continue

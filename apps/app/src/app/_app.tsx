@@ -50,7 +50,7 @@ import {
   ATPROTO_STORAGE_RESULT_PARAM,
 } from "~/lib/auth/atproto";
 import { ATPROTO_PRIVATE_SPACE_UNSUPPORTED_NOTICE } from "~/lib/auth/atproto-storage";
-import { recordPrivateSpaceRefusal } from "~/components/connections/AtprotoStorage";
+import { recordPrivateSpaceRefusal } from "~/components/connections/usePrivateSpaceRefusal";
 import { useContentPage } from "~/lib/hooks/useContentPage";
 import { authMiddleware } from "~/server/auth";
 import { orpc, orpcRouterClient } from "~/lib/orpc";
@@ -226,8 +226,6 @@ function useAtprotoReturn(
     successMessage?: string;
     errorMessages: Record<string, string>;
     fallbackErrorMessage: string;
-    /** Acts on the result and names the pane to reopen, when not Atmosphere's. */
-    onResult?: (result: string) => ConnectionsPane | undefined;
   },
 ) {
   const launchDialog = useDialogStore((s) => s.launchDialog);
@@ -273,9 +271,16 @@ function useAtprotoReturn(
     }
     if (param === ATPROTO_CONSENT_RESULT_PARAM)
       recordOnboardingConsentResult(result);
-    launchDialog("connections", {
-      connectionsPane: outcome.onResult?.(result) ?? "atproto",
-    });
+    if (param === ATPROTO_STORAGE_RESULT_PARAM) recordOnboardingStorageReturn();
+    // A PDS that returned no private space has none: remember it, and show
+    // the pane that says so.
+    const privateSpaceRefused =
+      param === ATPROTO_STORAGE_RESULT_PARAM && result === "unsupported";
+    if (privateSpaceRefused) recordPrivateSpaceRefusal();
+    const pane: ConnectionsPane = privateSpaceRefused
+      ? "atproto-storage"
+      : "atproto";
+    launchDialog("connections", { connectionsPane: pane });
   }, [launchDialog, queryClient, isRestoring, param, outcome]);
 }
 
@@ -302,13 +307,6 @@ const ATPROTO_STORAGE_RETURN = {
   },
   fallbackErrorMessage:
     "Couldn't update your Atmosphere permissions. Please try again.",
-  // A PDS that returned no private space has none: show the pane saying so.
-  onResult(result: string) {
-    recordOnboardingStorageReturn();
-    if (result !== "unsupported") return undefined;
-    recordPrivateSpaceRefusal();
-    return "atproto-storage" as const;
-  },
 };
 
 function useAtprotoLinkReturn() {
