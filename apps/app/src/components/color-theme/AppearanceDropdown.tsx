@@ -14,7 +14,7 @@ export function AppearanceDropdown({
   kind?: PageWidthKind;
 }) {
   return (
-    <ResponsiveDropdown trigger={children} side="right">
+    <ResponsiveDropdown trigger={children} side="right" flush>
       <AppearanceTabs kind={kind} />
     </ResponsiveDropdown>
   );

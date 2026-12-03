@@ -3,8 +3,15 @@ import { z } from "zod";
 
 import { parseHSL, serializeHSL } from "./hsl";
 import { PAGE_WIDTH_COLUMNS } from "./page-widths";
+import type { ThemeMode } from "~/lib/constants/theme-colors";
 import { ARTICLE_FONT_FAMILIES } from "~/lib/constants/article-fonts";
 import { isPageWidthStep, PAGE_WIDTH_KINDS } from "~/lib/constants/page-widths";
+import {
+  THEME_HUE_RANGE,
+  THEME_LIGHTNESS_RANGES,
+  THEME_MODES,
+  THEME_SATURATION_RANGE,
+} from "~/lib/constants/theme-colors";
 import { userConfig } from "~/server/db/schema";
 import { protectedProcedure, publicProcedure } from "~/server/orpc/base";
 
@@ -18,7 +25,7 @@ export type UserConfigValues = {
 export const setThemeHSL = protectedProcedure
   .input(
     z.object({
-      theme: z.enum(["light", "dark"]),
+      theme: z.enum(THEME_MODES),
       hsl: z.tuple([z.number(), z.number(), z.number()]),
     }),
   )
@@ -120,21 +127,18 @@ export const getConfig = publicProcedure.handler(
   },
 );
 
+const within = ([min, max]: readonly [number, number]) =>
+  z.number().min(min).max(max);
+
+const themeColor = (mode: ThemeMode) =>
+  z.tuple([
+    within(THEME_HUE_RANGE),
+    within(THEME_SATURATION_RANGE),
+    within(THEME_LIGHTNESS_RANGES[mode]),
+  ]);
+
 export const setThemePair = protectedProcedure
-  .input(
-    z.object({
-      light: z.tuple([
-        z.number().min(0).max(360),
-        z.number().min(0).max(100),
-        z.number().min(70).max(100),
-      ]),
-      dark: z.tuple([
-        z.number().min(0).max(360),
-        z.number().min(0).max(100),
-        z.number().min(0).max(30),
-      ]),
-    }),
-  )
+  .input(z.object({ light: themeColor("light"), dark: themeColor("dark") }))
   .handler(async ({ context, input }) => {
     const colors = {
       lightHSL: serializeHSL(input.light),
