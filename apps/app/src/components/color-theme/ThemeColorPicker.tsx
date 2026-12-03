@@ -121,9 +121,16 @@ function BrightnessSlider({
   );
 }
 
+/** The number in `text`, or undefined while it is empty or only begun. */
+function typedNumber(text: string) {
+  const number = parseInt(text, 10);
+  return Number.isNaN(number) ? undefined : number;
+}
+
 /**
- * One typed number. What is typed stays as typed until the field is left, so
- * a value on its way to an allowed one (the 8 of 85) isn't corrected mid-word.
+ * One typed number. What is typed stays as typed until Enter or leaving the
+ * field saves it, so a value on its way to an allowed one (the 8 of 85)
+ * isn't corrected mid-word.
  */
 function ChannelField({
   label,
@@ -139,7 +146,11 @@ function ChannelField({
   onCommit: (value: number) => void;
 }) {
   const [typed, setTyped] = useState<string | null>(null);
-  const toNumber = (text: string) => parseInt(text, 10) || 0;
+  const save = () => {
+    if (typed === null) return;
+    setTyped(null);
+    onCommit(typedNumber(typed) ?? value);
+  };
 
   return (
     <label className="grid min-w-0 flex-1 gap-1">
@@ -151,17 +162,22 @@ function ChannelField({
         disabled={disabled}
         onChange={(event) => {
           setTyped(event.target.value);
-          onPreview(toNumber(event.target.value));
+          const number = typedNumber(event.target.value);
+          if (number !== undefined) onPreview(number);
         }}
-        onBlur={() => {
-          if (typed === null) return;
-          setTyped(null);
-          onCommit(toNumber(typed));
+        onBlur={save}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") save();
         }}
       />
     </label>
   );
 }
+
+type CustomDisclosure = {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+};
 
 const CHANNELS = ["Hue", "Saturation", "Lightness"];
 
@@ -173,12 +189,13 @@ function withChannel(color: ThemeHSL, channel: number, value: number) {
 
 /** The same color as exact numbers, for anyone who wants to set them by hand. */
 function CustomValues({
+  open,
+  onOpenChange,
   color,
   disabled,
   onPreview,
   onCommit,
-}: Omit<ColorControlProps, "mode">) {
-  const [open, setOpen] = useState(false);
+}: Omit<ColorControlProps, "mode"> & CustomDisclosure) {
   const valuesId = useId();
 
   return (
@@ -187,7 +204,7 @@ function CustomValues({
         type="button"
         aria-expanded={open}
         aria-controls={valuesId}
-        onClick={() => setOpen(!open)}
+        onClick={() => onOpenChange(!open)}
         className="text-muted-foreground hover:text-foreground flex w-full items-center justify-between text-sm transition-colors"
       >
         <span className="flex items-center gap-2">
@@ -219,7 +236,13 @@ function CustomValues({
   );
 }
 
-function ModeColorPicker({ mode }: { mode: ThemeMode }) {
+function ModeColorPicker({
+  mode,
+  custom,
+}: {
+  mode: ThemeMode;
+  custom: CustomDisclosure;
+}) {
   const { color, preview, commit } = useThemeColor(mode);
   const controls = {
     color,
@@ -232,7 +255,7 @@ function ModeColorPicker({ mode }: { mode: ThemeMode }) {
     <div className="grid gap-3">
       <ColorField mode={mode} {...controls} />
       <BrightnessSlider mode={mode} {...controls} />
-      <CustomValues {...controls} />
+      <CustomValues {...custom} {...controls} />
     </div>
   );
 }
@@ -241,6 +264,14 @@ function ModeColorPicker({ mode }: { mode: ThemeMode }) {
 export function ThemeColorPicker() {
   const { resolvedTheme } = useTheme();
   const mode: ThemeMode = resolvedTheme === "dark" ? "dark" : "light";
+  // Held here so Custom stays open when the mode, and with it the picker, changes.
+  const [customOpen, setCustomOpen] = useState(false);
 
-  return <ModeColorPicker key={mode} mode={mode} />;
+  return (
+    <ModeColorPicker
+      key={mode}
+      mode={mode}
+      custom={{ open: customOpen, onOpenChange: setCustomOpen }}
+    />
+  );
 }

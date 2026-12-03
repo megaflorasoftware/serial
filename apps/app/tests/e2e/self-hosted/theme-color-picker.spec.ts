@@ -104,12 +104,14 @@ test.describe("theme color picker", () => {
     page,
   }) => {
     await openAppearance(page);
-    await page.getByRole("radio", { name: "Toggle dark mode" }).click();
-    await expect(page.locator("html")).toHaveClass(/dark/);
-
     const custom = page.getByRole("button", { name: "Custom" });
     await expect(custom).toHaveAttribute("aria-expanded", "false");
     await custom.click();
+
+    // Custom stays open across a change of mode.
+    await page.getByRole("radio", { name: "Toggle dark mode" }).click();
+    await expect(page.locator("html")).toHaveClass(/dark/);
+    await expect(custom).toHaveAttribute("aria-expanded", "true");
     const hue = page.getByRole("spinbutton", { name: "Hue" });
     const saturation = page.getByRole("spinbutton", { name: "Saturation" });
     const lightness = page.getByRole("spinbutton", { name: "Lightness" });
@@ -126,12 +128,21 @@ test.describe("theme color picker", () => {
       { theme: "dark", hsl: [220, 40, 15] },
     ];
     await expect.poll(() => saves).toEqual(leftSoFar);
-    await lightness.blur();
 
+    // Enter saves too, and leaving the field afterwards doesn't save twice.
+    await lightness.press("Enter");
     await expect(lightness).toHaveValue("30");
-    await expect
-      .poll(() => saves)
-      .toEqual([...leftSoFar, { theme: "dark", hsl: [220, 40, 30] }]);
+    const entered = [...leftSoFar, { theme: "dark", hsl: [220, 40, 30] }];
+    await expect.poll(() => saves).toEqual(entered);
+
+    // An emptied field leaves the page alone and keeps its number.
+    await hue.fill("");
+    await page.waitForTimeout(200);
+    expect(await themeColor(page, "dark")).toEqual([220, 40, 30]);
+    expect(saves).toEqual(entered);
+    await hue.blur();
+    await expect(hue).toHaveValue("220");
+
     expect(await themeColor(page, "dark")).toEqual([220, 40, 30]);
     expect(await themeColor(page, "light")).toEqual([60, 10, 100]);
     await expect(colorField(page)).toHaveAttribute(
