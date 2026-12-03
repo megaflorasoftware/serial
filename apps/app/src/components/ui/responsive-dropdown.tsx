@@ -69,6 +69,8 @@ interface ResponsiveDropdownProps {
   title?: string;
   description?: string;
   side?: DropdownMenuContentProps["side"];
+  /** The content pads itself, so parts of it can reach the edges. */
+  flush?: boolean;
 }
 export function ResponsiveDropdown({
   children,
@@ -76,6 +78,7 @@ export function ResponsiveDropdown({
   title,
   description,
   side,
+  flush = false,
 }: ResponsiveDropdownProps) {
   const [open, setOpen] = React.useState(false);
   const isDesktop = useMediaQuery("(min-width: 640px)");
@@ -85,7 +88,10 @@ export function ResponsiveDropdown({
       <DropdownMenu open={open} onOpenChange={setOpen}>
         <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
         <DropdownMenuContent
-          className="w-(--radix-dropdown-menu-trigger-width) min-w-56 rounded-lg p-4"
+          className={cn(
+            "w-(--radix-dropdown-menu-trigger-width) min-w-56 rounded-lg",
+            flush ? "p-0" : "p-4",
+          )}
           align="end"
           sideOffset={4}
           side={side}
@@ -104,7 +110,7 @@ export function ResponsiveDropdown({
           <DrawerTitle>{title}</DrawerTitle>
           <DrawerDescription>{description}</DrawerDescription>
         </DrawerHeader>
-        <div className="px-4 pb-4">{children}</div>
+        <div className={cn(!flush && "px-4 pb-4")}>{children}</div>
       </DrawerContent>
     </Drawer>
   );

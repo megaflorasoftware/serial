@@ -118,15 +118,13 @@ function SettingsPaneCard({
   );
 }
 
-// The Appearance popover's content and padding.
+// The Appearance popover's content, which pads itself.
 function AppearancePaneCard() {
   const kind = usePageWidthKind();
 
   return (
-    <LeftPaneCard>
-      <div className="p-2">
-        <AppearanceTabs key={kind} kind={kind} />
-      </div>
+    <LeftPaneCard flush>
+      <AppearanceTabs key={kind} kind={kind} />
     </LeftPaneCard>
   );
 }
