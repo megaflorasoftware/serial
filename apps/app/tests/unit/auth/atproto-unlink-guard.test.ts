@@ -60,6 +60,15 @@ type Target = ReturnType<typeof createLocalBenchmarkTarget>;
 
 const DID = "did:plc:guarded";
 
+/** Where a connection keeps its data until the user says otherwise. */
+const publicStorage = {
+  location: "public",
+  moving: false,
+  paused: false,
+  hasPublicWriteScope: false,
+  hasPrivateScope: false,
+};
+
 describe("atproto connection procedures", () => {
   let session: Session;
   let target: Target;
@@ -170,6 +179,7 @@ describe("atproto connection procedures", () => {
       isConfigured: true,
       hasWriteScope: false,
       syncPreferences: { method: "none", importAsInactive: false },
+      storage: publicStorage,
     });
   });
 
@@ -188,6 +198,7 @@ describe("atproto connection procedures", () => {
       isConfigured: true,
       hasWriteScope: false,
       syncPreferences: { method: "none", importAsInactive: false },
+      storage: publicStorage,
     });
 
     // The sign-in method still exists, so disconnect must work from here.

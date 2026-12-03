@@ -1,6 +1,7 @@
 import {
   AtprotoConnectionListItem,
   AtprotoConnectionPane,
+  AtprotoStorageSteps,
 } from "./connections/AtprotoConnection";
 import {
   InstapaperConnectionListItem,
@@ -31,41 +32,80 @@ function ConnectionsList({
   );
 }
 
-const VIEW_TITLES: Record<ConnectionsPane, string> = {
-  list: "Connections",
-  instapaper: "Instapaper",
-  atproto: "Atmosphere",
-};
-
-const VIEW_DESCRIPTIONS: Record<ConnectionsPane, string> = {
-  list: "Manage your connected services",
-  instapaper: "Connect your Instapaper account",
-  atproto: "Connect your Atmosphere account",
+const VIEWS: Record<
+  ConnectionsPane,
+  { title: string; description: string; back: ConnectionsPane | null }
+> = {
+  list: {
+    title: "Connections",
+    description: "Manage your connected services",
+    back: null,
+  },
+  instapaper: {
+    title: "Instapaper",
+    description: "Connect your Instapaper account",
+    back: "list",
+  },
+  atproto: {
+    title: "Atmosphere",
+    description: "Connect your Atmosphere account",
+    back: "list",
+  },
+  "atproto-storage": {
+    title: "Data storage",
+    description: "Choose where Serial keeps your Atmosphere data",
+    back: "atproto",
+  },
+  "atproto-storage-data": {
+    title: "Data storage",
+    description: "Choose what happens to the data already saved",
+    back: "atproto-storage",
+  },
 };
 
 export function ConnectionsDialog() {
   const dialog = useDialogStore((store) => store.dialog);
-  const view = useDialogStore((store) => store.connectionsPane);
+  const pane = useDialogStore((store) => store.connectionsPane);
   const launchDialog = useDialogStore((store) => store.launchDialog);
   const onDialogOpenChange = useDialogStore((store) => store.onOpenChange);
 
-  const setView = (pane: ConnectionsPane) => {
-    launchDialog("connections", { connectionsPane: pane });
+  const setView = (next: ConnectionsPane) => {
+    launchDialog("connections", { connectionsPane: next });
   };
+  const view = VIEWS[pane];
+  const { back } = view;
 
   return (
     <ControlledResponsiveDialog
       open={dialog === "connections"}
       onOpenChange={onDialogOpenChange}
-      title={VIEW_TITLES[view]}
-      description={VIEW_DESCRIPTIONS[view]}
-      onBack={view !== "list" ? () => setView("list") : undefined}
+      title={view.title}
+      description={view.description}
+      onBack={back ? () => setView(back) : undefined}
     >
-      {view === "list" && <ConnectionsList onSelectService={setView} />}
-      {view === "instapaper" && (
+      {pane === "list" && <ConnectionsList onSelectService={setView} />}
+      {pane === "instapaper" && (
         <InstapaperConnectionPane onConnected={() => setView("list")} />
       )}
-      {view === "atproto" && <AtprotoConnectionPane />}
+      {pane === "atproto" && (
+        <AtprotoConnectionPane
+          onOpenStorage={() => setView("atproto-storage")}
+        />
+      )}
+      {pane === "atproto-storage" && (
+        <AtprotoStorageSteps
+          step="location"
+          onContinue={() => setView("atproto-storage-data")}
+          onChanged={() => setView("atproto")}
+        />
+      )}
+      {pane === "atproto-storage-data" && (
+        <AtprotoStorageSteps
+          step="data"
+          onContinue={() => setView("atproto-storage-data")}
+          onChanged={() => setView("atproto")}
+        />
+      )}
     </ControlledResponsiveDialog>
   );
 }

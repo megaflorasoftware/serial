@@ -31,6 +31,19 @@ const paused = new Map<
   { promise: Promise<void>; release: () => void; waiting: boolean }
 >();
 const writes: Array<{ method: string; uri: string }> = [];
+/** Permissioned spaces, by reference, and the records each account keeps in them. */
+type SpaceRecord = {
+  collection: string;
+  rkey: string;
+  cid: string;
+  value: RecordValue;
+};
+const spaces = new Set<string>();
+const spaceRecords = new Map<string, SpaceRecord>();
+const spaceRevisions = new Map<string, number>();
+/** Accounts whose PDS behaves like one released before spaces existed. */
+const withoutSpaces = new Set<string>();
+const isSpaceScope = (token: string) => token.startsWith("space:");
 
 function hash(value: string) {
   return createHash("sha256").update(value).digest("base64url");
@@ -146,6 +159,98 @@ function remove(repo: string, uri: string) {
   stream.commit(repo, collection!, rkey!, revisions.get(repo)!);
 }
 
+/**
+ * `com.atproto.space.*` for the signed-in account. A space reference is
+ * `at:space/{did}/{type}/{skey}` and a record in it adds
+ * `/{author}/{collection}/{rkey}`.
+ */
+async function spaceRequest(
+  request: IncomingMessage,
+  url: URL,
+): Promise<[value: unknown, status: number]> {
+  const access = request.headers.authorization?.replace(/^DPoP /, "") ?? "";
+  const grant = tokens.get(access);
+  if (!grant) return [{ error: "AuthMissing" }, 401];
+  requireValue(
+    dpop(request, url, access) === grant.key,
+    "Invalid space proof binding",
+  );
+  if (withoutSpaces.has(grant.did))
+    return [{ error: "MethodNotImplemented" }, 501];
+  if (!grant.scope.split(" ").some(isSpaceScope))
+    return [{ error: "InsufficientScope" }, 403];
+  const method = url.pathname.slice("/xrpc/com.atproto.space.".length);
+  const input = z
+    .object({
+      space: z.string().default(""),
+      spaceType: z.string().default(""),
+      skey: z.string().default(""),
+      repo: z.string().default(grant.did),
+      collection: z.string().default(""),
+      rkey: z.string().default(""),
+      record: z.record(z.string(), z.unknown()).default({}),
+    })
+    .parse(
+      request.method === "POST"
+        ? JSON.parse(await body(request))
+        : Object.fromEntries(url.searchParams),
+    );
+  requireValue(input.repo === grant.did, "Unauthorized space repository");
+  if (method === "createSpace") {
+    const space = `at:space/${grant.did}/${input.spaceType}/${input.skey}`;
+    if (spaces.has(space)) return [{ error: "SpaceAlreadyExists" }, 400];
+    spaces.add(space);
+    return [{ space }, 200];
+  }
+  if (method === "listSpaces")
+    return [
+      {
+        spaces: [...spaces]
+          .filter((space) => space.startsWith(`at:space/${grant.did}/`))
+          .map((space) => ({
+            space,
+            ...(spaceRevisions.has(space)
+              ? { repoRev: String(spaceRevisions.get(space)) }
+              : {}),
+          })),
+      },
+      200,
+    ];
+  if (!spaces.has(input.space)) return [{ error: "SpaceNotFound" }, 400];
+  const prefix = `${input.space}/${grant.did}/${input.collection}/`;
+  const uri = `${prefix}${input.rkey}`;
+  const advance = () =>
+    spaceRevisions.set(input.space, (spaceRevisions.get(input.space) ?? 0) + 1);
+  if (method === "listRecords")
+    return [
+      {
+        records: [...spaceRecords]
+          .filter(([recordUri]) => recordUri.startsWith(prefix))
+          .map(([, record]) => record),
+      },
+      200,
+    ];
+  if (method === "putRecord") {
+    const cid = recordCid(JSON.stringify(input.record));
+    spaceRecords.set(uri, {
+      collection: input.collection,
+      rkey: input.rkey,
+      cid,
+      value: input.record,
+    });
+    advance();
+    writes.push({ method: `com.atproto.space.${method}`, uri });
+    return [{ uri, cid }, 200];
+  }
+  if (method === "deleteRecord") {
+    spaceRecords.delete(uri);
+    advance();
+    writes.push({ method: `com.atproto.space.${method}`, uri });
+    return [{}, 200];
+  }
+  return [{ error: "MethodNotImplemented" }, 501];
+}
+
 const server = createServer(async (request, response) => {
   const url = new URL(request.url ?? "/", origin);
   const json = (value: unknown, status = 200) => {
@@ -206,7 +311,11 @@ const server = createServer(async (request, response) => {
       const id = `urn:ietf:params:oauth:request_uri:${randomUUID()}`;
       requests.set(id, {
         did,
-        scope: params.get("scope") ?? "",
+        // A PDS without spaces grants the rest and leaves the space out.
+        scope: (params.get("scope") ?? "")
+          .split(" ")
+          .filter((token) => !withoutSpaces.has(did) || !isSpaceScope(token))
+          .join(" "),
         key,
         clientId: params.get("client_id") ?? "",
         redirectUri,
@@ -300,7 +409,14 @@ const server = createServer(async (request, response) => {
     if (url.pathname === "/control" && request.method === "POST") {
       const input = z
         .object({
-          operation: z.enum(["put", "delete", "inspect", "pause", "release"]),
+          operation: z.enum([
+            "put",
+            "delete",
+            "inspect",
+            "pause",
+            "release",
+            "disable-spaces",
+          ]),
           repo: z.string(),
           collection: z.string().default(""),
           rkey: z.string().default(""),
@@ -319,6 +435,7 @@ const server = createServer(async (request, response) => {
         paused.get(input.repo)?.release();
         paused.delete(input.repo);
       }
+      if (input.operation === "disable-spaces") withoutSpaces.add(input.repo);
       if (input.operation === "put")
         return json(
           store(input.repo, input.collection, input.rkey, input.value),
@@ -332,10 +449,15 @@ const server = createServer(async (request, response) => {
         records: [...records.values()].filter((record) =>
           record.uri.startsWith(`at://${input.repo}/`),
         ),
+        privateRecords: [...spaceRecords]
+          .filter(([uri]) => uri.startsWith(`at:space/${input.repo}/`))
+          .map(([uri, record]) => ({ uri, value: record.value })),
         writes,
         waiting: paused.get(input.repo)?.waiting ?? false,
       });
     }
+    if (url.pathname.startsWith("/xrpc/com.atproto.space."))
+      return json(...(await spaceRequest(request, url)));
     if (url.pathname.startsWith("/xrpc/")) {
       const method = url.pathname.slice(6);
       const input = z

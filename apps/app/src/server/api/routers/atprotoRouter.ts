@@ -2,6 +2,7 @@ import { ORPCError } from "@orpc/server";
 import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import type { DatabaseAtprotoConnection } from "~/server/db/schema";
+import type { AtprotoStorageChange } from "~/lib/auth/atproto-storage";
 import type { ORPCContext } from "~/server/orpc/base";
 import {
   getPublicationSyncJob,
@@ -14,9 +15,17 @@ import {
   getEnabledAuthProviders,
 } from "~/lib/constants";
 import {
-  ATPROTO_FULL_SCOPE,
+  atprotoScopeForStorage,
+  atprotoScopeWith,
+  hasAtprotoSpaceScope,
+  hasAtprotoStorageScope,
   hasAtprotoWriteScope,
 } from "~/server/auth/atproto/config";
+import { storageChangeNeedsWriteScope } from "~/server/auth/atproto/storage-settings";
+import {
+  atprotoStorageChangeSchema,
+  DEFAULT_ATPROTO_STORAGE_LOCATION,
+} from "~/lib/auth/atproto-storage";
 import { didSchema, identifierSchema } from "~/server/auth/atproto/schemas";
 import {
   atprotoSyncPreferencesSchema,
@@ -92,6 +101,12 @@ export const getConnectionStatus = protectedProcedure.handler(
     // mid-unlink. Either way the row must surface reconnect and disconnect
     // affordances rather than a bare "not connected".
     const needsReconnect = (!!connection || !!accountRow) && !isConnected;
+    const scopes = connection?.scopes;
+    const storageLocation =
+      connection?.storageLocation ?? DEFAULT_ATPROTO_STORAGE_LOCATION;
+    const storesPrivately =
+      storageLocation === "private" ||
+      connection?.storageMove?.from === "private";
 
     return {
       isConnected,
@@ -100,10 +115,25 @@ export const getConnectionStatus = protectedProcedure.handler(
         connection?.handle ?? connection?.did ?? accountRow?.accountId ?? null,
       isConfigured: isAtprotoConfigured(),
       /** Whether the stored grant lets a write method save without consent. */
-      hasWriteScope: isConnected && hasAtprotoWriteScope(connection?.scopes),
+      hasWriteScope:
+        isConnected &&
+        hasAtprotoStorageScope(connection?.scopes, storageLocation),
       syncPreferences: syncPreferencesFromSettings(
         connection ?? DEFAULT_ATPROTO_SYNC_SETTINGS,
       ),
+      storage: {
+        location: storageLocation,
+        /** The data saved before the last change is still on its way. */
+        moving: !!connection?.storageMove,
+        /**
+         * The grant no longer reaches the private space, so sync waits for
+         * the user to grant it again.
+         */
+        paused: isConnected && storesPrivately && !hasAtprotoSpaceScope(scopes),
+        /** Which permissions the stored grant already holds. */
+        hasPublicWriteScope: isConnected && hasAtprotoWriteScope(scopes),
+        hasPrivateScope: isConnected && hasAtprotoSpaceScope(scopes),
+      },
     };
   },
 );
@@ -132,7 +162,7 @@ export const saveSyncSettings = protectedProcedure
 
     if (
       syncMethodNeedsWriteScope(input.method) &&
-      !hasAtprotoWriteScope(connection.scopes)
+      !hasAtprotoStorageScope(connection.scopes, connection.storageLocation)
     ) {
       // A Consent upgrade starts an authorize round trip like a link, so
       // it shares the link budget.
@@ -140,7 +170,10 @@ export const saveSyncSettings = protectedProcedure
       try {
         const url = await upgradeAtprotoAuth({
           did: connection.did,
-          scope: ATPROTO_FULL_SCOPE,
+          scope: atprotoScopeForStorage(
+            connection.scopes,
+            connection.storageLocation,
+          ),
           userId: context.user.id,
           pendingSyncPreferences: input,
           syncSettingsVersion: connection.syncSettingsVersion,
@@ -171,6 +204,144 @@ export const saveSyncSettings = protectedProcedure
     wakeFeedOriginChecks(context.db);
     return { saved: true as const, consentUrl: null };
   });
+
+/** The signed-in user's connection, when it holds working credentials. */
+async function requireActiveConnection(db: AtprotoDatabase, userId: string) {
+  const connection = await db.query.atprotoConnections.findFirst({
+    where: eq(atprotoConnections.userId, userId),
+  });
+  if (!connection || !isConnectionActive(connection)) {
+    throw new ORPCError("PRECONDITION_FAILED", {
+      message:
+        "Connect your Atmosphere account before changing where its data is kept.",
+    });
+  }
+  return connection;
+}
+
+/**
+ * What the Data storage pane needs from the PDS and nowhere else: whether it
+ * has private spaces at all, and how many subscriptions the current location
+ * holds, whichever app wrote them. Read when the pane opens. A count that
+ * cannot be read is null, and the pane words itself without one.
+ */
+export const getStorageOverview = protectedProcedure.handler(
+  async ({ context }) => {
+    const { did, storageLocation } = await requireActiveConnection(
+      context.db,
+      context.user.id,
+    );
+    const [{ pdsSupportsPrivateSpaces }, { createSubscriptionStore }] =
+      await Promise.all([
+        import("~/server/publication-sync/private-record-store"),
+        import("~/server/publication-sync/location-store"),
+      ]);
+    const store = createSubscriptionStore(storageLocation, {
+      did,
+      authorizeWrite: () =>
+        Promise.reject(new Error("A storage overview does not write")),
+    });
+    const [privateSupported, subscriptionCount] = await Promise.all([
+      pdsSupportsPrivateSpaces({ did }),
+      store.list().then(
+        (listing) => listing.records.length,
+        () => null,
+      ),
+    ]);
+    return { privateSupported, subscriptionCount };
+  },
+);
+
+/**
+ * Starts the consent round trip for a change of storage location. The change
+ * rides in the OAuth state and the upgrade callback saves it once the grant
+ * exists, so nothing changes if the user abandons consent.
+ */
+async function requestStorageConsent(
+  userId: string,
+  connection: DatabaseAtprotoConnection,
+  change: AtprotoStorageChange,
+) {
+  await enforceLinkRateLimit(userId);
+  try {
+    const { upgradeAtprotoAuth } =
+      await import("~/server/auth/atproto/service");
+    const url = await upgradeAtprotoAuth({
+      did: connection.did,
+      // Either location is one side of every change, so the private space
+      // is always part of the grant.
+      scope: atprotoScopeWith(connection.scopes, {
+        space: true,
+        write: storageChangeNeedsWriteScope(change),
+      }),
+      userId,
+      pendingStorageChange: change,
+      syncSettingsVersion: connection.syncSettingsVersion,
+    });
+    return { saved: false as const, consentUrl: url.toString() };
+  } catch (err) {
+    logError("[atproto] storage upgrade authorize failed:", err);
+    throw new ORPCError("BAD_REQUEST", {
+      message: "Could not request Atmosphere permissions. Please try again.",
+    });
+  }
+}
+
+/**
+ * Change where Serial keeps the user's Atmosphere data. Like a sync settings
+ * save, a change the stored grant does not cover saves nothing and returns a
+ * consent URL. Otherwise the location changes at once and the data already
+ * saved follows in the background.
+ */
+export const changeStorageLocation = protectedProcedure
+  .input(atprotoStorageChangeSchema)
+  .handler(async ({ context, input }) => {
+    const connection = await requireActiveConnection(
+      context.db,
+      context.user.id,
+    );
+    if (connection.storageMove || connection.storageLocation === input.location)
+      throw new ORPCError("CONFLICT", {
+        message: "Your data is already there, or still on its way.",
+      });
+    const grantCoversChange =
+      hasAtprotoSpaceScope(connection.scopes) &&
+      (!storageChangeNeedsWriteScope(input) ||
+        hasAtprotoWriteScope(connection.scopes));
+    if (!grantCoversChange)
+      return requestStorageConsent(context.user.id, connection, input);
+    const { persistAtprotoStorageChange } =
+      await import("~/server/auth/atproto/storage-settings");
+    const saved = await persistAtprotoStorageChange(
+      { userId: context.user.id, did: connection.did, change: input },
+      context.db,
+    );
+    if (!saved)
+      throw new ORPCError("CONFLICT", {
+        message: "Your storage settings changed. Review them and try again.",
+      });
+    wakePublicationSyncJobs(context.db);
+    return { saved: true as const, consentUrl: null };
+  });
+
+/**
+ * Ask again for the private space after the grant lost it. Nothing about the
+ * location changes: the consent return only schedules the sync that was
+ * waiting.
+ */
+export const restoreStorageAccess = protectedProcedure.handler(
+  async ({ context }) => {
+    const connection = await requireActiveConnection(
+      context.db,
+      context.user.id,
+    );
+    return requestStorageConsent(context.user.id, connection, {
+      location: connection.storageLocation,
+      // Read only by a change that moves data, which this is not.
+      existingData: "copy",
+    });
+  },
+);
 
 /**
  * Each link start fans out to identity resolution and writes an auth-state
@@ -305,6 +476,7 @@ export const reconnectAccount = protectedProcedure.handler(
         identifier: did,
         userId: context.user.id,
         previousScope: connection?.scopes ?? accountRow?.scope,
+        storesPrivately: connection?.storageLocation === "private",
       });
       return { url: url.toString() };
     } catch (err) {

@@ -30,6 +30,10 @@ import {
 } from "./constants";
 import type { AnySQLiteColumn } from "drizzle-orm/sqlite-core";
 import type { ReaderBody } from "@serial/standard-site";
+import type {
+  AtprotoStorageLocation,
+  AtprotoStorageMove,
+} from "~/lib/auth/atproto-storage";
 import type { PublicationSyncResult } from "~/lib/auth/publication-sync";
 import type { TwoStageProgress } from "~/lib/two-stage-progress";
 import type { ItemObservation } from "./feed-item-observation";
@@ -1277,6 +1281,21 @@ export const atprotoConnections = sqliteTable(
     importAsInactive: integer("import_as_inactive", { mode: "boolean" })
       .notNull()
       .default(false),
+    /**
+     * Where this connection keeps its Atmosphere data. Unlink leaves it
+     * alone, so a later link never publishes what the user made private.
+     */
+    storageLocation: text("storage_location")
+      .$type<AtprotoStorageLocation>()
+      .notNull()
+      .default("public"),
+    /**
+     * Set while the data saved before a change of location is still on its
+     * way to the new one.
+     */
+    storageMove: text("storage_move", {
+      mode: "json",
+    }).$type<AtprotoStorageMove>(),
     /**
      * Whether export was enabled since the account was linked. The first time
      * it is, existing RSS-only Feeds join the Feed origin check queue.

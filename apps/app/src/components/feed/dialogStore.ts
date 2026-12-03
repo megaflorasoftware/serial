@@ -14,7 +14,14 @@ export type DialogType =
 
 export type SubscriptionView = "overview" | "picker";
 export type SettingsPane = "main" | "export" | "delete";
-export type ConnectionsPane = "list" | "instapaper" | "atproto";
+export type ConnectionsPane =
+  | "list"
+  | "instapaper"
+  | "atproto"
+  /** Data storage, step 1: pick where Atmosphere data is kept. */
+  | "atproto-storage"
+  /** Data storage, step 2: what happens to the data already saved. */
+  | "atproto-storage-data";
 
 type DialogStore = {
   dialog: null | DialogType;

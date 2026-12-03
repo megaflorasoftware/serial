@@ -17,6 +17,7 @@ import { Header } from "../components/feed/Header";
 import { LeftPanes } from "../components/feed/left-pane/LeftPanes";
 import { GlobalImportDropzone } from "../components/feed/import/GlobalImportDropzone";
 import type React from "react";
+import type { ConnectionsPane } from "~/components/feed/dialogStore";
 import { useAppActivity } from "~/lib/hooks/useAppActivity";
 import { PublicationSyncProgress } from "~/components/connections/PublicationSyncProgress";
 import { refreshPublicationSyncProgress } from "~/lib/data/publication-sync";
@@ -43,7 +44,10 @@ import { useSubscription } from "~/lib/data/subscription";
 import {
   ATPROTO_CONSENT_RESULT_PARAM,
   ATPROTO_LINK_RESULT_PARAM,
+  ATPROTO_STORAGE_RESULT_PARAM,
 } from "~/lib/auth/atproto";
+import { ATPROTO_PRIVATE_SPACE_UNSUPPORTED_NOTICE } from "~/lib/auth/atproto-storage";
+import { recordPrivateSpaceRefusal } from "~/components/connections/AtprotoStorage";
 import { useContentPage } from "~/lib/hooks/useContentPage";
 import { authMiddleware } from "~/server/auth";
 import { orpc, orpcRouterClient } from "~/lib/orpc";
@@ -219,6 +223,8 @@ function useAtprotoReturn(
     successMessage?: string;
     errorMessages: Record<string, string>;
     fallbackErrorMessage: string;
+    /** Acts on the result and names the pane to reopen, when not Atmosphere's. */
+    onResult?: (result: string) => ConnectionsPane | undefined;
   },
 ) {
   const launchDialog = useDialogStore((s) => s.launchDialog);
@@ -264,7 +270,9 @@ function useAtprotoReturn(
     }
     if (param === ATPROTO_CONSENT_RESULT_PARAM)
       recordOnboardingConsentResult(result);
-    launchDialog("connections", { connectionsPane: "atproto" });
+    launchDialog("connections", {
+      connectionsPane: outcome.onResult?.(result) ?? "atproto",
+    });
   }, [launchDialog, queryClient, isRestoring, param, outcome]);
 }
 
@@ -282,12 +290,33 @@ const ATPROTO_CONSENT_RETURN = {
     "Couldn't update your Atmosphere permissions. Please try again.",
 };
 
+const ATPROTO_STORAGE_RETURN = {
+  successMessage: "Settings saved",
+  errorMessages: {
+    denied: "Permissions weren't granted, so your data stays where it was.",
+    changed: "Your storage settings changed. Review them and try again.",
+    unsupported: ATPROTO_PRIVATE_SPACE_UNSUPPORTED_NOTICE,
+  },
+  fallbackErrorMessage:
+    "Couldn't update your Atmosphere permissions. Please try again.",
+  // A PDS that returned no private space has none: show the pane saying so.
+  onResult(result: string) {
+    if (result !== "unsupported") return undefined;
+    recordPrivateSpaceRefusal();
+    return "atproto-storage" as const;
+  },
+};
+
 function useAtprotoLinkReturn() {
   useAtprotoReturn(ATPROTO_LINK_RESULT_PARAM, ATPROTO_LINK_RETURN);
 }
 
 function useAtprotoConsentReturn() {
   useAtprotoReturn(ATPROTO_CONSENT_RESULT_PARAM, ATPROTO_CONSENT_RETURN);
+}
+
+function useAtprotoStorageReturn() {
+  useAtprotoReturn(ATPROTO_STORAGE_RESULT_PARAM, ATPROTO_STORAGE_RETURN);
 }
 
 /**
@@ -358,6 +387,7 @@ function RootLayout() {
   usePortalReturn();
   useAtprotoLinkReturn();
   useAtprotoConsentReturn();
+  useAtprotoStorageReturn();
   const { pathname } = useLocation();
   const contentPage = useContentPage();
   // The location changes before the rendered matches swap, so a reset keyed

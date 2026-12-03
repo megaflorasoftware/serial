@@ -6,6 +6,7 @@ import { scheduleUnchangedSince } from "./state";
 import { throttleWithTrailing } from "./throttle";
 import type { SubscriptionRemote, SyncCheckRow } from "./check";
 import type { syncPublicationSubscriptions } from "./engine";
+import type { moveSubscriptionStorage } from "./storage-move";
 import type { db } from "~/server/db";
 import type {
   PublicationSyncJobStatus,
@@ -91,12 +92,45 @@ type JobDependencies = {
   refreshesInBackground?: (account: Account) => Promise<boolean>;
   /** Tells the user's open clients that the persisted status changed. */
   announce?: (userId: string) => Promise<void>;
+  /** Carries the data saved before a change of location to the new one. */
+  move?: typeof moveSubscriptionStorage;
 };
 type DueJob = SyncCheckRow &
   JobState & { scheduledAt: Date | null; role: string | null };
 
 async function refreshesInBackground(account: Account) {
   return (await automaticRssOwnerForAccount(account)) === "background-task";
+}
+
+/** How long a move that failed waits before its next pass. */
+const MOVE_RETRY_MS = 60_000;
+
+/**
+ * One pass of a storage move, as the result a run reports. Another run is due
+ * at once either way: the rest of the move, or the first sync against the new
+ * location. A pass that failed waits and tries again, since the user was told
+ * the data is on its way.
+ */
+async function runStorageMove(
+  database: typeof db,
+  job: DueJob,
+  move: JobDependencies["move"],
+): Promise<PublicationSyncResult> {
+  const counts = emptyPublicationSyncCounts();
+  try {
+    const run =
+      move ?? (await import("./storage-move")).moveSubscriptionStorage;
+    await run(database, { ...job, storageMove: job.storageMove! });
+    return { ...counts, status: "partial", deferred: 1 };
+  } catch (error) {
+    logError("[publication-sync] storage move failed", error);
+    return {
+      ...counts,
+      status: "partial",
+      deferred: 1,
+      retryAt: new Date(Date.now() + MOVE_RETRY_MS),
+    };
+  }
 }
 
 async function announceSyncStatus(userId: string) {
@@ -315,31 +349,36 @@ export async function runPublicationSyncJobs(
     );
     let result: PublicationSyncResult;
     try {
-      result = job.userId
-        ? await sync({
-            database,
-            userId: job.userId,
-            runId: job.subscriptionRequestId ?? token,
-            check,
-            onProgress: async ({ stage, completed, total }) => {
-              await database
-                .update(connections)
-                .set({
-                  subscriptionJobExpiresAt: new Date(Date.now() + JOB_LEASE_MS),
-                  ...(visible
-                    ? {
-                        subscriptionJobProgress: requestProgress(
-                          job.subscriptionJobProgress,
-                          { stage, completed, total },
-                        ),
-                      }
-                    : {}),
-                })
-                .where(claim);
-              await progressAnnouncement.request();
-            },
-          })
-        : { ...emptyPublicationSyncCounts(), status: "skipped" };
+      if (check.state === "moving")
+        result = await runStorageMove(database, row, dependencies.move);
+      else
+        result = job.userId
+          ? await sync({
+              database,
+              userId: job.userId,
+              runId: job.subscriptionRequestId ?? token,
+              check,
+              onProgress: async ({ stage, completed, total }) => {
+                await database
+                  .update(connections)
+                  .set({
+                    subscriptionJobExpiresAt: new Date(
+                      Date.now() + JOB_LEASE_MS,
+                    ),
+                    ...(visible
+                      ? {
+                          subscriptionJobProgress: requestProgress(
+                            job.subscriptionJobProgress,
+                            { stage, completed, total },
+                          ),
+                        }
+                      : {}),
+                  })
+                  .where(claim);
+                await progressAnnouncement.request();
+              },
+            })
+          : { ...emptyPublicationSyncCounts(), status: "skipped" };
     } catch (error) {
       logError("[publication-sync] queued sync failed", error);
       result = {

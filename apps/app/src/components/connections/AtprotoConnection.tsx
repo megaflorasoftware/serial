@@ -5,6 +5,12 @@ import {
   AtprotoSyncSettingsForm,
   useAtprotoSyncSettingsSave,
 } from "./AtprotoSyncSettingsForm";
+import {
+  AtprotoStorageDataStep,
+  AtprotoStorageLocationStep,
+  AtprotoStorageRow,
+  STORAGE_MOVE_POLL_MS,
+} from "./AtprotoStorage";
 import { ConnectedAccountRow } from "./ConnectedAccountRow";
 import { ConnectionListRow } from "./ConnectionListRow";
 import { useLoadingMode } from "~/lib/data/loading-machine";
@@ -44,12 +50,14 @@ function useAtprotoConnectionStatus() {
     // The link callback backfills the handle after redirecting, so a row
     // read right after linking can carry the raw DID. Poll while the
     // "handle" is still DID-shaped (real handles are domains); polling
-    // stops when the row unmounts with the dialog.
+    // stops when the row unmounts with the dialog. A storage move finishes
+    // in the background, so the pane also asks until it has.
     refetchInterval: (query) => {
       const data = query.state.data;
       const awaitingHandleBackfill =
         !!data?.isConnected && !!data.handle?.startsWith("did:");
-      return awaitingHandleBackfill ? 3000 : false;
+      if (awaitingHandleBackfill) return 3000;
+      return data?.storage.moving ? STORAGE_MOVE_POLL_MS : false;
     },
   });
 }
@@ -123,7 +131,11 @@ export function useAtprotoReconnect() {
  * disabled behind the banner: reconnect is the single call to action until
  * the credentials are back.
  */
-export function AtprotoConnectionPane() {
+export function AtprotoConnectionPane({
+  onOpenStorage,
+}: {
+  onOpenStorage: () => void;
+}) {
   const {
     data: status,
     isError,
@@ -148,17 +160,54 @@ export function AtprotoConnectionPane() {
     return <AtprotoConnectionForm />;
   }
 
-  return <ConnectedAtmospherePane status={status} />;
+  return (
+    <ConnectedAtmospherePane status={status} onOpenStorage={onOpenStorage} />
+  );
+}
+
+export type AtprotoStorageStep = "location" | "data";
+
+/**
+ * The two Data storage steps, wherever they are shown: Connections gives each
+ * its own pane, and onboarding shows them inside its sync slide.
+ */
+export function AtprotoStorageSteps({
+  step,
+  onContinue,
+  onChanged,
+}: {
+  step: AtprotoStorageStep;
+  /** Step 1 is done: the user picked the other location. */
+  onContinue: () => void;
+  /** Step 2 is done: the location changed. */
+  onChanged: () => void;
+}) {
+  const { data: status } = useAtprotoConnectionStatus();
+  if (!status) {
+    return (
+      <Loader2Icon className="text-muted-foreground animate-spin" size={20} />
+    );
+  }
+  return step === "location" ? (
+    <AtprotoStorageLocationStep
+      storage={status.storage}
+      onContinue={onContinue}
+    />
+  ) : (
+    <AtprotoStorageDataStep storage={status.storage} onChanged={onChanged} />
+  );
 }
 
 export function ConnectedAtmospherePane({
   status,
   onboarding = false,
   onSaved,
+  onOpenStorage,
 }: {
   status: NonNullable<ReturnType<typeof useAtprotoConnectionStatus>["data"]>;
   onboarding?: boolean;
   onSaved?: () => void;
+  onOpenStorage: () => void;
 }) {
   const unlinkMutation = useAtprotoUnlink();
   const reconnectMutation = useAtprotoReconnect();
@@ -195,6 +244,13 @@ export function ConnectedAtmospherePane({
         disabled={unavailable}
         saving={syncSettingsSave.busy}
         onSave={syncSettingsSave.save}
+        storage={
+          <AtprotoStorageRow
+            storage={status.storage}
+            disabled={unavailable}
+            onOpen={onOpenStorage}
+          />
+        }
       />
     </div>
   );

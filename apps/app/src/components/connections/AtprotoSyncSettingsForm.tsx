@@ -1,7 +1,9 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Loader2Icon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
+import { useConsentRedirect } from "./useConsentRedirect";
+import type { ReactNode } from "react";
 import type {
   AtprotoSyncMethod,
   AtprotoSyncPreferences,
@@ -22,16 +24,7 @@ export const ATPROTO_PERMISSIONS_NOTICE =
 
 /** The pane shares this operation state across Save and account actions. */
 export function useAtprotoSyncSettingsSave(onSaved?: () => void) {
-  // Keep controls locked until navigation, but let Back restore the form
-  // if the user abandons consent and the browser retains this page.
-  const [redirecting, setRedirecting] = useState(false);
-  useEffect(() => {
-    const onPageShow = (event: PageTransitionEvent) => {
-      if (event.persisted) setRedirecting(false);
-    };
-    window.addEventListener("pageshow", onPageShow);
-    return () => window.removeEventListener("pageshow", onPageShow);
-  }, []);
+  const { redirecting, redirectToConsent } = useConsentRedirect();
   const queryClient = useQueryClient();
 
   const saveMutation = useMutation(
@@ -40,8 +33,7 @@ export function useAtprotoSyncSettingsSave(onSaved?: () => void) {
         if (!result.saved) {
           // Nothing is saved yet: the authorization server's consent
           // screen is the confirmation, and the upgrade callback saves.
-          setRedirecting(true);
-          window.location.assign(result.consentUrl);
+          redirectToConsent(result.consentUrl);
           return;
         }
         onSaved?.();
@@ -77,8 +69,11 @@ export function AtprotoSyncSettingsForm({
   saving,
   onSave,
   onboarding = false,
+  storage,
 }: {
   onboarding?: boolean;
+  /** The Data storage row. It changes through its own action, apart from Save. */
+  storage?: ReactNode;
   savedPreferences: AtprotoSyncPreferences;
   hasWriteScope: boolean;
   disabled: boolean;
@@ -144,6 +139,7 @@ export function AtprotoSyncSettingsForm({
           </p>
         )}
       </div>
+      {storage}
       <div className="grid gap-2">
         <Label htmlFor="atproto-import-state">
           Add imported Atmosphere feeds as

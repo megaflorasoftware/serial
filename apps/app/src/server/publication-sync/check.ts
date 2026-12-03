@@ -2,7 +2,9 @@ import { createHash } from "node:crypto";
 import { sql } from "drizzle-orm";
 import type { SubscriptionListing } from "./record-store";
 import type { DatabaseAtprotoConnection } from "~/server/db/schema";
+import type { AtprotoStorageLocation } from "~/lib/auth/atproto-storage";
 import { atprotoConnections as connections } from "~/server/db/schema";
+import { hasAtprotoSpaceScope } from "~/server/auth/atproto/config";
 
 /** Everything a check reads, so deciding costs one row and no claim. */
 export const syncCheckColumns = {
@@ -14,6 +16,8 @@ export const syncCheckColumns = {
   importSubscriptions: connections.importSubscriptions,
   exportSubscriptions: connections.exportSubscriptions,
   scopes: connections.scopes,
+  storageLocation: connections.storageLocation,
+  storageMove: connections.storageMove,
   subscriptionRepoRev: connections.subscriptionRepoRev,
   subscriptionListingDigest: connections.subscriptionListingDigest,
   subscriptionRetryAt: connections.subscriptionRetryAt,
@@ -27,6 +31,8 @@ export type SyncCheckRow = Pick<
   | "importSubscriptions"
   | "exportSubscriptions"
   | "scopes"
+  | "storageLocation"
+  | "storageMove"
   | "subscriptionRepoRev"
   | "subscriptionListingDigest"
   | "subscriptionRetryAt"
@@ -34,6 +40,11 @@ export type SyncCheckRow = Pick<
 
 export type SyncCheck =
   | { state: "disabled" }
+  /**
+   * The data saved before a change of location is still on its way to the
+   * new one. Sync waits for it, whichever directions are on.
+   */
+  | { state: "moving" }
   /**
    * The subscriptions and the local Feeds both match the last finished run.
    * `retryAt` is the earliest retry still waiting for its time. `rev` is a
@@ -52,6 +63,9 @@ export type SubscriptionRemote = {
   latestRev: (did: string) => Promise<string | null>;
   list: (did: string) => Promise<SubscriptionListing>;
 };
+/** A check only reads. */
+const refuseWrite = () =>
+  Promise.reject(new Error("A sync check does not write"));
 const publicRemote: SubscriptionRemote = {
   async latestRev(did) {
     const { createPublicationClient } =
@@ -60,13 +74,25 @@ const publicRemote: SubscriptionRemote = {
   },
   async list(did) {
     const { createPublicSubscriptionStore } = await import("./record-store");
-    // The collection is public and read without a session. A check never writes.
+    // The collection is public and read without a session.
     return createPublicSubscriptionStore({
       did,
-      authorizeWrite: () =>
-        Promise.reject(new Error("A sync check does not write")),
+      authorizeWrite: refuseWrite,
     }).list();
   },
+};
+const privateStore = async (did: string) => {
+  const { createPrivateSubscriptionStore } =
+    await import("./private-record-store");
+  return createPrivateSubscriptionStore({ did, authorizeWrite: refuseWrite });
+};
+const privateRemote: SubscriptionRemote = {
+  latestRev: async (did) => (await privateStore(did)).latestRev(),
+  list: async (did) => (await privateStore(did)).list(),
+};
+const REMOTES: Record<AtprotoStorageLocation, SubscriptionRemote> = {
+  public: publicRemote,
+  private: privateRemote,
 };
 
 /**
@@ -96,15 +122,22 @@ async function readListing(remote: SubscriptionRemote, did: string) {
   }
 }
 
-function syncsSubscriptions(
-  row: SyncCheckRow | undefined,
-): row is SyncCheckRow {
-  return (
-    !!row?.userId &&
-    row.hasSession &&
-    row.status === "active" &&
-    (row.importSubscriptions || row.exportSubscriptions)
-  );
+/** The connection is linked and Serial holds a session for it. */
+function isUsable(row: SyncCheckRow | undefined): row is SyncCheckRow {
+  return !!row?.userId && row.hasSession && row.status === "active";
+}
+
+/**
+ * Whether the stored grant reaches a private location. Without it Serial
+ * waits for the user to grant it again and never uses the public repository
+ * in its place.
+ */
+function reaches(row: SyncCheckRow, location: AtprotoStorageLocation) {
+  return location === "public" || hasAtprotoSpaceScope(row.scopes);
+}
+
+function syncsSubscriptions(row: SyncCheckRow) {
+  return row.importSubscriptions || row.exportSubscriptions;
 }
 
 export function earliest(...times: Array<Date | null | undefined>) {
@@ -126,10 +159,17 @@ export function earliest(...times: Array<Date | null | undefined>) {
  */
 export async function checkPublicationSync(
   row: SyncCheckRow | undefined,
-  remote: SubscriptionRemote = publicRemote,
+  injectedRemote?: SubscriptionRemote,
   now = new Date(),
 ): Promise<SyncCheck> {
+  if (!isUsable(row) || !reaches(row, row.storageLocation))
+    return { state: "disabled" };
+  if (row.storageMove)
+    return reaches(row, row.storageMove.from)
+      ? { state: "moving" }
+      : { state: "disabled" };
   if (!syncsSubscriptions(row)) return { state: "disabled" };
+  const remote = injectedRemote ?? REMOTES[row.storageLocation];
   const retryDue =
     row.subscriptionRetryAt !== null &&
     row.subscriptionRetryAt.getTime() <= now.getTime();

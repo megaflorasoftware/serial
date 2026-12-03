@@ -13,12 +13,18 @@ const {
   saveSettings,
   unlinkAccount,
   connectionStatus,
+  storageOverview,
+  changeStorageLocation,
+  restoreStorageAccess,
   advanceSavedOnboardingStep,
 } = vi.hoisted(() => ({
   advanceSavedOnboardingStep: vi.fn(),
   saveSettings: vi.fn(),
   unlinkAccount: vi.fn(),
   connectionStatus: vi.fn(),
+  storageOverview: vi.fn(),
+  changeStorageLocation: vi.fn(),
+  restoreStorageAccess: vi.fn(),
 }));
 vi.mock("~/lib/orpc", () => ({
   orpc: {
@@ -44,6 +50,25 @@ vi.mock("~/lib/orpc", () => ({
         }),
       },
       reconnectAccount: { mutationOptions: () => ({}) },
+      getStorageOverview: {
+        queryOptions: (options: Record<string, unknown>) => ({
+          ...options,
+          queryKey: ["atproto-storage-overview"],
+          queryFn: storageOverview,
+        }),
+      },
+      changeStorageLocation: {
+        mutationOptions: (options: Record<string, unknown>) => ({
+          ...options,
+          mutationFn: changeStorageLocation,
+        }),
+      },
+      restoreStorageAccess: {
+        mutationOptions: (options: Record<string, unknown>) => ({
+          ...options,
+          mutationFn: restoreStorageAccess,
+        }),
+      },
     },
   },
 }));
@@ -70,10 +95,21 @@ const connectedStatus = {
   handle: "alice.example",
   hasWriteScope: false,
   syncPreferences: { method: "none", importAsInactive: false },
+  storage: {
+    location: "public",
+    moving: false,
+    paused: false,
+    hasPublicWriteScope: false,
+    hasPrivateScope: false,
+  },
 };
 
 beforeEach(() => {
   connectionStatus.mockResolvedValue(connectedStatus);
+  storageOverview.mockResolvedValue({
+    privateSupported: true,
+    subscriptionCount: 42,
+  });
   vi.stubGlobal(
     "ResizeObserver",
     class {
@@ -92,6 +128,8 @@ afterEach(() => {
   window.history.replaceState({}, "", "/");
 });
 
+const onOpenStorage = vi.fn();
+
 async function renderPane(onboarding = false) {
   const container = document.createElement("div");
   const root = createRoot(container);
@@ -105,7 +143,7 @@ async function renderPane(onboarding = false) {
         { client },
         onboarding
           ? createElement(OnboardingSyncSlide, { run: 4, userId: "alice" })
-          : createElement(AtprotoConnectionPane),
+          : createElement(AtprotoConnectionPane, { onOpenStorage }),
       ),
     );
   });
