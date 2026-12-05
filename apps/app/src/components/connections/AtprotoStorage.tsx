@@ -27,8 +27,8 @@ import {
   ATPROTO_STORAGE_LOCATION_COPY,
   ATPROTO_STORAGE_LOCATIONS,
   ATPROTO_STORAGE_PAUSE_NOTICES,
+  grantCoversStorageChange,
   otherStorageLocation,
-  storageMoveWritesPublicly,
   subscriptionCountLabel,
 } from "~/lib/auth/atproto-storage";
 import { orpc } from "~/lib/orpc";
@@ -255,12 +255,11 @@ export function AtprotoStorageLocationStep({
   onContinue: () => void;
 }) {
   const { privateSupported } = useAtprotoStorageOverview(storage);
-  // There are two locations, so the pick is whether to leave the current
-  // one. It follows the connection if its location changes underneath.
-  const [leaving, setLeaving] = useState(false);
-  const selected = leaving
-    ? otherStorageLocation(storage.location)
-    : storage.location;
+  // Nothing is picked until the user picks. A pick the connection has since
+  // reached is no longer a change, so Continue offers nothing unasked.
+  const [picked, setPicked] = useState<AtprotoStorageLocation | null>(null);
+  const selected = picked ?? storage.location;
+  const leaving = selected !== storage.location;
 
   return (
     <div className="grid gap-6">
@@ -276,7 +275,7 @@ export function AtprotoStorageLocationStep({
               storage.location !== "private" &&
               !privateSupported
             }
-            onSelect={() => setLeaving(location !== storage.location)}
+            onSelect={() => setPicked(location)}
           />
         ))}
       </div>
@@ -380,15 +379,13 @@ export function AtprotoStorageDataStep({
       description: `${subscriptions} ${verbs.copy} to ${to.phrase}. ${verbs.originals} ${from.visibility} and ${verbs.stop} updating.`,
     },
   ];
-  // Either location is one side of every change, so the private space is
-  // always needed. Public writes depend on the choice.
-  const writesPublicly = storageMoveWritesPublicly(
-    target,
-    existingData === "copy",
+  const needsConsent = !grantCoversStorageChange(
+    { location: target, existingData },
+    {
+      reachesPrivateSpace: storage.hasPrivateScope,
+      writesPublicRepository: storage.hasPublicWriteScope,
+    },
   );
-  const needsConsent =
-    !storage.hasPrivateScope ||
-    (writesPublicly && !storage.hasPublicWriteScope);
 
   return (
     <div className="space-y-4">

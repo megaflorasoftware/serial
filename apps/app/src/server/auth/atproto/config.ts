@@ -8,7 +8,10 @@ import {
 import { parseEncryptionKey } from "./crypto";
 import { getAtprotoClientMode } from "./mode";
 import type { OAuthClientMetadataInput } from "@atproto/oauth-client-node";
-import type { AtprotoStorageLocation } from "~/lib/auth/atproto-storage";
+import type {
+  AtprotoStorageGrant,
+  AtprotoStorageLocation,
+} from "~/lib/auth/atproto-storage";
 import { ATPROTO_PLACEHOLDER_EMAIL_DOMAIN } from "~/lib/auth/atproto";
 import { env } from "~/env";
 
@@ -153,6 +156,16 @@ export function hasAtprotoStorageScope(
   return location === "private"
     ? hasAtprotoSpaceScope(scope)
     : hasAtprotoWriteScope(scope);
+}
+
+/** What a stored grant lets Serial do with the two storage locations. */
+export function atprotoStorageGrant(
+  scope: string | null | undefined,
+): AtprotoStorageGrant {
+  return {
+    reachesPrivateSpace: hasAtprotoSpaceScope(scope),
+    writesPublicRepository: hasAtprotoWriteScope(scope),
+  };
 }
 
 /**

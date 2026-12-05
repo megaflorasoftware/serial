@@ -90,18 +90,20 @@ export async function moveSubscriptionStorage(
   const landedByPublication = new Map(
     landed.map((record) => [record.publicationUri, record]),
   );
-  /** The mirror stops tracking the old record and tracks the new one in its place. */
+  /**
+   * The mirror stops tracking the old record and tracks the new one in its
+   * place. Only that record's row: another record for the same publication
+   * keeps its own row until its turn.
+   */
   const followRecord = (old: SubscriptionRecord, current: SubscriptionRecord) =>
     database.transaction(async (tx) => {
       const tracked = and(
         eq(mirror.connectionId, connection.id),
         eq(mirror.publicationUri, old.publicationUri),
+        eq(mirror.recordUri, old.uri),
         eq(mirror.visibility, move.from),
       );
-      const [row] = await tx
-        .select()
-        .from(mirror)
-        .where(and(tracked, eq(mirror.recordUri, old.uri)));
+      const [row] = await tx.select().from(mirror).where(tracked);
       if (row)
         await tx
           .insert(mirror)
@@ -113,7 +115,8 @@ export async function moveSubscriptionStorage(
             remotePresent: true,
             updatedAt: new Date(),
           })
-          // A sync that ran between passes already tracks the new record.
+          // The new record is already tracked: by a sync that ran between
+          // passes, or by another record for the same publication.
           .onConflictDoNothing();
       await tx.delete(mirror).where(tracked);
     });

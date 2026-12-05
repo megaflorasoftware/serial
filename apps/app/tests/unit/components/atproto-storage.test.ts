@@ -228,6 +228,18 @@ it("continues only once the other location is picked", async () => {
   expect(onContinue).toHaveBeenCalledTimes(1);
 });
 
+it("offers no change once the connection reaches the picked location by itself", async () => {
+  const { container } = await renderStep("location", "Current");
+  act(() => buttonNamed(container, "Private space").click());
+  expect(buttonNamed(container, "Continue").disabled).toBe(false);
+  // Another tab made the same change.
+  connected({ location: "private" });
+  await act(() => clients.at(-1)!.invalidateQueries());
+  await vi.waitFor(() =>
+    expect(buttonNamed(container, "Continue").disabled).toBe(true),
+  );
+});
+
 it("disables Private space with its helper text when the PDS has no spaces", async () => {
   storageOverview.mockResolvedValue({
     privateSupported: false,

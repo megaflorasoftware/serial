@@ -217,6 +217,17 @@ describe("changing the storage location", () => {
     expect(await change("private", "move", syncSettingsVersion)).toBe(false);
     expect((await connection()).storageLocation).toBe("public");
   });
+
+  it("refuses a second change that read the same settings as the first", async () => {
+    const { syncSettingsVersion } = await connection();
+    expect(await change("private", "move", syncSettingsVersion)).toBe(true);
+    // Another tab chose to keep a copy. It is not told that was saved.
+    expect(await change("private", "copy", syncSettingsVersion)).toBe(false);
+    expect((await connection()).storageMove).toEqual({
+      from: "public",
+      keepCopy: false,
+    });
+  });
 });
 
 describe("moving existing data", () => {
@@ -257,6 +268,24 @@ describe("moving existing data", () => {
     await move();
     expect(held.private).toEqual([record("private", "one")]);
     expect(held.public).toEqual([]);
+  });
+
+  it("keeps what the mirror knew when another app wrote a second record for the publication", async () => {
+    // The other app's record is listed first and the mirror never tracked it.
+    held.public = [record("public", "one", "3kabc"), record("public", "one")];
+    await track(held.public[1]!, { provenance: "serial" });
+    await change("private");
+    expect(await move()).toBe(true);
+    expect(held.public).toEqual([]);
+    expect(held.private).toEqual([record("private", "one")]);
+    expect(await mirrorRows()).toMatchObject([
+      {
+        recordUri: record("private", "one").uri,
+        visibility: "private",
+        provenance: "serial",
+        feedId: 7,
+      },
+    ]);
   });
 
   it("leaves the originals behind when the user kept a copy, and stops tracking them", async () => {
@@ -411,6 +440,29 @@ describe("a move in the job queue", () => {
     expect(
       (await connection()).subscriptionNextAttemptAt!.getTime(),
     ).toBeGreaterThan(Date.now() + 90_000);
+  });
+
+  it("waits as briefly as a first failure once a pass has worked", async () => {
+    await change("private");
+    await fixture.database
+      .update(atprotoConnections)
+      .set({ storageMove: { from: "public", keepCopy: false, failures: 3 } });
+    // The pass worked and stopped at its deadline with records left.
+    await runJobs(vi.fn<typeof moveSubscriptionStorage>(async () => false));
+    expect((await connection()).storageMove).toMatchObject({ failures: 0 });
+  });
+
+  it("counts nothing against a move the connection stopped waiting for", async () => {
+    await change("private");
+    const moveStorage = vi.fn<typeof moveSubscriptionStorage>(
+      async (database) => {
+        // Unlinked while the pass ran.
+        await database.update(atprotoConnections).set({ storageMove: null });
+        throw new StorageMoveChangedError("The storage location changed");
+      },
+    );
+    await runJobs(moveStorage);
+    expect((await connection()).storageMove).toBeNull();
   });
 
   it("keeps sync out of both locations until the move is done", async () => {

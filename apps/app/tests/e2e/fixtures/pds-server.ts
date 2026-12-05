@@ -44,12 +44,31 @@ const spaceRevisions = new Map<string, number>();
 /** Accounts whose PDS behaves like one released before spaces existed. */
 const withoutSpaces = new Set<string>();
 const isSpaceScope = (token: string) => token.startsWith("space:");
-/** Whether a granted scope names this space type, as a real PDS checks. */
-const coversSpaceType = (scope: string, spaceType: string) =>
-  scope
+/**
+ * Whether a granted scope covers a request on a space type, as a real PDS
+ * checks. Creating a space needs `manage=create`. A record request needs its
+ * collection named, since an unpublished type declares none by default.
+ */
+function coversSpaceRequest(
+  scope: string,
+  request: { spaceType: string; method: string; collection: string },
+) {
+  return scope
     .split(" ")
     .filter(isSpaceScope)
-    .some((token) => token.slice(6).split("?")[0] === spaceType);
+    .some((token) => {
+      const [spaceType, query] = token.slice("space:".length).split("?");
+      if (spaceType !== request.spaceType) return false;
+      const params = new URLSearchParams(query);
+      if (request.method === "createSpace")
+        return params.getAll("manage").includes("create");
+      if (request.method === "listSpaces") return true;
+      const collections = params.getAll("collection");
+      return (
+        collections.includes("*") || collections.includes(request.collection)
+      );
+    });
+}
 
 function hash(value: string) {
   return createHash("sha256").update(value).digest("base64url");
@@ -205,7 +224,8 @@ async function spaceRequest(
   requireValue(input.repo === grant.did, "Unauthorized space repository");
   // `at:space/{did}/{type}/{skey}`: the type is the third segment.
   const spaceType = input.spaceType || (input.space.split("/")[2] ?? "");
-  if (!coversSpaceType(grant.scope, spaceType))
+  const { collection } = input;
+  if (!coversSpaceRequest(grant.scope, { spaceType, method, collection }))
     return [{ error: "InsufficientScope" }, 403];
   if (method === "createSpace") {
     requireValue(input.skey, "The fixture expects a space key");

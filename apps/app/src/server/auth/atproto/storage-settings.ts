@@ -1,23 +1,12 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
 import type { AtprotoStorageChange } from "~/lib/auth/atproto-storage";
 import type { FeedDatabase } from "~/server/feeds/origins";
-import {
-  otherStorageLocation,
-  storageMoveWritesPublicly,
-} from "~/lib/auth/atproto-storage";
+import { otherStorageLocation } from "~/lib/auth/atproto-storage";
 import {
   FULL_RECONCILE,
   RETRY_REFUSED_WRITES,
 } from "~/server/publication-sync/requests";
 import { atprotoConnections } from "~/server/db/schema";
-
-/** Whether carrying out a change writes to the public repository. */
-export function storageChangeNeedsWriteScope(change: AtprotoStorageChange) {
-  return storageMoveWritesPublicly(
-    change.location,
-    change.existingData === "copy",
-  );
-}
 
 /**
  * Change where a connection keeps its Atmosphere data. The data already saved

@@ -3,6 +3,7 @@ import { linkUser, openAtmosphere } from "../fixtures/atmosphere";
 import {
   readPublicationConnection as connection,
   pdsControl,
+  seedLocalPublication,
   seedPublication,
   seedRemoteSubscription,
   SUBSCRIPTION_COLLECTION,
@@ -16,19 +17,21 @@ async function seedSubscriptions(did: string, names: string[]) {
     await seedRemoteSubscription(did, `other-app-${name}`, publication.uri);
   }
 }
+const isSubscription = (record: { uri: string }) =>
+  record.uri.includes(`/${SUBSCRIPTION_COLLECTION}/`);
 async function publicSubscriptions(did: string) {
   const { records } = await pdsControl({ operation: "inspect", repo: did });
-  return records.filter((record) =>
-    record.uri.includes(`/${SUBSCRIPTION_COLLECTION}/`),
-  );
+  return records.filter(isSubscription);
 }
 async function privateSubscriptions(did: string) {
   const { privateRecords } = await pdsControl({
     operation: "inspect",
     repo: did,
   });
-  return privateRecords;
+  return privateRecords.filter(isSubscription);
 }
+/** The whole permission Serial asks for, as the connection stores it. */
+const SPACE_SCOPE = `space:computer.serial.library?collection=${SUBSCRIPTION_COLLECTION}&manage=create`;
 /** The action when pressing it sends the user to consent first. */
 const CONSENT_CHANGE = "Update Permissions and Change Location";
 const storageRow = (page: Page, location: string) =>
@@ -36,11 +39,25 @@ const storageRow = (page: Page, location: string) =>
 /** The location has changed and every record has arrived. */
 async function expectSettled(did: string, location: "public" | "private") {
   await expect
-    .poll(async () => {
-      const row = await connection(did);
-      return [row?.storageLocation, row?.storageMove];
-    })
+    .poll(
+      async () => {
+        const row = await connection(did);
+        return [row?.storageLocation, row?.storageMove];
+      },
+      // The move runs in the background, behind whatever the queue holds.
+      { timeout: 30_000 },
+    )
     .toEqual([location, null]);
+}
+/** Changes to the private space through consent, moving what is saved. */
+async function moveToPrivateSpace(page: Page, did: string) {
+  await openAtmosphere(page);
+  await storageRow(page, "Public repository").click();
+  await storageRow(page, "Private space").click();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await page.getByRole("button", { name: CONSENT_CHANGE, exact: true }).click();
+  await page.getByRole("link", { name: "Approve", exact: true }).click();
+  await expectSettled(did, "private");
 }
 
 test("moves subscriptions into a private space after consent, and back with a copy kept", async ({
@@ -79,9 +96,7 @@ test("moves subscriptions into a private space after consent, and back with a co
 
   // Sync is off, and the data moves all the same.
   await expectSettled(did, "private");
-  expect((await connection(did))?.scopes).toContain(
-    "space:computer.serial.library",
-  );
+  expect((await connection(did))?.scopes?.split(" ")).toContain(SPACE_SCOPE);
   expect(await publicSubscriptions(did)).toEqual([]);
   expect(await privateSubscriptions(did)).toHaveLength(2);
   await openAtmosphere(page);
@@ -105,6 +120,39 @@ test("moves subscriptions into a private space after consent, and back with a co
   );
   expect(await publicSubscriptions(did)).toHaveLength(2);
   expect(await privateSubscriptions(did)).toHaveLength(2);
+});
+
+test("exports to the private space and writes nothing to the public repository", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const did = await linkUser(page);
+  const userId = (await connection(did))!.userId!;
+  const local = await seedPublication(did, "local");
+  await seedLocalPublication(userId, local);
+  await moveToPrivateSpace(page, did);
+
+  await openAtmosphere(page);
+  await page
+    .getByRole("radio", { name: "Export to Atmosphere", exact: true })
+    .click();
+  // The private space is where exports go, and the grant already reaches it.
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Settings saved", { exact: true })).toBeVisible();
+  await expect
+    .poll(async () => (await connection(did))?.subscriptionJobResult, {
+      timeout: 45_000,
+    })
+    .toMatchObject({ status: "completed", failed: 0 });
+
+  expect(
+    (await privateSubscriptions(did)).map((record) => record.value.publication),
+  ).toEqual([local.uri]);
+  expect(await publicSubscriptions(did)).toEqual([]);
+  const { writes } = await pdsControl({ operation: "inspect", repo: did });
+  expect(
+    writes.filter((write) => write.uri.startsWith(`at://${did}/`)),
+  ).toEqual([]);
 });
 
 test("leaves everything in place when consent is denied", async ({ page }) => {

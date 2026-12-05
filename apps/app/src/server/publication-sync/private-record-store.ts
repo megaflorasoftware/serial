@@ -2,8 +2,8 @@ import { z } from "zod";
 import { buildSubscriptionRecordKey, isRecordKey } from "@serial/standard-site";
 import {
   acceptedResponse,
-  SUBSCRIPTION_COLLECTION as COLLECTION,
   readSubscriptionListing,
+  SUBSCRIPTION_COLLECTION,
   subscriptionRecordValue,
   SubscriptionRequestError,
   subscriptionRequestSignal,
@@ -132,12 +132,12 @@ export function createPrivateSubscriptionStore(
   const space = privateSpaceRef(input.did);
   const requests = spaceRequests(input);
   const recordUri = (rkey: string) =>
-    `${space}/${input.did}/${COLLECTION}/${rkey}`;
+    `${space}/${input.did}/${SUBSCRIPTION_COLLECTION}/${rkey}`;
   const recordUriPrefix = recordUri("");
   const write = (method: string, body: Record<string, unknown>) =>
     requests.write(
       method,
-      { space, repo: input.did, collection: COLLECTION, ...body },
+      { space, repo: input.did, collection: SUBSCRIPTION_COLLECTION, ...body },
       input.authorizeWrite,
     );
   return {
@@ -159,7 +159,7 @@ export function createPrivateSubscriptionStore(
             {
               space,
               repo: input.did,
-              collection: COLLECTION,
+              collection: SUBSCRIPTION_COLLECTION,
               limit: "100",
               ...(cursor ? { cursor } : {}),
             },
@@ -168,7 +168,10 @@ export function createPrivateSubscriptionStore(
         },
         toListed(raw) {
           const listed = listedSchema.parse(raw);
-          if (listed.collection !== COLLECTION || !isRecordKey(listed.rkey))
+          if (
+            listed.collection !== SUBSCRIPTION_COLLECTION ||
+            !isRecordKey(listed.rkey)
+          )
             throw new Error("Invalid publication subscription listing");
           return { ...listed, uri: recordUri(listed.rkey) };
         },

@@ -67,6 +67,35 @@ export function storageMoveWritesPublicly(
   return to === "public" || !keepCopy;
 }
 
+/** Whether carrying out a change writes to the public repository. */
+export function storageChangeWritesPublicly(change: AtprotoStorageChange) {
+  return storageMoveWritesPublicly(
+    change.location,
+    change.existingData === "copy",
+  );
+}
+
+/** What a grant lets Serial do with the two storage locations. */
+export type AtprotoStorageGrant = {
+  reachesPrivateSpace: boolean;
+  writesPublicRepository: boolean;
+};
+
+/**
+ * Whether a grant already covers a change of location. Either location is
+ * one side of every change, so the private space is always needed. Public
+ * writes depend on what happens to the data already saved.
+ */
+export function grantCoversStorageChange(
+  change: AtprotoStorageChange,
+  grant: AtprotoStorageGrant,
+) {
+  return (
+    grant.reachesPrivateSpace &&
+    (!storageChangeWritesPublicly(change) || grant.writesPublicRepository)
+  );
+}
+
 /**
  * The side of a connection's storage its grant cannot reach, if any. Sync and
  * a pending move wait for the user to grant it again, and never use the other
@@ -78,7 +107,7 @@ export function storagePause(
     storageLocation: AtprotoStorageLocation;
     storageMove: AtprotoStorageMove | null;
   },
-  grant: { reachesPrivateSpace: boolean; writesPublicRepository: boolean },
+  grant: AtprotoStorageGrant,
 ): AtprotoStorageLocation | null {
   if (usesPrivateStorage(connection) && !grant.reachesPrivateSpace)
     return "private";
@@ -120,6 +149,12 @@ export const ATPROTO_STORAGE_LOCATION_COPY: Record<
     visibility: "private",
   },
 };
+
+/** The two steps of a change of location, and what each asks. */
+export const ATPROTO_STORAGE_STEP_DESCRIPTIONS = {
+  location: "Choose where Serial keeps your Atmosphere data",
+  data: "Choose what happens to the data already saved",
+} as const;
 
 export const ATPROTO_PRIVATE_SPACE_UNSUPPORTED_NOTICE =
   "Your PDS doesn't support private spaces yet.";

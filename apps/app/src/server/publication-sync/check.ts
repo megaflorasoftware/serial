@@ -4,10 +4,7 @@ import type { SubscriptionListing } from "./record-store";
 import type { DatabaseAtprotoConnection } from "~/server/db/schema";
 import type { AtprotoStorageLocation } from "~/lib/auth/atproto-storage";
 import { atprotoConnections as connections } from "~/server/db/schema";
-import {
-  hasAtprotoSpaceScope,
-  hasAtprotoWriteScope,
-} from "~/server/auth/atproto/config";
+import { atprotoStorageGrant } from "~/server/auth/atproto/config";
 import { storagePause } from "~/lib/auth/atproto-storage";
 
 /** Everything a check reads, so deciding costs one row and no claim. */
@@ -117,11 +114,7 @@ function isUsable(row: SyncCheckRow | undefined): row is SyncCheckRow {
 
 /** Whether the stored grant reaches every side of the storage in use. */
 function reachesStorage(row: SyncCheckRow) {
-  const paused = storagePause(row, {
-    reachesPrivateSpace: hasAtprotoSpaceScope(row.scopes),
-    writesPublicRepository: hasAtprotoWriteScope(row.scopes),
-  });
-  return paused === null;
+  return storagePause(row, atprotoStorageGrant(row.scopes)) === null;
 }
 
 function syncsSubscriptions(row: SyncCheckRow) {

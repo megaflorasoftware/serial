@@ -11,6 +11,7 @@ import {
 import { ControlledResponsiveDialog } from "./ui/responsive-dropdown";
 import type { ConnectionsPane } from "~/components/feed/dialogStore";
 import { useDialogStore } from "~/components/feed/dialogStore";
+import { ATPROTO_STORAGE_STEP_DESCRIPTIONS } from "~/lib/auth/atproto-storage";
 
 /**
  * Every connection is a status row in the list that navigates to its own
@@ -54,12 +55,12 @@ const VIEWS: Record<
   },
   "atproto-storage": {
     title: "Data storage",
-    description: "Choose where Serial keeps your Atmosphere data",
+    description: ATPROTO_STORAGE_STEP_DESCRIPTIONS.location,
     back: "atproto",
   },
   "atproto-storage-data": {
     title: "Data storage",
-    description: "Choose what happens to the data already saved",
+    description: ATPROTO_STORAGE_STEP_DESCRIPTIONS.data,
     back: "atproto-storage",
   },
 };

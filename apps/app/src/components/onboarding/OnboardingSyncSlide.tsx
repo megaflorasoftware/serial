@@ -8,6 +8,7 @@ import {
   ConnectedAtmospherePane,
 } from "~/components/connections/AtprotoConnection";
 import { Button } from "~/components/ui/button";
+import { ATPROTO_STORAGE_STEP_DESCRIPTIONS } from "~/lib/auth/atproto-storage";
 import {
   advanceOnboarding,
   advanceSavedOnboardingStep,
@@ -65,19 +66,11 @@ export function OnboardingSyncSlide({
   );
 }
 
-const STORAGE_STEPS: Record<
+/** The step Back returns to. From the first, Back leaves the steps. */
+const PREVIOUS_STORAGE_STEP: Record<
   AtprotoStorageStep,
-  { description: string; back: AtprotoStorageStep | null }
-> = {
-  location: {
-    description: "Choose where Serial keeps your Atmosphere data",
-    back: null,
-  },
-  data: {
-    description: "Choose what happens to the data already saved",
-    back: "location",
-  },
-};
+  AtprotoStorageStep | null
+> = { location: null, data: "location" };
 
 /**
  * The Data storage steps inside the slide. Connections shows each in its own
@@ -91,18 +84,19 @@ function StorageSteps({
   step: AtprotoStorageStep;
   onStepChange: (step: AtprotoStorageStep | null) => void;
 }) {
-  const { description, back } = STORAGE_STEPS[step];
   return (
     <div className="grid gap-4">
       <button
         type="button"
-        onClick={() => onStepChange(back)}
+        onClick={() => onStepChange(PREVIOUS_STORAGE_STEP[step])}
         className="text-muted-foreground hover:text-foreground flex w-fit items-center gap-1 text-sm transition-colors"
       >
         <ArrowLeftIcon size={16} />
         <span>Back</span>
       </button>
-      <p className="text-muted-foreground text-sm">{description}</p>
+      <p className="text-muted-foreground text-sm">
+        {ATPROTO_STORAGE_STEP_DESCRIPTIONS[step]}
+      </p>
       {step === "location" ? (
         <AtprotoStorageLocationPane onContinue={() => onStepChange("data")} />
       ) : (

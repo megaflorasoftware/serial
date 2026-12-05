@@ -1,9 +1,6 @@
 import { and, eq, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import { persistAtprotoSyncSettings } from "./sync-settings";
-import {
-  persistAtprotoStorageChange,
-  storageChangeNeedsWriteScope,
-} from "./storage-settings";
+import { persistAtprotoStorageChange } from "./storage-settings";
 import { getAtprotoClient } from "./client";
 import {
   assertAllowedAtprotoScope,
@@ -29,6 +26,7 @@ import type { AtprotoStorageChange } from "~/lib/auth/atproto-storage";
 import {
   ATPROTO_STORAGE_LOCATIONS,
   atprotoStorageChangeSchema,
+  storageChangeWritesPublicly,
   usesPrivateStorage,
 } from "~/lib/auth/atproto-storage";
 import {
@@ -730,7 +728,7 @@ export async function completeAtprotoUpgrade(input: {
         `Upgrade callback for ${did} did not grant private space access`,
       );
     if (
-      storageChangeNeedsWriteScope(storageChange) &&
+      storageChangeWritesPublicly(storageChange) &&
       !hasAtprotoWriteScope(grantedScope)
     )
       throw new AtprotoUpgradeError(
@@ -758,10 +756,11 @@ export async function completeAtprotoUpgrade(input: {
           { ...target, change: storageChange },
           tx,
         )
-      : await saveAtprotoSyncSettings(
-          { ...target, preferences: preferences!, writableLocations },
+      : preferences &&
+        (await saveAtprotoSyncSettings(
+          { ...target, preferences, writableLocations },
           tx,
-        );
+        ));
     if (!saved) {
       const bound = await tx
         .select({ storageLocation: atprotoConnections.storageLocation })

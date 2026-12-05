@@ -35,7 +35,6 @@ const pageSchema = z.object({
 });
 const writeSchema = z.object({ uri: z.string(), cid: z.string() });
 export const SUBSCRIPTION_COLLECTION = STANDARD_SITE_COLLECTIONS.subscription;
-const COLLECTION = SUBSCRIPTION_COLLECTION;
 export const MAX_SUBSCRIPTION_RECORDS = 10_000;
 const REQUEST_TIMEOUT_MS = 15_000;
 
@@ -71,7 +70,7 @@ export function subscriptionRequestSignal() {
 /** The value Serial writes for a Publication subscription, in either location. */
 export function subscriptionRecordValue(publicationUri: string) {
   return {
-    $type: COLLECTION,
+    $type: SUBSCRIPTION_COLLECTION,
     publication: publicationUri,
     createdAt: new Date().toISOString(),
   };
@@ -175,7 +174,7 @@ export function createPublicSubscriptionStore(input: {
         async readPage(cursor) {
           const response = await request("com.atproto.repo.listRecords", {
             repo: input.did,
-            collection: COLLECTION,
+            collection: SUBSCRIPTION_COLLECTION,
             limit: "100",
             ...(cursor ? { cursor } : {}),
           });
@@ -184,7 +183,11 @@ export function createPublicSubscriptionStore(input: {
         toListed(raw) {
           const envelope = z.looseObject({ uri: z.string() }).parse(raw);
           const uri = parseAtUri(envelope.uri);
-          if (!uri || uri.did !== input.did || uri.collection !== COLLECTION)
+          if (
+            !uri ||
+            uri.did !== input.did ||
+            uri.collection !== SUBSCRIPTION_COLLECTION
+          )
             throw new Error("Invalid publication subscription listing");
           return envelope;
         },
@@ -193,23 +196,27 @@ export function createPublicSubscriptionStore(input: {
       const rkey = await buildSubscriptionRecordKey(publicationUri);
       const response = await request("com.atproto.repo.putRecord", undefined, {
         repo: input.did,
-        collection: COLLECTION,
+        collection: SUBSCRIPTION_COLLECTION,
         rkey,
         swapRecord: null,
         record: subscriptionRecordValue(publicationUri),
       });
       const record = writeSchema.parse(await response.json());
-      if (record.uri !== `at://${input.did}/${COLLECTION}/${rkey}`)
+      if (record.uri !== `at://${input.did}/${SUBSCRIPTION_COLLECTION}/${rkey}`)
         throw new Error("Subscription URI mismatch");
       return { ...record, publicationUri };
     },
     async remove(record) {
       const uri = parseAtUri(record.uri);
-      if (!uri || uri.did !== input.did || uri.collection !== COLLECTION)
+      if (
+        !uri ||
+        uri.did !== input.did ||
+        uri.collection !== SUBSCRIPTION_COLLECTION
+      )
         throw new Error("Subscription URI mismatch");
       await request("com.atproto.repo.deleteRecord", undefined, {
         repo: input.did,
-        collection: COLLECTION,
+        collection: SUBSCRIPTION_COLLECTION,
         rkey: uri.rkey,
         swapRecord: record.cid,
       });
