@@ -16,10 +16,11 @@ import {
   validateAtprotoConfigAtStartup,
 } from "./config";
 import { getAtprotoClient } from "./client";
-import { isConsentDenied } from "./consent";
+import { isConsentDenied, isStorageConsent } from "./consent";
 import { didSchema, identifierSchema } from "./schemas";
 import {
   AtprotoLinkError,
+  atprotoSignInScope,
   AtprotoUpgradeError,
   bindAtprotoConnection,
   completeAtprotoLink,
@@ -43,6 +44,7 @@ import { enforceResolvedSignupPolicy } from "~/server/auth/policy";
 import {
   ATPROTO_CONSENT_RESULT_PARAM,
   ATPROTO_LINK_RESULT_PARAM,
+  ATPROTO_STORAGE_RESULT_PARAM,
 } from "~/lib/auth/atproto";
 import { extensionConnectCallbackSchema } from "~/lib/extension-auth";
 import { logError } from "~/server/logger";
@@ -77,9 +79,15 @@ const AUTHORIZE_FAILED_MESSAGE =
 const linkResultRedirect = (result: AtprotoLinkResult) =>
   `/?${ATPROTO_LINK_RESULT_PARAM}=${result}`;
 
-/** Same convention for a Consent upgrade, on its own param. */
-const consentResultRedirect = (result: AtprotoConsentResult) =>
-  `/?${ATPROTO_CONSENT_RESULT_PARAM}=${result}`;
+/**
+ * Same convention for a Consent upgrade, on its own param. A change of
+ * storage location returns on a third, so the app can tell the two apart.
+ */
+const consentResultRedirect = (
+  result: AtprotoConsentResult,
+  storageChange = false,
+) =>
+  `/?${storageChange ? ATPROTO_STORAGE_RESULT_PARAM : ATPROTO_CONSENT_RESULT_PARAM}=${result}`;
 
 export const atprotoPlugin = () => {
   // Fail closed at startup on malformed config: the store key throws
@@ -165,6 +173,7 @@ export const atprotoPlugin = () => {
             // no extra outbound call.
             const url = await startAtprotoAuth({
               identifier: ctx.body.did ?? ctx.body.identifier,
+              scope: await atprotoSignInScope(did),
               returnTo: ctx.body.callbackURL,
             });
             return ctx.json({ url: url.toString() });
@@ -219,6 +228,7 @@ export const atprotoPlugin = () => {
             result.linkUserId ||
             result.upgradeUserId ||
             result.pendingSyncPreferences ||
+            result.pendingStorageChange ||
             result.pendingSyncSettingsVersion !== null
           ) {
             logError("[atproto] add-on state arrived on the sign-in callback");
@@ -362,12 +372,16 @@ export const atprotoPlugin = () => {
               deferHandleResolution: true,
             });
           } catch (err) {
+            const storageChange = isStorageConsent(err);
             if (isConsentDenied(err)) {
-              throw ctx.redirect(consentResultRedirect("denied"));
+              throw ctx.redirect(
+                consentResultRedirect("denied", storageChange),
+              );
             }
             logError("[atproto] upgrade callback failed:", err);
-            throw ctx.redirect(consentResultRedirect("error"));
+            throw ctx.redirect(consentResultRedirect("error", storageChange));
           }
+          const storageChange = !!result.pendingStorageChange;
 
           try {
             await completeAtprotoUpgrade({
@@ -376,6 +390,7 @@ export const atprotoPlugin = () => {
               sessionUserId: session.user.id,
               upgradeUserId: result.upgradeUserId,
               pendingSyncPreferences: result.pendingSyncPreferences,
+              pendingStorageChange: result.pendingStorageChange,
               pendingSyncSettingsVersion: result.pendingSyncSettingsVersion,
             });
           } catch (err) {
@@ -394,12 +409,14 @@ export const atprotoPlugin = () => {
             );
             const consentResult: AtprotoConsentResult =
               err instanceof AtprotoUpgradeError ? err.code : "error";
-            throw ctx.redirect(consentResultRedirect(consentResult));
+            throw ctx.redirect(
+              consentResultRedirect(consentResult, storageChange),
+            );
           }
 
           wakePublicationSyncJobs(db);
           wakeFeedOriginChecks(db);
-          throw ctx.redirect(consentResultRedirect("success"));
+          throw ctx.redirect(consentResultRedirect("success", storageChange));
         },
       ),
     },

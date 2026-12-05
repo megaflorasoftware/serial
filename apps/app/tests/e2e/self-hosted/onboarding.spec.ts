@@ -565,6 +565,13 @@ const connected = {
   isConfigured: true,
   hasWriteScope: false,
   syncPreferences: { method: "none", importAsInactive: false },
+  storage: {
+    location: "public",
+    moving: false,
+    paused: null,
+    hasPublicWriteScope: false,
+    hasPrivateScope: false,
+  },
 };
 test("saves unchanged sync preferences and stays on the slide after a failure", async ({
   page,

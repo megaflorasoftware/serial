@@ -32,7 +32,8 @@ export async function readPublicationConnection(did: string) {
   );
 }
 export async function pdsControl(input: {
-  operation: "put" | "delete" | "inspect" | "pause" | "release";
+  operation:
+    "put" | "delete" | "inspect" | "pause" | "release" | "disable-spaces";
   repo: string;
   collection?: string;
   rkey?: string;
@@ -49,6 +50,8 @@ export async function pdsControl(input: {
   if (!response.ok) throw new Error(`PDS control failed: ${response.status}`);
   return (await response.json()) as {
     records: Array<{ uri: string; value: Record<string, unknown> }>;
+    /** What the account keeps in its permissioned spaces. */
+    privateRecords: Array<{ uri: string; value: Record<string, unknown> }>;
     writes: Array<{ method: string; uri: string }>;
     waiting: boolean;
   };

@@ -43,7 +43,11 @@ const {
   getAtprotoClientMetadata,
   assertAllowedAtprotoScope,
   hasAtprotoWriteScope,
-  retainAllowedAtprotoScope,
+  ATPROTO_SPACE_SCOPE,
+  atprotoScopeForStorage,
+  atprotoScopeWith,
+  hasAtprotoSpaceScope,
+  hasAtprotoStorageScope,
 } = await import("~/server/auth/atproto/config");
 const { isAtprotoConfigured } = await import("~/server/auth/constants");
 
@@ -111,8 +115,10 @@ describe("getAtprotoClientMetadata in loopback mode", () => {
       "http://127.0.0.1:3000/api/auth/atproto/upgrade-callback",
     ]);
     // The metadata bounds every grant the client may request, so it
-    // carries the social set beside identity.
-    expect(metadata.scope).toBe("atproto include:site.standard.authSocial");
+    // carries the social set and the private space beside identity.
+    expect(metadata.scope).toBe(
+      `atproto include:site.standard.authSocial ${ATPROTO_SPACE_SCOPE}`,
+    );
     expect(metadata.jwks_uri).toBeUndefined();
   });
 
@@ -202,7 +208,7 @@ describe("stored scope helpers", () => {
     const scope =
       "repo?collection=site.standard.graph.recommend&collection=site.standard.graph.subscription atproto";
     expect(hasAtprotoWriteScope(scope)).toBe(true);
-    expect(retainAllowedAtprotoScope(scope)).toBe(
+    expect(atprotoScopeWith(scope)).toBe(
       "atproto include:site.standard.authSocial",
     );
   });
@@ -235,17 +241,80 @@ describe("stored scope helpers", () => {
     "repo:site.standard.graph.subscription?collection=site.standard.graph.recommend",
   ])("rejects unrelated, incomplete, or malformed grants: %s", (grant) => {
     expect(hasAtprotoWriteScope(`atproto ${grant}`)).toBe(false);
-    expect(retainAllowedAtprotoScope(`atproto ${grant}`)).toBe("atproto");
+    expect(atprotoScopeWith(`atproto ${grant}`)).toBe("atproto");
   });
 
   it("re-requests only the allowed tokens of a previous grant on reconnect", () => {
-    expect(retainAllowedAtprotoScope(null)).toBe("atproto");
-    expect(retainAllowedAtprotoScope("atproto")).toBe("atproto");
-    expect(
-      retainAllowedAtprotoScope("atproto include:site.standard.authSocial"),
-    ).toBe("atproto include:site.standard.authSocial");
+    expect(atprotoScopeWith(null)).toBe("atproto");
+    expect(atprotoScopeWith("atproto")).toBe("atproto");
+    expect(atprotoScopeWith("atproto include:site.standard.authSocial")).toBe(
+      "atproto include:site.standard.authSocial",
+    );
     // A token this instance never allowlisted is never forwarded, even if
     // an older grant carried it.
-    expect(retainAllowedAtprotoScope("atproto unknown:scope")).toBe("atproto");
+    expect(atprotoScopeWith("atproto unknown:scope")).toBe("atproto");
+  });
+
+  it("names the collection so the private space grant needs no published declaration", () => {
+    expect(ATPROTO_SPACE_SCOPE).toBe(
+      "space:computer.serial.library?collection=site.standard.graph.subscription&manage=create",
+    );
+    expect(() =>
+      assertAllowedAtprotoScope(`atproto ${ATPROTO_SPACE_SCOPE}`),
+    ).not.toThrow();
+  });
+
+  it.each([
+    ATPROTO_SPACE_SCOPE,
+    // A provider may reorder the parameters or spell out defaults.
+    "space:computer.serial.library?manage=create&collection=site.standard.graph.subscription&authority=self",
+    "space:computer.serial.library",
+    "space:*?collection=site.standard.graph.subscription",
+    "space:computer.serial.library?collection=*",
+  ])("recognizes a grant that reaches the private space: %s", (grant) => {
+    expect(hasAtprotoSpaceScope(`atproto ${grant}`)).toBe(true);
+  });
+
+  it.each([
+    "atproto",
+    "atproto include:site.standard.authSocial",
+    "atproto repo:*",
+    "atproto space:com.example.forum",
+    "atproto space:computer.serial.library?collection=com.example.post",
+  ])("finds no private space in %s", (scope) => {
+    expect(hasAtprotoSpaceScope(scope)).toBe(false);
+    expect(hasAtprotoSpaceScope(null)).toBe(false);
+  });
+
+  it("asks a storage location's own permission before writing there", () => {
+    const social = "atproto include:site.standard.authSocial";
+    expect(hasAtprotoStorageScope(social, "public")).toBe(true);
+    expect(hasAtprotoStorageScope(social, "private")).toBe(false);
+    expect(
+      hasAtprotoStorageScope(`atproto ${ATPROTO_SPACE_SCOPE}`, "private"),
+    ).toBe(true);
+    expect(
+      hasAtprotoStorageScope(`atproto ${ATPROTO_SPACE_SCOPE}`, "public"),
+    ).toBe(false);
+  });
+
+  it("adds what a consent needs without dropping what the grant held", () => {
+    const social = "atproto include:site.standard.authSocial";
+    expect(atprotoScopeWith("atproto", { space: true })).toBe(
+      `atproto ${ATPROTO_SPACE_SCOPE}`,
+    );
+    expect(atprotoScopeWith(social, { space: true })).toBe(
+      `${social} ${ATPROTO_SPACE_SCOPE}`,
+    );
+    expect(
+      atprotoScopeForStorage(`atproto ${ATPROTO_SPACE_SCOPE}`, "public"),
+    ).toBe(`${social} ${ATPROTO_SPACE_SCOPE}`);
+    expect(atprotoScopeForStorage("atproto", "private")).toBe(
+      `atproto ${ATPROTO_SPACE_SCOPE}`,
+    );
+    // A reconnect keeps the private space, or sync would stay cut off from it.
+    expect(atprotoScopeWith(`${social} ${ATPROTO_SPACE_SCOPE}`)).toBe(
+      `${social} ${ATPROTO_SPACE_SCOPE}`,
+    );
   });
 });

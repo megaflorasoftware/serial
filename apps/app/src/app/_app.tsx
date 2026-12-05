@@ -17,11 +17,15 @@ import { Header } from "../components/feed/Header";
 import { LeftPanes } from "../components/feed/left-pane/LeftPanes";
 import { GlobalImportDropzone } from "../components/feed/import/GlobalImportDropzone";
 import type React from "react";
+import type { ConnectionsPane } from "~/components/feed/dialogStore";
 import { useAppActivity } from "~/lib/hooks/useAppActivity";
 import { PublicationSyncProgress } from "~/components/connections/PublicationSyncProgress";
 import { refreshPublicationSyncProgress } from "~/lib/data/publication-sync";
 import { Onboarding } from "~/components/onboarding/Onboarding";
-import { recordOnboardingConsentResult } from "~/lib/onboarding/store";
+import {
+  recordOnboardingConsentResult,
+  recordOnboardingStorageReturn,
+} from "~/lib/onboarding/store";
 import FeedLoading from "~/components/loading";
 import { AppLeftSidebar, AppRightSidebar } from "~/components/app-sidebar";
 import { Button } from "~/components/ui/button";
@@ -43,7 +47,10 @@ import { useSubscription } from "~/lib/data/subscription";
 import {
   ATPROTO_CONSENT_RESULT_PARAM,
   ATPROTO_LINK_RESULT_PARAM,
+  ATPROTO_STORAGE_RESULT_PARAM,
 } from "~/lib/auth/atproto";
+import { ATPROTO_PRIVATE_SPACE_UNSUPPORTED_NOTICE } from "~/lib/auth/atproto-storage";
+import { recordPrivateSpaceRefusal } from "~/components/connections/usePrivateSpaceRefusal";
 import { useContentPage } from "~/lib/hooks/useContentPage";
 import { authMiddleware } from "~/server/auth";
 import { orpc, orpcRouterClient } from "~/lib/orpc";
@@ -264,7 +271,16 @@ function useAtprotoReturn(
     }
     if (param === ATPROTO_CONSENT_RESULT_PARAM)
       recordOnboardingConsentResult(result);
-    launchDialog("connections", { connectionsPane: "atproto" });
+    if (param === ATPROTO_STORAGE_RESULT_PARAM) recordOnboardingStorageReturn();
+    // A PDS that returned no private space has none: remember it, and show
+    // the pane that says so.
+    const privateSpaceRefused =
+      param === ATPROTO_STORAGE_RESULT_PARAM && result === "unsupported";
+    if (privateSpaceRefused) recordPrivateSpaceRefusal();
+    const pane: ConnectionsPane = privateSpaceRefused
+      ? "atproto-storage"
+      : "atproto";
+    launchDialog("connections", { connectionsPane: pane });
   }, [launchDialog, queryClient, isRestoring, param, outcome]);
 }
 
@@ -282,12 +298,27 @@ const ATPROTO_CONSENT_RETURN = {
     "Couldn't update your Atmosphere permissions. Please try again.",
 };
 
+const ATPROTO_STORAGE_RETURN = {
+  successMessage: "Settings saved",
+  errorMessages: {
+    denied: "Permissions weren't granted, so your data stays where it was.",
+    changed: "Your storage settings changed. Review them and try again.",
+    unsupported: ATPROTO_PRIVATE_SPACE_UNSUPPORTED_NOTICE,
+  },
+  fallbackErrorMessage:
+    "Couldn't update your Atmosphere permissions. Please try again.",
+};
+
 function useAtprotoLinkReturn() {
   useAtprotoReturn(ATPROTO_LINK_RESULT_PARAM, ATPROTO_LINK_RETURN);
 }
 
 function useAtprotoConsentReturn() {
   useAtprotoReturn(ATPROTO_CONSENT_RESULT_PARAM, ATPROTO_CONSENT_RETURN);
+}
+
+function useAtprotoStorageReturn() {
+  useAtprotoReturn(ATPROTO_STORAGE_RESULT_PARAM, ATPROTO_STORAGE_RETURN);
 }
 
 /**
@@ -358,6 +389,7 @@ function RootLayout() {
   usePortalReturn();
   useAtprotoLinkReturn();
   useAtprotoConsentReturn();
+  useAtprotoStorageReturn();
   const { pathname } = useLocation();
   const contentPage = useContentPage();
   // The location changes before the rendered matches swap, so a reset keyed

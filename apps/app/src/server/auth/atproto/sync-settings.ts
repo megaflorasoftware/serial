@@ -1,5 +1,6 @@
-import { and, eq, exists, sql } from "drizzle-orm";
+import { and, eq, exists, inArray, sql } from "drizzle-orm";
 import type { AtprotoSyncPreferences } from "~/lib/auth/atproto-sync-settings";
+import type { AtprotoStorageLocation } from "~/lib/auth/atproto-storage";
 import type { FeedDatabase } from "~/server/feeds/origins";
 import {
   FULL_RECONCILE,
@@ -16,6 +17,11 @@ export async function persistAtprotoSyncSettings(
     did: string;
     preferences: AtprotoSyncPreferences;
     expectedVersion?: number;
+    /**
+     * The storage locations the caller's grant can write. When given, the
+     * save lands only on a connection that keeps its data in one of them.
+     */
+    writableLocations?: AtprotoStorageLocation[];
   },
   database: FeedDatabase,
 ): Promise<boolean> {
@@ -26,6 +32,9 @@ export async function persistAtprotoSyncSettings(
     input.expectedVersion === undefined
       ? undefined
       : eq(atprotoConnections.syncSettingsVersion, input.expectedVersion),
+    input.writableLocations === undefined
+      ? undefined
+      : inArray(atprotoConnections.storageLocation, input.writableLocations),
   );
   // Export enabled for the first time since the link queues Publication
   // backfill for the Feeds that existed before it. The two writes need no

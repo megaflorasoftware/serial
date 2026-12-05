@@ -627,6 +627,80 @@ describe("atproto consent upgrade", () => {
     },
   );
 
+  const SPACE_SCOPE =
+    "space:computer.serial.library?collection=site.standard.graph.subscription&manage=create";
+  const upgradeStorage = (
+    grantedScope: string,
+    change: { location: "public" | "private"; existingData: "move" | "copy" },
+  ) =>
+    completeAtprotoUpgrade({
+      pendingSyncSettingsVersion: 0,
+      did: DID,
+      grantedScope,
+      sessionUserId: "user-1",
+      upgradeUserId: "user-1",
+      pendingSyncPreferences: null,
+      pendingStorageChange: change,
+    });
+
+  it("changes the storage location once consent grants the private space", async () => {
+    expect(
+      await upgradeStorage(`atproto ${SPACE_SCOPE}`, {
+        location: "private",
+        existingData: "copy",
+      }),
+    ).toBeNull();
+    expect(await connectionRow()).toMatchObject({
+      storageLocation: "private",
+      storageMove: { from: "public", keepCopy: true },
+    });
+  });
+
+  it("reports a PDS without spaces when the grant comes back without one", async () => {
+    await expect(
+      upgradeStorage("atproto include:site.standard.authSocial", {
+        location: "private",
+        existingData: "copy",
+      }),
+    ).rejects.toMatchObject({ code: "unsupported" });
+    expect((await connectionRow())?.storageLocation).toBe("public");
+  });
+
+  it("leaves the location alone when moving needs public writes the grant lacks", async () => {
+    await expect(
+      upgradeStorage(`atproto ${SPACE_SCOPE}`, {
+        location: "private",
+        existingData: "move",
+      }),
+    ).rejects.toMatchObject({ code: "denied" });
+    expect(await connectionRow()).toMatchObject({
+      storageLocation: "public",
+      storageMove: null,
+    });
+  });
+
+  it("saves a write method only where the grant can write", async () => {
+    await session.database
+      .update(atprotoConnections)
+      .set({ storageLocation: "private" });
+    const exportWith = (grantedScope: string) =>
+      completeAtprotoUpgrade({
+        pendingSyncSettingsVersion: 0,
+        did: DID,
+        grantedScope,
+        sessionUserId: "user-1",
+        upgradeUserId: "user-1",
+        pendingSyncPreferences: { method: "export", importAsInactive: false },
+      });
+    // Public write does not reach a private space.
+    await expect(
+      exportWith("atproto include:site.standard.authSocial"),
+    ).rejects.toMatchObject({ code: "denied" });
+    expect((await connectionRow())?.exportSubscriptions).toBe(false);
+    await exportWith(`atproto ${SPACE_SCOPE}`);
+    expect((await connectionRow())?.exportSubscriptions).toBe(true);
+  });
+
   it("rejects a callback whose state names a different user and saves nothing", async () => {
     await expect(
       completeAtprotoUpgrade({

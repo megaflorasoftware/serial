@@ -1,7 +1,9 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Loader2Icon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
+import { useConsentRedirect } from "./useConsentRedirect";
+import type { ReactNode } from "react";
 import type {
   AtprotoSyncMethod,
   AtprotoSyncPreferences,
@@ -17,21 +19,18 @@ import {
 import { orpc } from "~/lib/orpc";
 import { refreshPublicationSyncProgress } from "~/lib/data/publication-sync";
 
-export const ATPROTO_PERMISSIONS_NOTICE =
-  "In order to save Serial subscriptions to your PDS, we need additional permissions.";
+/**
+ * What the submit button says. Pressing it is where a missing permission is
+ * requested, so the button says so itself when one is needed.
+ */
+const SUBMIT_LABELS = {
+  settings: { save: "Save", consent: "Update Permissions and Save" },
+  onboarding: { save: "Next", consent: "Update Permissions and Next" },
+};
 
 /** The pane shares this operation state across Save and account actions. */
 export function useAtprotoSyncSettingsSave(onSaved?: () => void) {
-  // Keep controls locked until navigation, but let Back restore the form
-  // if the user abandons consent and the browser retains this page.
-  const [redirecting, setRedirecting] = useState(false);
-  useEffect(() => {
-    const onPageShow = (event: PageTransitionEvent) => {
-      if (event.persisted) setRedirecting(false);
-    };
-    window.addEventListener("pageshow", onPageShow);
-    return () => window.removeEventListener("pageshow", onPageShow);
-  }, []);
+  const { redirecting, redirectToConsent } = useConsentRedirect();
   const queryClient = useQueryClient();
 
   const saveMutation = useMutation(
@@ -40,8 +39,7 @@ export function useAtprotoSyncSettingsSave(onSaved?: () => void) {
         if (!result.saved) {
           // Nothing is saved yet: the authorization server's consent
           // screen is the confirmation, and the upgrade callback saves.
-          setRedirecting(true);
-          window.location.assign(result.consentUrl);
+          redirectToConsent(result.consentUrl);
           return;
         }
         onSaved?.();
@@ -77,8 +75,11 @@ export function AtprotoSyncSettingsForm({
   saving,
   onSave,
   onboarding = false,
+  storage,
 }: {
   onboarding?: boolean;
+  /** The Data storage row. It changes through its own action, apart from Save. */
+  storage?: ReactNode;
   savedPreferences: AtprotoSyncPreferences;
   hasWriteScope: boolean;
   disabled: boolean;
@@ -103,6 +104,7 @@ export function AtprotoSyncSettingsForm({
   // A saved write method whose grant lost write saves again unchanged:
   // consent restores the grant.
   const submittable = onboarding || dirty || needsConsent;
+  const submitLabels = SUBMIT_LABELS[onboarding ? "onboarding" : "settings"];
 
   return (
     // This client-only settings form submits through the shared oRPC mutation.
@@ -138,12 +140,8 @@ export function AtprotoSyncSettingsForm({
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
-        {needsConsent && (
-          <p className="text-muted-foreground text-sm">
-            {ATPROTO_PERMISSIONS_NOTICE}
-          </p>
-        )}
       </div>
+      {storage}
       <div className="grid gap-2">
         <Label htmlFor="atproto-import-state">
           Add imported Atmosphere feeds as
@@ -170,10 +168,8 @@ export function AtprotoSyncSettingsForm({
       <Button type="submit" disabled={disabled || saving || !submittable}>
         {saving ? (
           <Loader2Icon className="animate-spin" size={16} />
-        ) : onboarding ? (
-          "Next"
         ) : (
-          "Save"
+          submitLabels[needsConsent ? "consent" : "save"]
         )}
       </Button>
     </form>
