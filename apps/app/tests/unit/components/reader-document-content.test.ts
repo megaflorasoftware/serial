@@ -12,7 +12,7 @@ import type {
   ReaderInline,
 } from "@serial/standard-site";
 import { ReaderDocumentContent } from "~/components/content-reader/ReaderDocumentContent";
-import { hiddenSides } from "~/components/content-reader/ReaderTableRegion";
+import { hiddenSides } from "~/components/content-reader/hiddenSides";
 import {
   SANDBOXED_FRAME_CSP,
   SANDBOXED_FRAME_SANDBOX,
