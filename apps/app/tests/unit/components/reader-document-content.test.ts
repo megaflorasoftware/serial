@@ -687,6 +687,14 @@ describe("Reader document content", () => {
               ),
             ],
             [cell([]), cell([block({ kind: "divider" })])],
+            [
+              cell([
+                block({
+                  kind: "paragraph",
+                  content: [text(`${"x".repeat(31)}🌿 and the rest`)],
+                }),
+              ]),
+            ],
           ],
         }),
       ]),
@@ -702,7 +710,14 @@ describe("Reader document content", () => {
       [...region.querySelectorAll("th, td")].map((element) =>
         element.getAttribute("data-reader-table-sample"),
       ),
-    ).toEqual(["Name", "a much longer line", null, null]);
+    ).toEqual([
+      "Name",
+      "a much longer line",
+      null,
+      null,
+      // Cut at 32 characters without splitting the emoji.
+      `${"x".repeat(31)}🌿`,
+    ]);
     expect(
       region.querySelector<HTMLElement>("th p[style]")?.style.textAlign,
     ).toBe("right");

@@ -66,11 +66,12 @@ const listSchema = z.object({
 });
 
 // Cells and alignments stay in place so a malformed one empties its own cell
-// without shifting the columns after it.
+// without shifting the columns after it. A malformed option is ignored rather
+// than costing the table its rows.
 const tableSchema = z.object({
   rows: validEntriesSchema(z.object({ cells: z.array(z.unknown()) })),
-  headerRow: z.boolean().optional(),
-  columnAlignments: z.array(z.unknown()).optional(),
+  headerRow: z.boolean().optional().catch(undefined),
+  columnAlignments: z.array(z.unknown()).optional().catch(undefined),
 });
 
 const linearBlockSchema = z.object({

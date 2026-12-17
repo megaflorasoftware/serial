@@ -384,11 +384,14 @@ describe("leaflet blocks", () => {
     expect(table?.rows[0]?.[2]?.content[0]).toMatchObject({ align: null });
   });
 
-  it("leaves the first row as body cells without a header row and drops an empty table", () => {
+  it("leaves the first row as body cells without a header row and drops empty or malformed tables", () => {
     const document = derive(
       leaflet([
         {
           $type: "pub.leaflet.blocks.table",
+          // Malformed options are ignored; the rows still render.
+          headerRow: "true",
+          columnAlignments: "right",
           rows: [{ cells: [{ plaintext: "A" }] }],
         },
         {
@@ -402,6 +405,7 @@ describe("leaflet blocks", () => {
     expect(kinds(document.blocks)).toEqual(["table", "paragraph"]);
     expect(find(document.blocks, "table")[0]?.rows[0]?.[0]).toMatchObject({
       header: false,
+      content: [{ kind: "paragraph", align: null }],
     });
   });
 

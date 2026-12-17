@@ -1,4 +1,5 @@
-/* Registered as lengths so a table region's fade can animate in and out. */
+/* Registered as lengths so a table region's fade can animate in and out;
+   unregistered, the fade still shows and only the animation is lost. */
 @property --reader-table-fade-start {
   syntax: "<length>";
   inherits: false;
@@ -954,8 +955,8 @@
   mask-image: linear-gradient(
     var(--reader-table-fade-angle, 90deg),
     transparent,
-    #000 var(--reader-table-fade-start),
-    #000 calc(100% - var(--reader-table-fade-end)),
+    #000 var(--reader-table-fade-start, 0px),
+    #000 calc(100% - var(--reader-table-fade-end, 0px)),
     transparent
   );
   transition:
