@@ -12,6 +12,7 @@ import {
 import { getScrollContainer } from "~/lib/scroll";
 import {
   ARTICLE_BLOCK_ATTRIBUTE,
+  getArticleBlockFocusTarget,
   getArticleBlockTargetScrollTop,
   scrollArticleBlockToTarget,
 } from "~/lib/article-block-scroll";
@@ -186,7 +187,7 @@ export function useArticleNavigation(
         // allowing Tab to naturally move to the first link inside
         el.setAttribute("tabindex", "-1");
         suppressFocusInRef.current = true;
-        el.focus({ preventScroll: true });
+        getArticleBlockFocusTarget(el).focus({ preventScroll: true });
         suppressFocusInRef.current = false;
 
         setArticleSelectedElement(el);

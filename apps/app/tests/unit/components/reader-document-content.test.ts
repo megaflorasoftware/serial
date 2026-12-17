@@ -3,7 +3,7 @@
 
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
   ReaderBlock,
   ReaderBlockValue,
@@ -12,11 +12,13 @@ import type {
   ReaderInline,
 } from "@serial/standard-site";
 import { ReaderDocumentContent } from "~/components/content-reader/ReaderDocumentContent";
+import { hiddenSides } from "~/components/content-reader/hiddenSides";
 import {
   SANDBOXED_FRAME_CSP,
   SANDBOXED_FRAME_SANDBOX,
   SANDBOXED_SRC_FRAME_SANDBOX,
 } from "~/components/content-reader/SandboxedFrame";
+import { getArticleBlockFocusTarget } from "~/lib/article-block-scroll";
 import { getElements } from "~/lib/hooks/useArticleNavigation";
 
 vi.mock("~/lib/hooks/useFlagState", () => ({ useFlagState: () => ["iframe"] }));
@@ -26,6 +28,26 @@ vi.mock("~/components/CustomVideoPlayer", () => ({
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 const roots: Array<ReturnType<typeof createRoot>> = [];
+
+/** Table regions measure themselves; each test reports sizes by hand. */
+const resizeObservers: Array<{ report: () => void; targets: Element[] }> = [];
+
+beforeEach(() => {
+  resizeObservers.length = 0;
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      targets: Element[] = [];
+      constructor(readonly report: () => void) {
+        resizeObservers.push(this);
+      }
+      observe(target: Element) {
+        this.targets.push(target);
+      }
+      disconnect() {}
+    },
+  );
+});
 
 function render(
   document: ReaderDocument,
@@ -52,6 +74,7 @@ function render(
 afterEach(() => {
   for (const root of roots.splice(0)) act(() => root.unmount());
   window.document.body.innerHTML = "";
+  vi.unstubAllGlobals();
 });
 
 const text = (value: string): ReaderInline => ({
@@ -627,13 +650,141 @@ describe("Reader document content", () => {
           element.tagName +
           (element.hasAttribute("data-article-block") ? "*" : ""),
       ),
-    ).toEqual(["P", "ASIDE*", "PRE", "TABLE", "A*", "FIGURE", "P"]);
+    ).toEqual(["P", "ASIDE*", "PRE", "DIV*", "A*", "FIGURE", "P"]);
     // The link card is one root that carries its own alignment.
     expect(
       container
         .querySelector("[data-reader-link-card]")
         ?.getAttribute("data-reader-align"),
     ).toBe("center");
+  });
+
+  it("wraps a table in a labelled, focusable scroll region and samples each cell's longest line", () => {
+    const cell = (content: ReaderBlock[], header = false) => ({
+      header,
+      colspan: null,
+      rowspan: null,
+      content,
+    });
+    const container = render(
+      document([
+        block({
+          kind: "table",
+          rows: [
+            [
+              cell(
+                [block({ kind: "paragraph", content: [text("Name")] })],
+                true,
+              ),
+              cell(
+                [
+                  block({
+                    kind: "paragraph",
+                    align: "right",
+                    content: [text("short\n a much "), text("longer line ")],
+                  }),
+                ],
+                true,
+              ),
+            ],
+            [cell([]), cell([block({ kind: "divider" })])],
+            [
+              cell([
+                block({
+                  kind: "paragraph",
+                  content: [text(`${"x".repeat(31)}🌿 and the rest`)],
+                }),
+              ]),
+            ],
+          ],
+        }),
+      ]),
+    );
+    const region = container.querySelector<HTMLElement>(
+      "[data-reader-table] > [data-reader-table-region]",
+    )!;
+    expect(region.getAttribute("role")).toBe("region");
+    expect(region.getAttribute("aria-label")).toBe("Table");
+    expect(region.tabIndex).toBe(0);
+    expect(region.firstElementChild?.tagName).toBe("TABLE");
+    expect(
+      [...region.querySelectorAll("th, td")].map((element) =>
+        element.getAttribute("data-reader-table-sample"),
+      ),
+    ).toEqual([
+      "Name",
+      "a much longer line",
+      null,
+      null,
+      // Cut at 32 characters without splitting the emoji.
+      `${"x".repeat(31)}🌿`,
+    ]);
+    expect(
+      region.querySelector<HTMLElement>("th p[style]")?.style.textAlign,
+    ).toBe("right");
+    // Selecting the table's stop focuses the region, so arrow keys scroll it.
+    const [stop] = getElements(container);
+    expect(stop).toBe(region.parentElement);
+    expect(getArticleBlockFocusTarget(stop!)).toBe(region);
+    const cellParagraph = region.querySelector<HTMLElement>("th p")!;
+    expect(getArticleBlockFocusTarget(cellParagraph)).toBe(cellParagraph);
+    // The region and its table are both watched: either can change width.
+    expect(resizeObservers[0]?.targets).toEqual([
+      region,
+      region.firstElementChild,
+    ]);
+  });
+
+  it("marks each side of a table region that has table hidden past it", () => {
+    expect(
+      hiddenSides({ scrollLeft: 0, scrollWidth: 300, clientWidth: 300 }),
+    ).toBe("");
+    expect(
+      hiddenSides({ scrollLeft: 0, scrollWidth: 500, clientWidth: 300 }),
+    ).toBe("end");
+    expect(
+      hiddenSides({ scrollLeft: 80, scrollWidth: 500, clientWidth: 300 }),
+    ).toBe("start end");
+    expect(
+      hiddenSides({ scrollLeft: 199.5, scrollWidth: 500, clientWidth: 300 }),
+    ).toBe("start");
+    // A right-to-left region scrolls into negative positions.
+    expect(
+      hiddenSides({ scrollLeft: -200, scrollWidth: 500, clientWidth: 300 }),
+    ).toBe("start");
+
+    const container = render(
+      document([
+        block({
+          kind: "table",
+          rows: [
+            [
+              {
+                header: false,
+                colspan: null,
+                rowspan: null,
+                content: [block({ kind: "paragraph", content: [text("A")] })],
+              },
+            ],
+          ],
+        }),
+      ]),
+    );
+    const region = container.querySelector<HTMLElement>(
+      "[data-reader-table-region]",
+    )!;
+    expect(region.hasAttribute("data-reader-table-fade")).toBe(false);
+    Object.defineProperties(region, {
+      scrollWidth: { value: 500, configurable: true },
+      clientWidth: { value: 300, configurable: true },
+    });
+    act(() => resizeObservers[0]!.report());
+    expect(region.getAttribute("data-reader-table-fade")).toBe("end");
+    region.scrollLeft = 120;
+    act(() => {
+      region.dispatchEvent(new Event("scroll"));
+    });
+    expect(region.getAttribute("data-reader-table-fade")).toBe("start end");
   });
 
   it("holds a muted frame for each body image until it loads", () => {

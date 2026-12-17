@@ -1,0 +1,168 @@
+{
+  "uri": "at://did:plc:btxrwcaeyodrap5mnjw2fvmz/site.standard.document/3n4nv7rfwbs2l",
+  "cid": "bafyreihpmkcdphfhjx4zzd24tsdjfe3eyp6e6f3tlqcvp3zjrohnfg4kze",
+  "value": {
+    "path": "/3n4nv7rfwbs2l",
+    "site": "at://did:plc:btxrwcaeyodrap5mnjw2fvmz/site.standard.publication/3lppk75kw7k26",
+    "tags": [],
+    "$type": "site.standard.document",
+    "title": "Table service",
+    "content": {
+      "$type": "pub.leaflet.content",
+      "pages": [
+        {
+          "id": "01a266ea-d0e6-7dd6-b26d-09a59459448e",
+          "$type": "pub.leaflet.pages.linearDocument",
+          "blocks": [
+            {
+              "$type": "pub.leaflet.pages.linearDocument#block",
+              "block": {
+                "$type": "pub.leaflet.blocks.text",
+                "facets": [
+                  {
+                    "index": {
+                      "byteEnd": 10,
+                      "byteStart": 4
+                    },
+                    "features": [
+                      {
+                        "$type": "pub.leaflet.richtext.facet#code"
+                      }
+                    ]
+                  }
+                ],
+                "plaintext": "Hit /table and add one from the block menu! It'll match your theme automatically, and look something like this:"
+              }
+            },
+            {
+              "$type": "pub.leaflet.pages.linearDocument#block",
+              "block": {
+                "rows": [
+                  {
+                    "cells": [
+                      {
+                        "plaintext": "Who makes Leaflet?"
+                      },
+                      {
+                        "plaintext": "What are their favorite things?"
+                      }
+                    ]
+                  },
+                  {
+                    "cells": [
+                      {
+                        "plaintext": "Jared"
+                      },
+                      {
+                        "plaintext": "social protocols, music, personal software, basketball"
+                      }
+                    ]
+                  }
+                ],
+                "$type": "pub.leaflet.blocks.table",
+                "headerRow": true
+              }
+            },
+            {
+              "$type": "pub.leaflet.pages.linearDocument#block",
+              "block": {
+                "rows": [
+                  {
+                    "cells": [
+                      {
+                        "plaintext": "Specimen"
+                      },
+                      {
+                        "plaintext": "Vibe"
+                      },
+                      {
+                        "plaintext": "Learn More"
+                      },
+                      {
+                        "plaintext": "Special powers"
+                      },
+                      {
+                        "plaintext": "Publishing metaphors"
+                      }
+                    ]
+                  },
+                  {
+                    "cells": [
+                      {
+                        "plaintext": "🍃"
+                      },
+                      {
+                        "plaintext": "Classic"
+                      },
+                      {
+                        "facets": [
+                          {
+                            "index": {
+                              "byteEnd": 4,
+                              "byteStart": 0
+                            },
+                            "features": [
+                              {
+                                "uri": "https://en.wikipedia.org/wiki/Leaf",
+                                "$type": "pub.leaflet.richtext.facet#link"
+                              }
+                            ]
+                          }
+                        ],
+                        "plaintext": "leaf"
+                      },
+                      {
+                        "plaintext": "Eats the sun"
+                      },
+                      {
+                        "plaintext": "Blank page"
+                      }
+                    ]
+                  }
+                ],
+                "$type": "pub.leaflet.blocks.table",
+                "style": "striped",
+                "borders": false,
+                "headerRow": true
+              }
+            }
+          ]
+        },
+        {
+          "id": "01a27589-1b31-7ff5-a496-c8bcb36fbb79",
+          "$type": "pub.leaflet.pages.canvas",
+          "blocks": [
+            {
+              "x": 612,
+              "y": 544,
+              "$type": "pub.leaflet.pages.canvas#block",
+              "block": {
+                "$type": "pub.leaflet.blocks.text",
+                "facets": [
+                  {
+                    "index": {
+                      "byteEnd": 38,
+                      "byteStart": 0
+                    },
+                    "features": [
+                      {
+                        "$type": "pub.leaflet.richtext.facet#italic"
+                      }
+                    ]
+                  }
+                ],
+                "textSize": "large",
+                "plaintext": "fun idea! who has a gift post request?"
+              },
+              "width": 259,
+              "rotation": -6,
+              "stackOrder": "a3"
+            }
+          ]
+        }
+      ]
+    },
+    "description": "Lab Notes 039: table blocks are here!",
+    "publishedAt": "2026-12-14T21:33:36.617Z"
+  }
+}

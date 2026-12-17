@@ -14,6 +14,7 @@ export const FIXTURE_DOCUMENTS = [
   "leaflet-what-is-the-atmosphere",
   "leaflet-poll-block",
   "leaflet-reader-code-block",
+  "leaflet-table-service",
   "offprint-bluesky-and-did-plc",
   "offprint-interactive-transcripts",
   "offprint-nyc-community-day",

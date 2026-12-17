@@ -15,6 +15,7 @@ import { ReaderNotice } from "~/components/content-reader/ReaderNotice";
 import { LinkCard, RecordCard } from "~/components/content-reader/RecordCard";
 import { SocialPostCard } from "~/components/content-reader/SocialPostCard";
 import { ReaderImageCarousel } from "~/components/content-reader/ReaderImageCarousel";
+import { ReaderTableRegion } from "~/components/content-reader/ReaderTableRegion";
 import {
   ArticleImageLightboxGroup,
   ArticleImageLightboxTrigger,
@@ -220,6 +221,33 @@ function ListBlock({
   );
 }
 
+const TABLE_WIDTH_SAMPLE_LENGTH = 32;
+
+/**
+ * The longest line of a cell's text, cut short: the stylesheet sets it
+ * invisibly in the cell so a narrow column keeps room for a few words.
+ */
+function tableWidthSample(content: ReaderBlock[]) {
+  const lines = content.flatMap((block) =>
+    block.kind === "paragraph"
+      ? block.content
+          .map((inline) => (inline.kind === "text" ? inline.text : ""))
+          .join("")
+          .split("\n")
+      : [],
+  );
+  const longest = lines
+    .map((line) => line.trim())
+    .reduce(
+      (sample, line) => (line.length > sample.length ? line : sample),
+      "",
+    );
+  return (
+    Array.from(longest).slice(0, TABLE_WIDTH_SAMPLE_LENGTH).join("") ||
+    undefined
+  );
+}
+
 function TableBlock({
   block,
   options,
@@ -228,26 +256,29 @@ function TableBlock({
   options: RenderOptions;
 }) {
   return (
-    <table>
-      <tbody>
-        {block.rows.map((row, rowIndex) => (
-          <tr key={rowIndex}>
-            {row.map((cell, cellIndex) => {
-              const Tag = cell.header ? "th" : "td";
-              return (
-                <Tag
-                  key={cellIndex}
-                  colSpan={cell.colspan ?? undefined}
-                  rowSpan={cell.rowspan ?? undefined}
-                >
-                  <Blocks blocks={cell.content} options={options} />
-                </Tag>
-              );
-            })}
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <ReaderTableRegion>
+      <table>
+        <tbody>
+          {block.rows.map((row, rowIndex) => (
+            <tr key={rowIndex}>
+              {row.map((cell, cellIndex) => {
+                const Tag = cell.header ? "th" : "td";
+                return (
+                  <Tag
+                    key={cellIndex}
+                    colSpan={cell.colspan ?? undefined}
+                    rowSpan={cell.rowspan ?? undefined}
+                    data-reader-table-sample={tableWidthSample(cell.content)}
+                  >
+                    <Blocks blocks={cell.content} options={options} />
+                  </Tag>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </ReaderTableRegion>
   );
 }
 

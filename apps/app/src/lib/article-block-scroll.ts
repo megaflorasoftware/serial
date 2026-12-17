@@ -9,6 +9,21 @@ import { getScrollContainer } from "~/lib/scroll";
  */
 export const ARTICLE_BLOCK_ATTRIBUTE = "data-article-block";
 
+/**
+ * Marks the child of a block root that takes keyboard focus when the block is
+ * selected: a scroller that is not the root itself, so the arrow keys scroll
+ * it straight away. A block without one takes focus itself.
+ */
+export const ARTICLE_BLOCK_FOCUS_ATTRIBUTE = "data-article-block-focus";
+
+export function getArticleBlockFocusTarget(element: HTMLElement) {
+  return (
+    element.querySelector<HTMLElement>(
+      `:scope > [${ARTICLE_BLOCK_FOCUS_ATTRIBUTE}]`,
+    ) ?? element
+  );
+}
+
 /** Every block lands with its top edge one-sixth down the viewport. */
 export const ARTICLE_BLOCK_SCROLL = {
   viewportPosition: 1 / 6,

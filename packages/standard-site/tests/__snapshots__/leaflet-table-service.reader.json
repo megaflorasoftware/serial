@@ -1,0 +1,326 @@
+{
+  "blocks": [
+    {
+      "align": null,
+      "kind": "paragraph",
+      "content": [
+        {
+          "kind": "text",
+          "text": "Hit ",
+          "marks": {},
+          "link": null
+        },
+        {
+          "kind": "text",
+          "text": "/table",
+          "marks": {
+            "code": true
+          },
+          "link": null
+        },
+        {
+          "kind": "text",
+          "text": " and add one from the block menu! It'll match your theme automatically, and look something like this:",
+          "marks": {},
+          "link": null
+        }
+      ]
+    },
+    {
+      "align": null,
+      "kind": "table",
+      "rows": [
+        [
+          {
+            "header": true,
+            "colspan": null,
+            "rowspan": null,
+            "content": [
+              {
+                "align": null,
+                "kind": "paragraph",
+                "content": [
+                  {
+                    "kind": "text",
+                    "text": "Who makes Leaflet?",
+                    "marks": {},
+                    "link": null
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "header": true,
+            "colspan": null,
+            "rowspan": null,
+            "content": [
+              {
+                "align": null,
+                "kind": "paragraph",
+                "content": [
+                  {
+                    "kind": "text",
+                    "text": "What are their favorite things?",
+                    "marks": {},
+                    "link": null
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "header": false,
+            "colspan": null,
+            "rowspan": null,
+            "content": [
+              {
+                "align": null,
+                "kind": "paragraph",
+                "content": [
+                  {
+                    "kind": "text",
+                    "text": "Jared",
+                    "marks": {},
+                    "link": null
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "header": false,
+            "colspan": null,
+            "rowspan": null,
+            "content": [
+              {
+                "align": null,
+                "kind": "paragraph",
+                "content": [
+                  {
+                    "kind": "text",
+                    "text": "social protocols, music, personal software, basketball",
+                    "marks": {},
+                    "link": null
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    {
+      "align": null,
+      "kind": "table",
+      "rows": [
+        [
+          {
+            "header": true,
+            "colspan": null,
+            "rowspan": null,
+            "content": [
+              {
+                "align": null,
+                "kind": "paragraph",
+                "content": [
+                  {
+                    "kind": "text",
+                    "text": "Specimen",
+                    "marks": {},
+                    "link": null
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "header": true,
+            "colspan": null,
+            "rowspan": null,
+            "content": [
+              {
+                "align": null,
+                "kind": "paragraph",
+                "content": [
+                  {
+                    "kind": "text",
+                    "text": "Vibe",
+                    "marks": {},
+                    "link": null
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "header": true,
+            "colspan": null,
+            "rowspan": null,
+            "content": [
+              {
+                "align": null,
+                "kind": "paragraph",
+                "content": [
+                  {
+                    "kind": "text",
+                    "text": "Learn More",
+                    "marks": {},
+                    "link": null
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "header": true,
+            "colspan": null,
+            "rowspan": null,
+            "content": [
+              {
+                "align": null,
+                "kind": "paragraph",
+                "content": [
+                  {
+                    "kind": "text",
+                    "text": "Special powers",
+                    "marks": {},
+                    "link": null
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "header": true,
+            "colspan": null,
+            "rowspan": null,
+            "content": [
+              {
+                "align": null,
+                "kind": "paragraph",
+                "content": [
+                  {
+                    "kind": "text",
+                    "text": "Publishing metaphors",
+                    "marks": {},
+                    "link": null
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "header": false,
+            "colspan": null,
+            "rowspan": null,
+            "content": [
+              {
+                "align": null,
+                "kind": "paragraph",
+                "content": [
+                  {
+                    "kind": "text",
+                    "text": "🍃",
+                    "marks": {},
+                    "link": null
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "header": false,
+            "colspan": null,
+            "rowspan": null,
+            "content": [
+              {
+                "align": null,
+                "kind": "paragraph",
+                "content": [
+                  {
+                    "kind": "text",
+                    "text": "Classic",
+                    "marks": {},
+                    "link": null
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "header": false,
+            "colspan": null,
+            "rowspan": null,
+            "content": [
+              {
+                "align": null,
+                "kind": "paragraph",
+                "content": [
+                  {
+                    "kind": "text",
+                    "text": "leaf",
+                    "marks": {},
+                    "link": {
+                      "href": "https://en.wikipedia.org/wiki/Leaf",
+                      "record": null
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "header": false,
+            "colspan": null,
+            "rowspan": null,
+            "content": [
+              {
+                "align": null,
+                "kind": "paragraph",
+                "content": [
+                  {
+                    "kind": "text",
+                    "text": "Eats the sun",
+                    "marks": {},
+                    "link": null
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "header": false,
+            "colspan": null,
+            "rowspan": null,
+            "content": [
+              {
+                "align": null,
+                "kind": "paragraph",
+                "content": [
+                  {
+                    "kind": "text",
+                    "text": "Blank page",
+                    "marks": {},
+                    "link": null
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    {
+      "align": null,
+      "kind": "notice",
+      "reason": "canvas"
+    }
+  ],
+  "footnotes": [],
+  "truncated": false
+}

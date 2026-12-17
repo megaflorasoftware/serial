@@ -7,6 +7,7 @@ import type {
   ReaderImage,
   ReaderImageGroupLayout,
   ReaderRichText,
+  ReaderTableCell,
   ReaderWidth,
 } from "./model";
 import { resolveRichText, richTextContext, richTextSchema } from "./rich-text";
@@ -204,7 +205,7 @@ export function naturalGrid(count: number): ReaderImageGroupLayout {
 }
 
 export function richTextParagraph(
-  source: Block,
+  source: unknown,
   context: AdapterContext,
   align: ReaderAlign | null = null,
 ): ReaderBlock | null {
@@ -215,6 +216,17 @@ export function richTextParagraph(
     content: context.richText(text.data),
     align,
   });
+}
+
+/** A table with nothing in any cell has nothing to show. */
+export function tableBlock(
+  source: unknown,
+  rows: ReaderTableCell[][],
+): ReaderBlock | null {
+  const hasContent = rows.some((row) =>
+    row.some((cell) => cell.content.length > 0),
+  );
+  return hasContent ? block(source, { kind: "table", rows }) : null;
 }
 
 export function richTextHeading(
