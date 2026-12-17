@@ -986,6 +986,22 @@
   outline-offset: -2px;
 }
 
+/* A selected table is already marked by the selection bar. */
+.article
+  :global([data-article-selected="true"])
+  > :global([data-reader-table-region]):focus-visible {
+  outline: none;
+}
+
+/* A table inside another table's cell sizes its column by its own content;
+   as a container it would count for no width there. */
+.article
+  :global([data-reader-table-region])
+  :is(th, td)
+  :global([data-reader-table-region]) {
+  container-type: normal;
+}
+
 .article :global([data-reader-table-region]) table {
   max-width: none;
 }

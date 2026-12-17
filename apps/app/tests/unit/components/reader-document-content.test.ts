@@ -18,6 +18,7 @@ import {
   SANDBOXED_FRAME_SANDBOX,
   SANDBOXED_SRC_FRAME_SANDBOX,
 } from "~/components/content-reader/SandboxedFrame";
+import { getArticleBlockFocusTarget } from "~/lib/article-block-scroll";
 import { getElements } from "~/lib/hooks/useArticleNavigation";
 
 vi.mock("~/lib/hooks/useFlagState", () => ({ useFlagState: () => ["iframe"] }));
@@ -721,6 +722,12 @@ describe("Reader document content", () => {
     expect(
       region.querySelector<HTMLElement>("th p[style]")?.style.textAlign,
     ).toBe("right");
+    // Selecting the table's stop focuses the region, so arrow keys scroll it.
+    const [stop] = getElements(container);
+    expect(stop).toBe(region.parentElement);
+    expect(getArticleBlockFocusTarget(stop!)).toBe(region);
+    const cellParagraph = region.querySelector<HTMLElement>("th p")!;
+    expect(getArticleBlockFocusTarget(cellParagraph)).toBe(cellParagraph);
     // The region and its table are both watched: either can change width.
     expect(resizeObservers[0]?.targets).toEqual([
       region,

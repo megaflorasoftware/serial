@@ -7,8 +7,9 @@ import { hiddenSides } from "~/components/content-reader/hiddenSides";
 /**
  * A table's own sideways scroll region, so a wide table never widens the
  * reading column. The outer element keeps the column's box and is the table's
- * one navigation stop; the region inside it reaches through the column's side
- * padding and fades each side that has table hidden past it.
+ * one navigation stop; the region inside it takes the stop's keyboard focus,
+ * reaches through the column's side padding and fades each side that has table
+ * hidden past it.
  */
 export function ReaderTableRegion({ children }: { children: ReactNode }) {
   const regionRef = useRef<HTMLDivElement>(null);
@@ -30,6 +31,7 @@ export function ReaderTableRegion({ children }: { children: ReactNode }) {
       <div
         ref={regionRef}
         data-reader-table-region
+        data-article-block-focus=""
         data-reader-table-fade={fade || undefined}
         // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- An overflowing table must be scrollable with the keyboard.
         tabIndex={0}
