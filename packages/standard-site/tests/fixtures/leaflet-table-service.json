@@ -1,0 +1,1221 @@
+{
+  "uri": "at://did:plc:btxrwcaeyodrap5mnjw2fvmz/site.standard.document/3n4nv7rfwbs2l",
+  "cid": "bafyreihpmkcdphfhjx4zzd24tsdjfe3eyp6e6f3tlqcvp3zjrohnfg4kze",
+  "value": {
+    "path": "/3n4nv7rfwbs2l",
+    "site": "at://did:plc:btxrwcaeyodrap5mnjw2fvmz/site.standard.publication/3lppk75kw7k26",
+    "tags": [],
+    "$type": "site.standard.document",
+    "title": "Table service",
+    "content": {
+      "$type": "pub.leaflet.content",
+      "pages": [
+        {
+          "id": "01a266ea-d0e6-7dd6-b26d-09a59459448e",
+          "$type": "pub.leaflet.pages.linearDocument",
+          "blocks": [
+            {
+              "$type": "pub.leaflet.pages.linearDocument#block",
+              "block": {
+                "$type": "pub.leaflet.blocks.text",
+                "facets": [
+                  {
+                    "index": {
+                      "byteEnd": 91,
+                      "byteStart": 85
+                    },
+                    "features": [
+                      {
+                        "$type": "pub.leaflet.richtext.facet#italic"
+                      }
+                    ]
+                  }
+                ],
+                "plaintext": "Much as we love paragraphs, lists, and pages, sometimes we need to publish data that really calls for rows and columns."
+              }
+            },
+            {
+              "$type": "pub.leaflet.pages.linearDocument#block",
+              "block": {
+                "$type": "pub.leaflet.blocks.text",
+                "plaintext": "So we're serving up one of our most requested Leaflet features. Yes, a new block type now has a seat at the………table!"
+              }
+            },
+            {
+              "$type": "pub.leaflet.pages.linearDocument#block",
+              "block": {
+                "$type": "pub.leaflet.blocks.header",
+                "level": 2,
+                "plaintext": "Table blocks"
+              }
+            },
+            {
+              "$type": "pub.leaflet.pages.linearDocument#block",
+              "block": {
+                "$type": "pub.leaflet.blocks.text",
+                "facets": [
+                  {
+                    "index": {
+                      "byteEnd": 10,
+                      "byteStart": 4
+                    },
+                    "features": [
+                      {
+                        "$type": "pub.leaflet.richtext.facet#code"
+                      }
+                    ]
+                  }
+                ],
+                "plaintext": "Hit /table and add one from the block menu! It'll match your theme automatically, and look something like this:"
+              }
+            },
+            {
+              "$type": "pub.leaflet.pages.linearDocument#block",
+              "block": {
+                "rows": [
+                  {
+                    "cells": [
+                      {
+                        "plaintext": "Who makes Leaflet?"
+                      },
+                      {
+                        "plaintext": "What are their favorite things?"
+                      }
+                    ]
+                  },
+                  {
+                    "cells": [
+                      {
+                        "plaintext": "Jared"
+                      },
+                      {
+                        "plaintext": "social protocols, music, personal software, basketball"
+                      }
+                    ]
+                  },
+                  {
+                    "cells": [
+                      {
+                        "plaintext": "Celine"
+                      },
+                      {
+                        "plaintext": "woodworking, drawing cute lil guys, dessert invention"
+                      }
+                    ]
+                  },
+                  {
+                    "cells": [
+                      {
+                        "plaintext": "Brendan"
+                      },
+                      {
+                        "plaintext": "libraries, pattern languages, rhymes, also basketball"
+                      }
+                    ]
+                  }
+                ],
+                "$type": "pub.leaflet.blocks.table",
+                "headerRow": true
+              }
+            },
+            {
+              "$type": "pub.leaflet.pages.linearDocument#block",
+              "block": {
+                "$type": "pub.leaflet.blocks.text",
+                "facets": [
+                  {
+                    "index": {
+                      "byteEnd": 84,
+                      "byteStart": 81
+                    },
+                    "features": [
+                      {
+                        "$type": "pub.leaflet.richtext.facet#italic"
+                      }
+                    ]
+                  }
+                ],
+                "plaintext": "We tried to keep this simple and intuitive — it's a big feature that could get too big if we let it — but also tried to add a few touches that make working with tables feel nice!"
+              }
+            },
+            {
+              "$type": "pub.leaflet.pages.linearDocument#block",
+              "block": {
+                "$type": "pub.leaflet.blocks.unorderedList",
+                "children": [
+                  {
+                    "$type": "pub.leaflet.blocks.unorderedList#listItem",
+                    "content": {
+                      "$type": "pub.leaflet.blocks.text",
+                      "plaintext": "Drag to reorder rows / columns; click the three-dot button on an active row or column for more options"
+                    }
+                  },
+                  {
+                    "$type": "pub.leaflet.blocks.unorderedList#listItem",
+                    "content": {
+                      "$type": "pub.leaflet.blocks.text",
+                      "plaintext": "Move between cells with tab and arrow keys; hit enter from the last row to add a new row"
+                    }
+                  },
+                  {
+                    "$type": "pub.leaflet.blocks.unorderedList#listItem",
+                    "content": {
+                      "$type": "pub.leaflet.blocks.text",
+                      "plaintext": "Paste in Markdown or tables copied from other apps like Google Sheets or Excel"
+                    }
+                  },
+                  {
+                    "$type": "pub.leaflet.blocks.unorderedList#listItem",
+                    "content": {
+                      "$type": "pub.leaflet.blocks.text",
+                      "plaintext": "In block settings, toggle style options for header row, borders, and striped rows"
+                    }
+                  },
+                  {
+                    "$type": "pub.leaflet.blocks.unorderedList#listItem",
+                    "content": {
+                      "$type": "pub.leaflet.blocks.text",
+                      "plaintext": "Add inline links and formatting, and even private comments for others with the edit link, same as with any Leaflet text block"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "$type": "pub.leaflet.pages.linearDocument#block",
+              "block": {
+                "$type": "pub.leaflet.blocks.text",
+                "plaintext": "It should work well on mobile too; tables with many columns will indicate when they're scrollable. Here's an example:"
+              }
+            },
+            {
+              "$type": "pub.leaflet.pages.linearDocument#block",
+              "block": {
+                "rows": [
+                  {
+                    "cells": [
+                      {
+                        "plaintext": "Specimen"
+                      },
+                      {
+                        "plaintext": "Vibe"
+                      },
+                      {
+                        "plaintext": "Learn More"
+                      },
+                      {
+                        "plaintext": "Special powers"
+                      },
+                      {
+                        "plaintext": "Publishing metaphors"
+                      }
+                    ]
+                  },
+                  {
+                    "cells": [
+                      {
+                        "plaintext": "🍃"
+                      },
+                      {
+                        "plaintext": "Classic"
+                      },
+                      {
+                        "facets": [
+                          {
+                            "index": {
+                              "byteEnd": 4,
+                              "byteStart": 0
+                            },
+                            "features": [
+                              {
+                                "uri": "https://en.wikipedia.org/wiki/Leaf",
+                                "$type": "pub.leaflet.richtext.facet#link"
+                              }
+                            ]
+                          }
+                        ],
+                        "plaintext": "leaf"
+                      },
+                      {
+                        "plaintext": "Eats the sun"
+                      },
+                      {
+                        "plaintext": "Blank page"
+                      }
+                    ]
+                  },
+                  {
+                    "cells": [
+                      {
+                        "plaintext": "🌿"
+                      },
+                      {
+                        "plaintext": "Intricate"
+                      },
+                      {
+                        "facets": [
+                          {
+                            "index": {
+                              "byteEnd": 4,
+                              "byteStart": 0
+                            },
+                            "features": [
+                              {
+                                "uri": "https://en.wikipedia.org/wiki/Fern",
+                                "$type": "pub.leaflet.richtext.facet#link"
+                              }
+                            ]
+                          }
+                        ],
+                        "plaintext": "fern"
+                      },
+                      {
+                        "plaintext": "Fractals, embodied"
+                      },
+                      {
+                        "plaintext": "Branching narratives"
+                      }
+                    ]
+                  },
+                  {
+                    "cells": [
+                      {
+                        "plaintext": "🌵"
+                      },
+                      {
+                        "plaintext": "Prickly"
+                      },
+                      {
+                        "facets": [
+                          {
+                            "index": {
+                              "byteEnd": 6,
+                              "byteStart": 0
+                            },
+                            "features": [
+                              {
+                                "uri": "https://en.wikipedia.org/wiki/Cactus",
+                                "$type": "pub.leaflet.richtext.facet#link"
+                              }
+                            ]
+                          }
+                        ],
+                        "plaintext": "cactus"
+                      },
+                      {
+                        "plaintext": "Tolerates being thirsty"
+                      },
+                      {
+                        "plaintext": "Spare prose"
+                      }
+                    ]
+                  },
+                  {
+                    "cells": [
+                      {
+                        "plaintext": "🍄"
+                      },
+                      {
+                        "plaintext": "Magical"
+                      },
+                      {
+                        "facets": [
+                          {
+                            "index": {
+                              "byteEnd": 8,
+                              "byteStart": 0
+                            },
+                            "features": [
+                              {
+                                "uri": "https://en.wikipedia.org/wiki/Mushroom",
+                                "$type": "pub.leaflet.richtext.facet#link"
+                              }
+                            ]
+                          },
+                          {
+                            "index": {
+                              "byteEnd": 16,
+                              "byteStart": 10
+                            },
+                            "features": [
+                              {
+                                "uri": "https://en.wikipedia.org/wiki/Fungus",
+                                "$type": "pub.leaflet.richtext.facet#link"
+                              }
+                            ]
+                          }
+                        ],
+                        "plaintext": "mushroom; fungus"
+                      },
+                      {
+                        "plaintext": "Potent potion potential"
+                      },
+                      {
+                        "plaintext": "Automatic writing"
+                      }
+                    ]
+                  },
+                  {
+                    "cells": [
+                      {
+                        "plaintext": "🌱"
+                      },
+                      {
+                        "plaintext": "Aspirational"
+                      },
+                      {
+                        "facets": [
+                          {
+                            "index": {
+                              "byteEnd": 8,
+                              "byteStart": 0
+                            },
+                            "features": [
+                              {
+                                "uri": "https://en.wikipedia.org/wiki/Seedling",
+                                "$type": "pub.leaflet.richtext.facet#link"
+                              }
+                            ]
+                          }
+                        ],
+                        "plaintext": "seedling"
+                      },
+                      {
+                        "plaintext": "Growing!"
+                      },
+                      {
+                        "plaintext": "Share your WIP drafts"
+                      }
+                    ]
+                  },
+                  {
+                    "cells": [
+                      {
+                        "plaintext": "🍁"
+                      },
+                      {
+                        "plaintext": "Transitional"
+                      },
+                      {
+                        "facets": [
+                          {
+                            "index": {
+                              "byteEnd": 17,
+                              "byteStart": 0
+                            },
+                            "features": [
+                              {
+                                "uri": "https://en.wikipedia.org/wiki/Autumn_leaf_color",
+                                "$type": "pub.leaflet.richtext.facet#link"
+                              }
+                            ]
+                          }
+                        ],
+                        "plaintext": "autumn leaf color"
+                      },
+                      {
+                        "plaintext": "Beautiful colors"
+                      },
+                      {
+                        "plaintext": "Trace how ideas evolve"
+                      }
+                    ]
+                  },
+                  {
+                    "cells": [
+                      {
+                        "plaintext": "🎄"
+                      },
+                      {
+                        "plaintext": "Festive"
+                      },
+                      {
+                        "facets": [
+                          {
+                            "index": {
+                              "byteEnd": 14,
+                              "byteStart": 0
+                            },
+                            "features": [
+                              {
+                                "uri": "https://en.wikipedia.org/wiki/Christmas_tree",
+                                "$type": "pub.leaflet.richtext.facet#link"
+                              }
+                            ]
+                          }
+                        ],
+                        "plaintext": "Christmas tree"
+                      },
+                      {
+                        "plaintext": "Often portends presents"
+                      },
+                      {
+                        "plaintext": "Gift friends blog posts!"
+                      }
+                    ]
+                  }
+                ],
+                "$type": "pub.leaflet.blocks.table",
+                "style": "striped",
+                "borders": false,
+                "headerRow": true
+              }
+            },
+            {
+              "$type": "pub.leaflet.pages.linearDocument#block",
+              "block": {
+                "$type": "pub.leaflet.blocks.text",
+                "plaintext": "Oh, and you can add them to subpages (useful for big tables), or even to a canvas! Here's the same one above, on a canvas page:"
+              }
+            },
+            {
+              "$type": "pub.leaflet.pages.linearDocument#block",
+              "block": {
+                "id": "01a27589-1b31-7ff5-a496-c8bcb36fbb79",
+                "$type": "pub.leaflet.blocks.page"
+              }
+            },
+            {
+              "$type": "pub.leaflet.pages.linearDocument#block",
+              "block": {
+                "$type": "pub.leaflet.blocks.text",
+                "facets": [
+                  {
+                    "index": {
+                      "byteEnd": 66,
+                      "byteStart": 54
+                    },
+                    "features": [
+                      {
+                        "$type": "pub.leaflet.richtext.facet#italic"
+                      }
+                    ]
+                  }
+                ],
+                "plaintext": "This seems like a simple feature (some might even say table stakes for a serious publishing app) but there are a surprising number of fiddly bits around the edges to making tables feel natural in the block editor, especially on mobile."
+              }
+            },
+            {
+              "$type": "pub.leaflet.pages.linearDocument#block",
+              "block": {
+                "$type": "pub.leaflet.blocks.text",
+                "plaintext": "Some things are intentionally simplified for now, e.g. no custom column widths or sort options, but we did spend some extra time on details like theme settings and scroll affordances. Not aiming for a full-blown spreadsheet editor, but something simple and solid for your core tabular publishing needs."
+              }
+            },
+            {
+              "$type": "pub.leaflet.pages.linearDocument#block",
+              "block": {
+                "$type": "pub.leaflet.blocks.text",
+                "plaintext": "We'd love to see what you make with tables and any little ways we could make them more functional or fun to use!"
+              }
+            }
+          ]
+        },
+        {
+          "id": "01a27589-1b31-7ff5-a496-c8bcb36fbb79",
+          "$type": "pub.leaflet.pages.canvas",
+          "blocks": [
+            {
+              "x": 481,
+              "y": 23,
+              "$type": "pub.leaflet.pages.canvas#block",
+              "block": {
+                "$type": "pub.leaflet.pages.linearDocument",
+                "blocks": [
+                  {
+                    "$type": "pub.leaflet.pages.linearDocument#block",
+                    "block": {
+                      "$type": "pub.leaflet.blocks.header",
+                      "level": 1,
+                      "plaintext": "Leaflety specimens, canvas version!"
+                    }
+                  }
+                ]
+              },
+              "width": 403,
+              "rotation": -6,
+              "stackOrder": "a0"
+            },
+            {
+              "x": 411,
+              "y": 359,
+              "$type": "pub.leaflet.pages.canvas#block",
+              "block": {
+                "$type": "pub.leaflet.blocks.drawing",
+                "strokes": [
+                  {
+                    "size": 16,
+                    "color": "accent",
+                    "points": [
+                      1849,
+                      2137,
+                      500,
+                      1761,
+                      2137,
+                      500,
+                      1739,
+                      2145,
+                      500,
+                      1728,
+                      2151,
+                      500,
+                      1703,
+                      2177,
+                      500,
+                      1703,
+                      2208,
+                      500,
+                      1712,
+                      2230,
+                      500,
+                      1719,
+                      2240,
+                      500,
+                      1728,
+                      2247,
+                      500,
+                      1777,
+                      2266,
+                      500,
+                      1851,
+                      2282,
+                      500,
+                      1883,
+                      2286,
+                      500,
+                      2019,
+                      2285,
+                      500,
+                      2026,
+                      2284,
+                      500,
+                      2045,
+                      2278,
+                      500,
+                      2052,
+                      2274,
+                      500,
+                      2059,
+                      2264,
+                      500,
+                      2067,
+                      2246,
+                      500,
+                      2067,
+                      2198,
+                      500,
+                      2061,
+                      2188,
+                      500,
+                      2051,
+                      2175,
+                      500,
+                      2021,
+                      2156,
+                      500,
+                      2006,
+                      2151,
+                      500,
+                      1971,
+                      2141,
+                      500,
+                      1940,
+                      2137,
+                      500,
+                      1912,
+                      2130,
+                      500,
+                      1889,
+                      2128,
+                      500,
+                      1845,
+                      2128,
+                      500,
+                      1818,
+                      2136,
+                      500,
+                      1804,
+                      2136,
+                      500
+                    ],
+                    "simulatePressure": true
+                  }
+                ],
+                "viewBox": {
+                  "x": 1694,
+                  "y": 2119,
+                  "width": 382,
+                  "height": 176
+                }
+              },
+              "width": 119,
+              "stackOrder": "a4"
+            },
+            {
+              "x": 612,
+              "y": 544,
+              "$type": "pub.leaflet.pages.canvas#block",
+              "block": {
+                "$type": "pub.leaflet.blocks.text",
+                "facets": [
+                  {
+                    "index": {
+                      "byteEnd": 38,
+                      "byteStart": 0
+                    },
+                    "features": [
+                      {
+                        "$type": "pub.leaflet.richtext.facet#italic"
+                      }
+                    ]
+                  }
+                ],
+                "textSize": "large",
+                "plaintext": "fun idea! who has a gift post request?"
+              },
+              "width": 259,
+              "rotation": -6,
+              "stackOrder": "a3"
+            },
+            {
+              "x": 849,
+              "y": 464,
+              "$type": "pub.leaflet.pages.canvas#block",
+              "block": {
+                "$type": "pub.leaflet.blocks.drawing",
+                "strokes": [
+                  {
+                    "size": 16,
+                    "color": "accent",
+                    "points": [
+                      3382,
+                      3364,
+                      500,
+                      3395,
+                      3348,
+                      500,
+                      3422,
+                      3319,
+                      500,
+                      3481,
+                      3265,
+                      500,
+                      3539,
+                      3210,
+                      500,
+                      3638,
+                      3106,
+                      500,
+                      3678,
+                      3056,
+                      500,
+                      3690,
+                      3035,
+                      500,
+                      3736,
+                      2974,
+                      500,
+                      3777,
+                      2906,
+                      500,
+                      3804,
+                      2839,
+                      500,
+                      3826,
+                      2770,
+                      500,
+                      3839,
+                      2704,
+                      500,
+                      3843,
+                      2680,
+                      500,
+                      3843,
+                      2668,
+                      500
+                    ],
+                    "simulatePressure": true
+                  },
+                  {
+                    "size": 16,
+                    "color": "accent",
+                    "points": [
+                      3722,
+                      2708,
+                      500,
+                      3821,
+                      2656,
+                      500,
+                      3879,
+                      2631,
+                      500,
+                      3880,
+                      2634,
+                      500,
+                      3882,
+                      2690,
+                      500,
+                      3885,
+                      2701,
+                      500,
+                      3922,
+                      2781,
+                      500
+                    ],
+                    "simulatePressure": true
+                  }
+                ],
+                "viewBox": {
+                  "x": 3373,
+                  "y": 2622,
+                  "width": 558,
+                  "height": 751
+                }
+              },
+              "width": 126,
+              "rotation": 23,
+              "stackOrder": "a2"
+            },
+            {
+              "x": 407,
+              "y": 252,
+              "$type": "pub.leaflet.pages.canvas#block",
+              "block": {
+                "$type": "pub.leaflet.blocks.drawing",
+                "strokes": [
+                  {
+                    "size": 16,
+                    "color": "accent",
+                    "points": [
+                      1788,
+                      1718,
+                      500,
+                      1720,
+                      1718,
+                      500,
+                      1690,
+                      1729,
+                      500,
+                      1686,
+                      1735,
+                      500,
+                      1685,
+                      1795,
+                      500,
+                      1686,
+                      1803,
+                      500,
+                      1691,
+                      1809,
+                      500,
+                      1703,
+                      1819,
+                      500,
+                      1731,
+                      1834,
+                      500,
+                      1758,
+                      1843,
+                      500,
+                      1825,
+                      1857,
+                      500,
+                      1864,
+                      1861,
+                      500,
+                      1940,
+                      1860,
+                      500,
+                      1956,
+                      1855,
+                      500,
+                      1976,
+                      1843,
+                      500,
+                      1982,
+                      1828,
+                      500,
+                      1983,
+                      1820,
+                      500,
+                      1982,
+                      1801,
+                      500,
+                      1979,
+                      1785,
+                      500,
+                      1969,
+                      1763,
+                      500,
+                      1958,
+                      1746,
+                      500,
+                      1942,
+                      1729,
+                      500,
+                      1928,
+                      1721,
+                      500,
+                      1913,
+                      1715,
+                      500,
+                      1858,
+                      1710,
+                      500,
+                      1766,
+                      1710,
+                      500,
+                      1751,
+                      1716,
+                      500,
+                      1749,
+                      1718,
+                      500,
+                      1749,
+                      1720,
+                      500
+                    ],
+                    "simulatePressure": true
+                  }
+                ],
+                "viewBox": {
+                  "x": 1676,
+                  "y": 1701,
+                  "width": 316,
+                  "height": 169
+                }
+              },
+              "width": 103,
+              "stackOrder": "a5"
+            },
+            {
+              "x": 278,
+              "y": 517,
+              "$type": "pub.leaflet.pages.canvas#block",
+              "block": {
+                "$type": "pub.leaflet.blocks.text",
+                "facets": [
+                  {
+                    "index": {
+                      "byteEnd": 27,
+                      "byteStart": 0
+                    },
+                    "features": [
+                      {
+                        "$type": "pub.leaflet.richtext.facet#highlight"
+                      }
+                    ]
+                  }
+                ],
+                "plaintext": "NB: circled my favorites :)"
+              },
+              "width": 360,
+              "stackOrder": "a6"
+            },
+            {
+              "x": 187,
+              "y": 175,
+              "$type": "pub.leaflet.pages.canvas#block",
+              "block": {
+                "rows": [
+                  {
+                    "cells": [
+                      {
+                        "plaintext": "Specimen"
+                      },
+                      {
+                        "plaintext": "Vibe"
+                      },
+                      {
+                        "plaintext": "Learn More"
+                      },
+                      {
+                        "plaintext": "Special powers"
+                      },
+                      {
+                        "plaintext": "Publishing metaphors"
+                      }
+                    ]
+                  },
+                  {
+                    "cells": [
+                      {
+                        "plaintext": "🍃"
+                      },
+                      {
+                        "plaintext": "Classic"
+                      },
+                      {
+                        "facets": [
+                          {
+                            "index": {
+                              "byteEnd": 4,
+                              "byteStart": 0
+                            },
+                            "features": [
+                              {
+                                "uri": "https://en.wikipedia.org/wiki/Leaf",
+                                "$type": "pub.leaflet.richtext.facet#link"
+                              }
+                            ]
+                          }
+                        ],
+                        "plaintext": "leaf"
+                      },
+                      {
+                        "plaintext": "Eats the sun"
+                      },
+                      {
+                        "plaintext": "Blank page"
+                      }
+                    ]
+                  },
+                  {
+                    "cells": [
+                      {
+                        "plaintext": "🌿"
+                      },
+                      {
+                        "plaintext": "Intricate"
+                      },
+                      {
+                        "facets": [
+                          {
+                            "index": {
+                              "byteEnd": 4,
+                              "byteStart": 0
+                            },
+                            "features": [
+                              {
+                                "uri": "https://en.wikipedia.org/wiki/Fern",
+                                "$type": "pub.leaflet.richtext.facet#link"
+                              }
+                            ]
+                          }
+                        ],
+                        "plaintext": "fern"
+                      },
+                      {
+                        "plaintext": "Fractals, embodied"
+                      },
+                      {
+                        "plaintext": "Branching narratives"
+                      }
+                    ]
+                  },
+                  {
+                    "cells": [
+                      {
+                        "plaintext": "🌵"
+                      },
+                      {
+                        "plaintext": "Prickly"
+                      },
+                      {
+                        "facets": [
+                          {
+                            "index": {
+                              "byteEnd": 6,
+                              "byteStart": 0
+                            },
+                            "features": [
+                              {
+                                "uri": "https://en.wikipedia.org/wiki/Cactus",
+                                "$type": "pub.leaflet.richtext.facet#link"
+                              }
+                            ]
+                          }
+                        ],
+                        "plaintext": "cactus"
+                      },
+                      {
+                        "plaintext": "Tolerates being thirsty"
+                      },
+                      {
+                        "plaintext": "Spare prose"
+                      }
+                    ]
+                  },
+                  {
+                    "cells": [
+                      {
+                        "plaintext": "🍄"
+                      },
+                      {
+                        "plaintext": "Magical"
+                      },
+                      {
+                        "facets": [
+                          {
+                            "index": {
+                              "byteEnd": 8,
+                              "byteStart": 0
+                            },
+                            "features": [
+                              {
+                                "uri": "https://en.wikipedia.org/wiki/Mushroom",
+                                "$type": "pub.leaflet.richtext.facet#link"
+                              }
+                            ]
+                          },
+                          {
+                            "index": {
+                              "byteEnd": 16,
+                              "byteStart": 10
+                            },
+                            "features": [
+                              {
+                                "uri": "https://en.wikipedia.org/wiki/Fungus",
+                                "$type": "pub.leaflet.richtext.facet#link"
+                              }
+                            ]
+                          }
+                        ],
+                        "plaintext": "mushroom; fungus"
+                      },
+                      {
+                        "plaintext": "Potent potion potential"
+                      },
+                      {
+                        "plaintext": "Automatic writing"
+                      }
+                    ]
+                  },
+                  {
+                    "cells": [
+                      {
+                        "plaintext": "🌱"
+                      },
+                      {
+                        "plaintext": "Aspirational"
+                      },
+                      {
+                        "facets": [
+                          {
+                            "index": {
+                              "byteEnd": 8,
+                              "byteStart": 0
+                            },
+                            "features": [
+                              {
+                                "uri": "https://en.wikipedia.org/wiki/Seedling",
+                                "$type": "pub.leaflet.richtext.facet#link"
+                              }
+                            ]
+                          }
+                        ],
+                        "plaintext": "seedling"
+                      },
+                      {
+                        "plaintext": "Growing!"
+                      },
+                      {
+                        "plaintext": "Share your WIP drafts"
+                      }
+                    ]
+                  },
+                  {
+                    "cells": [
+                      {
+                        "plaintext": "🍁"
+                      },
+                      {
+                        "plaintext": "Transitional"
+                      },
+                      {
+                        "facets": [
+                          {
+                            "index": {
+                              "byteEnd": 17,
+                              "byteStart": 0
+                            },
+                            "features": [
+                              {
+                                "uri": "https://en.wikipedia.org/wiki/Autumn_leaf_color",
+                                "$type": "pub.leaflet.richtext.facet#link"
+                              }
+                            ]
+                          }
+                        ],
+                        "plaintext": "autumn leaf color"
+                      },
+                      {
+                        "plaintext": "Beautiful colors"
+                      },
+                      {
+                        "plaintext": "Trace how ideas evolve"
+                      }
+                    ]
+                  },
+                  {
+                    "cells": [
+                      {
+                        "plaintext": "🎄"
+                      },
+                      {
+                        "plaintext": "Festive"
+                      },
+                      {
+                        "facets": [
+                          {
+                            "index": {
+                              "byteEnd": 14,
+                              "byteStart": 0
+                            },
+                            "features": [
+                              {
+                                "uri": "https://en.wikipedia.org/wiki/Christmas_tree",
+                                "$type": "pub.leaflet.richtext.facet#link"
+                              }
+                            ]
+                          }
+                        ],
+                        "plaintext": "Christmas tree"
+                      },
+                      {
+                        "plaintext": "Often portends presents"
+                      },
+                      {
+                        "plaintext": "Gift friends blog posts!"
+                      }
+                    ]
+                  }
+                ],
+                "$type": "pub.leaflet.blocks.table",
+                "style": "striped",
+                "borders": false,
+                "headerRow": true
+              },
+              "width": 935,
+              "stackOrder": "a1"
+            }
+          ]
+        }
+      ]
+    },
+    "coverImage": {
+      "ref": {
+        "$link": "bafkreidolqtl7sgi5csatpcwcn6wviyeyrucbwovyzmk2lfhm2fpch6nvm"
+      },
+      "size": 108186,
+      "$type": "blob",
+      "mimeType": "image/webp"
+    },
+    "bskyPostRef": {
+      "cid": "bafyreidtb2qd4ospouqqg7kslluv46e4x3vietsogft4idqwcclg4renfi",
+      "uri": "at://did:plc:btxrwcaeyodrap5mnjw2fvmz/app.bsky.feed.post/3n4nv7wndpc2d",
+      "commit": {
+        "cid": "bafyreibayd7xvg2maf5igpy2ryimoxvz4dynehsonigmumr6ftsxzfqihi",
+        "rev": "3n4nv7wpnxi2n"
+      },
+      "validationStatus": "valid"
+    },
+    "description": "Lab Notes 039: table blocks are here!",
+    "publishedAt": "2026-12-14T21:33:36.617Z",
+    "contributors": [
+      {
+        "did": "did:plc:jjsc5rflv3cpv6hgtqhn2dcm"
+      }
+    ]
+  }
+}

@@ -16,6 +16,7 @@ import {
   richTextHeading,
   richTextParagraph,
   stringProperty,
+  tableBlock,
   unknownBlock,
   type Block,
 } from "./context";
@@ -203,22 +204,20 @@ function table(value: Block, context: AdapterContext): ReaderBlock | null {
   const span = (raw: number | undefined) =>
     raw !== undefined && Number.isSafeInteger(raw) && raw > 1 ? raw : null;
   return context.nested(
-    () => {
-      let hasContent = false;
-      const rows = parsed.data.content.map((row) =>
-        row.content.map((cell): ReaderTableCell => {
-          const content = blocks(cell.content, context);
-          if (content.length) hasContent = true;
-          return {
-            header: blockName(cell, PREFIX) === "tableHeader",
-            colspan: span(cell.colspan),
-            rowspan: span(cell.rowspan),
-            content,
-          };
-        }),
-      );
-      return hasContent ? block(value, { kind: "table", rows }) : null;
-    },
+    () =>
+      tableBlock(
+        value,
+        parsed.data.content.map((row) =>
+          row.content.map(
+            (cell): ReaderTableCell => ({
+              header: blockName(cell, PREFIX) === "tableHeader",
+              colspan: span(cell.colspan),
+              rowspan: span(cell.rowspan),
+              content: blocks(cell.content, context),
+            }),
+          ),
+        ),
+      ),
     () => notice(value, "depth"),
   );
 }

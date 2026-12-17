@@ -1,3 +1,16 @@
+/* Registered as lengths so a table region's fade can animate in and out. */
+@property --reader-table-fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --reader-table-fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
 .article {
   --article-flow-spacing: 1rem;
 
@@ -922,6 +935,85 @@
 .article th > * + *,
 .article td > * + * {
   margin-block-start: calc(var(--article-flow-spacing) / 2);
+}
+
+/* A Reader document table scrolls sideways in its own region rather than
+   widening the column. A top-level region reaches through the column's side
+   padding (its `px-6`), so a scrolled table runs edge to edge; at rest the
+   table lines up with the text. A nested one stays inside its parent. */
+.article :global([data-reader-table-region]) {
+  --reader-table-bleed: 0rem;
+  --reader-table-fade-width: 1.5rem;
+
+  container-type: inline-size;
+  max-width: none;
+  margin-inline: calc(-1 * var(--reader-table-bleed));
+  padding-inline: var(--reader-table-bleed);
+  overflow-x: auto;
+  /* Each side with table hidden past it fades out; a zero-width stop is no fade. */
+  mask-image: linear-gradient(
+    var(--reader-table-fade-angle, 90deg),
+    transparent,
+    #000 var(--reader-table-fade-start),
+    #000 calc(100% - var(--reader-table-fade-end)),
+    transparent
+  );
+  transition:
+    --reader-table-fade-start 0.15s ease,
+    --reader-table-fade-end 0.15s ease;
+}
+
+.article > :global([data-reader-table]) > :global([data-reader-table-region]) {
+  --reader-table-bleed: 1.5rem;
+}
+
+.article :global([data-reader-table-region]):dir(rtl) {
+  --reader-table-fade-angle: 270deg;
+}
+
+.article :global([data-reader-table-region][data-reader-table-fade~="start"]) {
+  --reader-table-fade-start: var(--reader-table-fade-width);
+}
+
+.article :global([data-reader-table-region][data-reader-table-fade~="end"]) {
+  --reader-table-fade-end: var(--reader-table-fade-width);
+}
+
+/* The mask would clip a ring drawn outside the region. */
+.article :global([data-reader-table-region]):focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: -2px;
+}
+
+.article :global([data-reader-table-region]) table {
+  max-width: none;
+}
+
+/* Columns wrap before the table scrolls, but never below a readable width. */
+.article :global([data-reader-table-region]) th,
+.article :global([data-reader-table-region]) td {
+  min-width: 6em;
+  max-width: 24em;
+  text-align: start;
+  overflow-wrap: break-word;
+}
+
+/* In a narrow column a cell's text holds its own width up to a few words
+   before it wraps, so a column of sentences is not squeezed to the minimum
+   while a column of short values stays narrow. The hidden copy only props the
+   column open: it has no height and is capped at 8em less the cell's padding. */
+@container (width < 36rem) {
+  .article
+    :global([data-reader-table-region] [data-reader-table-sample])::before {
+    content: attr(data-reader-table-sample);
+    display: block;
+    visibility: hidden;
+    height: 0;
+    overflow: hidden;
+    white-space: pre;
+    width: max-content;
+    max-width: calc(8em - 1rem);
+  }
 }
 
 .article :global(.task-list-item) {

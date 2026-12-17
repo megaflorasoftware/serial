@@ -184,6 +184,20 @@ describe("real documents", () => {
     expect(code?.language).toBeNull();
   });
 
+  it("derives the Leaflet tables on the linear page and one notice per canvas page", () => {
+    const { document } = deriveFixture("leaflet-table-service");
+    const tables = find(document.blocks, "table");
+    expect(find(document.blocks, "notice")).toMatchObject([
+      { reason: "canvas" },
+    ]);
+    expect(tables.map((table) => table.rows[0]?.length)).toEqual([2, 5]);
+    expect(tables[1]?.rows[0]?.every((cell) => cell.header)).toBe(true);
+    expect(tables[1]?.rows[1]?.[2]?.content[0]).toMatchObject({
+      kind: "paragraph",
+      content: [{ text: "leaf", link: { href: expect.any(String) } }],
+    });
+  });
+
   it("summarizes the first paragraph outside quotations and the first image", () => {
     const { document, did: fixtureDid } = deriveFixture(
       "pckt-science-vs-vegetable-faces",
@@ -293,6 +307,102 @@ describe("leaflet blocks", () => {
       },
       { kind: "paragraph", content: [{ text: "plain", marks: {} }] },
     ]);
+  });
+
+  it("renders tables with a header row, column alignment and rich text cells", () => {
+    const document = derive(
+      leaflet([
+        {
+          $type: "pub.leaflet.blocks.table",
+          headerRow: true,
+          style: "striped",
+          borders: false,
+          columnAlignments: ["left", "right", "sideways"],
+          rows: [
+            {
+              cells: [
+                { plaintext: "Name" },
+                { plaintext: "Count" },
+                { plaintext: "Notes" },
+              ],
+            },
+            null,
+            {
+              cells: [
+                {
+                  plaintext: "leaf",
+                  facets: [
+                    {
+                      index: { byteStart: 0, byteEnd: 4 },
+                      features: [
+                        {
+                          $type: "pub.leaflet.richtext.facet#link",
+                          uri: "https://example.com/leaf",
+                        },
+                      ],
+                    },
+                  ],
+                },
+                { plaintext: "12" },
+                { plaintext: "" },
+              ],
+            },
+            { cells: [null, { plaintext: "3" }] },
+          ],
+        },
+      ]),
+    );
+    const [table] = find(document.blocks, "table");
+    expect(table?.rows.map((row) => row.map((cell) => cell.header))).toEqual([
+      [true, true, true],
+      [false, false, false],
+      [false, false],
+    ]);
+    expect(table?.rows[1]).toMatchObject([
+      {
+        colspan: null,
+        rowspan: null,
+        content: [
+          {
+            kind: "paragraph",
+            align: "left",
+            content: [
+              { text: "leaf", link: { href: "https://example.com/leaf" } },
+            ],
+          },
+        ],
+      },
+      { content: [{ kind: "paragraph", align: "right" }] },
+      // An empty cell keeps its place in the row.
+      { content: [] },
+    ]);
+    // A malformed cell empties itself without shifting the next column.
+    expect(table?.rows[2]).toMatchObject([
+      { content: [] },
+      { content: [{ kind: "paragraph", align: "right" }] },
+    ]);
+    expect(table?.rows[0]?.[2]?.content[0]).toMatchObject({ align: null });
+  });
+
+  it("leaves the first row as body cells without a header row and drops an empty table", () => {
+    const document = derive(
+      leaflet([
+        {
+          $type: "pub.leaflet.blocks.table",
+          rows: [{ cells: [{ plaintext: "A" }] }],
+        },
+        {
+          $type: "pub.leaflet.blocks.table",
+          headerRow: true,
+          rows: [{ cells: [{ plaintext: "" }, { plaintext: " " }] }],
+        },
+        { $type: "pub.leaflet.blocks.table", rows: "invalid" },
+      ]),
+    );
+    expect(kinds(document.blocks)).toEqual(["table", "paragraph"]);
+    expect(find(document.blocks, "table")[0]?.rows[0]?.[0]).toMatchObject({
+      header: false,
+    });
   });
 
   it("renders website blocks as record previews or link cards and buttons as cards", () => {

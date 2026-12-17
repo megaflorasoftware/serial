@@ -1,0 +1,1265 @@
+{
+  "blocks": [
+    {
+      "align": null,
+      "kind": "paragraph",
+      "content": [
+        {
+          "kind": "text",
+          "text": "Much as we love paragraphs, lists, and pages, sometimes we need to publish data that ",
+          "marks": {},
+          "link": null
+        },
+        {
+          "kind": "text",
+          "text": "really",
+          "marks": {
+            "italic": true
+          },
+          "link": null
+        },
+        {
+          "kind": "text",
+          "text": " calls for rows and columns.",
+          "marks": {},
+          "link": null
+        }
+      ]
+    },
+    {
+      "align": null,
+      "kind": "paragraph",
+      "content": [
+        {
+          "kind": "text",
+          "text": "So we're serving up one of our most requested Leaflet features. Yes, a new block type now has a seat at the………table!",
+          "marks": {},
+          "link": null
+        }
+      ]
+    },
+    {
+      "align": null,
+      "kind": "heading",
+      "level": 2,
+      "content": [
+        {
+          "kind": "text",
+          "text": "Table blocks",
+          "marks": {},
+          "link": null
+        }
+      ]
+    },
+    {
+      "align": null,
+      "kind": "paragraph",
+      "content": [
+        {
+          "kind": "text",
+          "text": "Hit ",
+          "marks": {},
+          "link": null
+        },
+        {
+          "kind": "text",
+          "text": "/table",
+          "marks": {
+            "code": true
+          },
+          "link": null
+        },
+        {
+          "kind": "text",
+          "text": " and add one from the block menu! It'll match your theme automatically, and look something like this:",
+          "marks": {},
+          "link": null
+        }
+      ]
+    },
+    {
+      "align": null,
+      "kind": "table",
+      "rows": [
+        [
+          {
+            "header": true,
+            "colspan": null,
+            "rowspan": null,
+            "content": [
+              {
+                "align": null,
+                "kind": "paragraph",
+                "content": [
+                  {
+                    "kind": "text",
+                    "text": "Who makes Leaflet?",
+                    "marks": {},
+                    "link": null
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "header": true,
+            "colspan": null,
+            "rowspan": null,
+            "content": [
+              {
+                "align": null,
+                "kind": "paragraph",
+                "content": [
+                  {
+                    "kind": "text",
+                    "text": "What are their favorite things?",
+                    "marks": {},
+                    "link": null
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "header": false,
+            "colspan": null,
+            "rowspan": null,
+            "content": [
+              {
+                "align": null,
+                "kind": "paragraph",
+                "content": [
+                  {
+                    "kind": "text",
+                    "text": "Jared",
+                    "marks": {},
+                    "link": null
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "header": false,
+            "colspan": null,
+            "rowspan": null,
+            "content": [
+              {
+                "align": null,
+                "kind": "paragraph",
+                "content": [
+                  {
+                    "kind": "text",
+                    "text": "social protocols, music, personal software, basketball",
+                    "marks": {},
+                    "link": null
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "header": false,
+            "colspan": null,
+            "rowspan": null,
+            "content": [
+              {
+                "align": null,
+                "kind": "paragraph",
+                "content": [
+                  {
+                    "kind": "text",
+                    "text": "Celine",
+                    "marks": {},
+                    "link": null
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "header": false,
+            "colspan": null,
+            "rowspan": null,
+            "content": [
+              {
+                "align": null,
+                "kind": "paragraph",
+                "content": [
+                  {
+                    "kind": "text",
+                    "text": "woodworking, drawing cute lil guys, dessert invention",
+                    "marks": {},
+                    "link": null
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "header": false,
+            "colspan": null,
+            "rowspan": null,
+            "content": [
+              {
+                "align": null,
+                "kind": "paragraph",
+                "content": [
+                  {
+                    "kind": "text",
+                    "text": "Brendan",
+                    "marks": {},
+                    "link": null
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "header": false,
+            "colspan": null,
+            "rowspan": null,
+            "content": [
+              {
+                "align": null,
+                "kind": "paragraph",
+                "content": [
+                  {
+                    "kind": "text",
+                    "text": "libraries, pattern languages, rhymes, also basketball",
+                    "marks": {},
+                    "link": null
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    {
+      "align": null,
+      "kind": "paragraph",
+      "content": [
+        {
+          "kind": "text",
+          "text": "We tried to keep this simple and intuitive — it's a big feature that could get ",
+          "marks": {},
+          "link": null
+        },
+        {
+          "kind": "text",
+          "text": "too",
+          "marks": {
+            "italic": true
+          },
+          "link": null
+        },
+        {
+          "kind": "text",
+          "text": " big if we let it — but also tried to add a few touches that make working with tables feel nice!",
+          "marks": {},
+          "link": null
+        }
+      ]
+    },
+    {
+      "align": null,
+      "kind": "list",
+      "ordered": false,
+      "start": null,
+      "items": [
+        {
+          "content": [
+            {
+              "align": null,
+              "kind": "paragraph",
+              "content": [
+                {
+                  "kind": "text",
+                  "text": "Drag to reorder rows / columns; click the three-dot button on an active row or column for more options",
+                  "marks": {},
+                  "link": null
+                }
+              ]
+            }
+          ],
+          "checked": null
+        },
+        {
+          "content": [
+            {
+              "align": null,
+              "kind": "paragraph",
+              "content": [
+                {
+                  "kind": "text",
+                  "text": "Move between cells with tab and arrow keys; hit enter from the last row to add a new row",
+                  "marks": {},
+                  "link": null
+                }
+              ]
+            }
+          ],
+          "checked": null
+        },
+        {
+          "content": [
+            {
+              "align": null,
+              "kind": "paragraph",
+              "content": [
+                {
+                  "kind": "text",
+                  "text": "Paste in Markdown or tables copied from other apps like Google Sheets or Excel",
+                  "marks": {},
+                  "link": null
+                }
+              ]
+            }
+          ],
+          "checked": null
+        },
+        {
+          "content": [
+            {
+              "align": null,
+              "kind": "paragraph",
+              "content": [
+                {
+                  "kind": "text",
+                  "text": "In block settings, toggle style options for header row, borders, and striped rows",
+                  "marks": {},
+                  "link": null
+                }
+              ]
+            }
+          ],
+          "checked": null
+        },
+        {
+          "content": [
+            {
+              "align": null,
+              "kind": "paragraph",
+              "content": [
+                {
+                  "kind": "text",
+                  "text": "Add inline links and formatting, and even private comments for others with the edit link, same as with any Leaflet text block",
+                  "marks": {},
+                  "link": null
+                }
+              ]
+            }
+          ],
+          "checked": null
+        }
+      ]
+    },
+    {
+      "align": null,
+      "kind": "paragraph",
+      "content": [
+        {
+          "kind": "text",
+          "text": "It should work well on mobile too; tables with many columns will indicate when they're scrollable. Here's an example:",
+          "marks": {},
+          "link": null
+        }
+      ]
+    },
+    {
+      "align": null,
+      "kind": "table",
+      "rows": [
+        [
+          {
+            "header": true,
+            "colspan": null,
+            "rowspan": null,
+            "content": [
+              {
+                "align": null,
+                "kind": "paragraph",
+                "content": [
+                  {
+                    "kind": "text",
+                    "text": "Specimen",
+                    "marks": {},
+                    "link": null
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "header": true,
+            "colspan": null,
+            "rowspan": null,
+            "content": [
+              {
+                "align": null,
+                "kind": "paragraph",
+                "content": [
+                  {
+                    "kind": "text",
+                    "text": "Vibe",
+                    "marks": {},
+                    "link": null
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "header": true,
+            "colspan": null,
+            "rowspan": null,
+            "content": [
+              {
+                "align": null,
+                "kind": "paragraph",
+                "content": [
+                  {
+                    "kind": "text",
+                    "text": "Learn More",
+                    "marks": {},
+                    "link": null
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "header": true,
+            "colspan": null,
+            "rowspan": null,
+            "content": [
+              {
+                "align": null,
+                "kind": "paragraph",
+                "content": [
+                  {
+                    "kind": "text",
+                    "text": "Special powers",
+                    "marks": {},
+                    "link": null
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "header": true,
+            "colspan": null,
+            "rowspan": null,
+            "content": [
+              {
+                "align": null,
+                "kind": "paragraph",
+                "content": [
+                  {
+                    "kind": "text",
+                    "text": "Publishing metaphors",
+                    "marks": {},
+                    "link": null
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "header": false,
+            "colspan": null,
+            "rowspan": null,
+            "content": [
+              {
+                "align": null,
+                "kind": "paragraph",
+                "content": [
+                  {
+                    "kind": "text",
+                    "text": "🍃",
+                    "marks": {},
+                    "link": null
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "header": false,
+            "colspan": null,
+            "rowspan": null,
+            "content": [
+              {
+                "align": null,
+                "kind": "paragraph",
+                "content": [
+                  {
+                    "kind": "text",
+                    "text": "Classic",
+                    "marks": {},
+                    "link": null
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "header": false,
+            "colspan": null,
+            "rowspan": null,
+            "content": [
+              {
+                "align": null,
+                "kind": "paragraph",
+                "content": [
+                  {
+                    "kind": "text",
+                    "text": "leaf",
+                    "marks": {},
+                    "link": {
+                      "href": "https://en.wikipedia.org/wiki/Leaf",
+                      "record": null
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "header": false,
+            "colspan": null,
+            "rowspan": null,
+            "content": [
+              {
+                "align": null,
+                "kind": "paragraph",
+                "content": [
+                  {
+                    "kind": "text",
+                    "text": "Eats the sun",
+                    "marks": {},
+                    "link": null
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "header": false,
+            "colspan": null,
+            "rowspan": null,
+            "content": [
+              {
+                "align": null,
+                "kind": "paragraph",
+                "content": [
+                  {
+                    "kind": "text",
+                    "text": "Blank page",
+                    "marks": {},
+                    "link": null
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "header": false,
+            "colspan": null,
+            "rowspan": null,
+            "content": [
+              {
+                "align": null,
+                "kind": "paragraph",
+                "content": [
+                  {
+                    "kind": "text",
+                    "text": "🌿",
+                    "marks": {},
+                    "link": null
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "header": false,
+            "colspan": null,
+            "rowspan": null,
+            "content": [
+              {
+                "align": null,
+                "kind": "paragraph",
+                "content": [
+                  {
+                    "kind": "text",
+                    "text": "Intricate",
+                    "marks": {},
+                    "link": null
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "header": false,
+            "colspan": null,
+            "rowspan": null,
+            "content": [
+              {
+                "align": null,
+                "kind": "paragraph",
+                "content": [
+                  {
+                    "kind": "text",
+                    "text": "fern",
+                    "marks": {},
+                    "link": {
+                      "href": "https://en.wikipedia.org/wiki/Fern",
+                      "record": null
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "header": false,
+            "colspan": null,
+            "rowspan": null,
+            "content": [
+              {
+                "align": null,
+                "kind": "paragraph",
+                "content": [
+                  {
+                    "kind": "text",
+                    "text": "Fractals, embodied",
+                    "marks": {},
+                    "link": null
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "header": false,
+            "colspan": null,
+            "rowspan": null,
+            "content": [
+              {
+                "align": null,
+                "kind": "paragraph",
+                "content": [
+                  {
+                    "kind": "text",
+                    "text": "Branching narratives",
+                    "marks": {},
+                    "link": null
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "header": false,
+            "colspan": null,
+            "rowspan": null,
+            "content": [
+              {
+                "align": null,
+                "kind": "paragraph",
+                "content": [
+                  {
+                    "kind": "text",
+                    "text": "🌵",
+                    "marks": {},
+                    "link": null
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "header": false,
+            "colspan": null,
+            "rowspan": null,
+            "content": [
+              {
+                "align": null,
+                "kind": "paragraph",
+                "content": [
+                  {
+                    "kind": "text",
+                    "text": "Prickly",
+                    "marks": {},
+                    "link": null
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "header": false,
+            "colspan": null,
+            "rowspan": null,
+            "content": [
+              {
+                "align": null,
+                "kind": "paragraph",
+                "content": [
+                  {
+                    "kind": "text",
+                    "text": "cactus",
+                    "marks": {},
+                    "link": {
+                      "href": "https://en.wikipedia.org/wiki/Cactus",
+                      "record": null
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "header": false,
+            "colspan": null,
+            "rowspan": null,
+            "content": [
+              {
+                "align": null,
+                "kind": "paragraph",
+                "content": [
+                  {
+                    "kind": "text",
+                    "text": "Tolerates being thirsty",
+                    "marks": {},
+                    "link": null
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "header": false,
+            "colspan": null,
+            "rowspan": null,
+            "content": [
+              {
+                "align": null,
+                "kind": "paragraph",
+                "content": [
+                  {
+                    "kind": "text",
+                    "text": "Spare prose",
+                    "marks": {},
+                    "link": null
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "header": false,
+            "colspan": null,
+            "rowspan": null,
+            "content": [
+              {
+                "align": null,
+                "kind": "paragraph",
+                "content": [
+                  {
+                    "kind": "text",
+                    "text": "🍄",
+                    "marks": {},
+                    "link": null
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "header": false,
+            "colspan": null,
+            "rowspan": null,
+            "content": [
+              {
+                "align": null,
+                "kind": "paragraph",
+                "content": [
+                  {
+                    "kind": "text",
+                    "text": "Magical",
+                    "marks": {},
+                    "link": null
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "header": false,
+            "colspan": null,
+            "rowspan": null,
+            "content": [
+              {
+                "align": null,
+                "kind": "paragraph",
+                "content": [
+                  {
+                    "kind": "text",
+                    "text": "mushroom",
+                    "marks": {},
+                    "link": {
+                      "href": "https://en.wikipedia.org/wiki/Mushroom",
+                      "record": null
+                    }
+                  },
+                  {
+                    "kind": "text",
+                    "text": "; ",
+                    "marks": {},
+                    "link": null
+                  },
+                  {
+                    "kind": "text",
+                    "text": "fungus",
+                    "marks": {},
+                    "link": {
+                      "href": "https://en.wikipedia.org/wiki/Fungus",
+                      "record": null
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "header": false,
+            "colspan": null,
+            "rowspan": null,
+            "content": [
+              {
+                "align": null,
+                "kind": "paragraph",
+                "content": [
+                  {
+                    "kind": "text",
+                    "text": "Potent potion potential",
+                    "marks": {},
+                    "link": null
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "header": false,
+            "colspan": null,
+            "rowspan": null,
+            "content": [
+              {
+                "align": null,
+                "kind": "paragraph",
+                "content": [
+                  {
+                    "kind": "text",
+                    "text": "Automatic writing",
+                    "marks": {},
+                    "link": null
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "header": false,
+            "colspan": null,
+            "rowspan": null,
+            "content": [
+              {
+                "align": null,
+                "kind": "paragraph",
+                "content": [
+                  {
+                    "kind": "text",
+                    "text": "🌱",
+                    "marks": {},
+                    "link": null
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "header": false,
+            "colspan": null,
+            "rowspan": null,
+            "content": [
+              {
+                "align": null,
+                "kind": "paragraph",
+                "content": [
+                  {
+                    "kind": "text",
+                    "text": "Aspirational",
+                    "marks": {},
+                    "link": null
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "header": false,
+            "colspan": null,
+            "rowspan": null,
+            "content": [
+              {
+                "align": null,
+                "kind": "paragraph",
+                "content": [
+                  {
+                    "kind": "text",
+                    "text": "seedling",
+                    "marks": {},
+                    "link": {
+                      "href": "https://en.wikipedia.org/wiki/Seedling",
+                      "record": null
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "header": false,
+            "colspan": null,
+            "rowspan": null,
+            "content": [
+              {
+                "align": null,
+                "kind": "paragraph",
+                "content": [
+                  {
+                    "kind": "text",
+                    "text": "Growing!",
+                    "marks": {},
+                    "link": null
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "header": false,
+            "colspan": null,
+            "rowspan": null,
+            "content": [
+              {
+                "align": null,
+                "kind": "paragraph",
+                "content": [
+                  {
+                    "kind": "text",
+                    "text": "Share your WIP drafts",
+                    "marks": {},
+                    "link": null
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "header": false,
+            "colspan": null,
+            "rowspan": null,
+            "content": [
+              {
+                "align": null,
+                "kind": "paragraph",
+                "content": [
+                  {
+                    "kind": "text",
+                    "text": "🍁",
+                    "marks": {},
+                    "link": null
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "header": false,
+            "colspan": null,
+            "rowspan": null,
+            "content": [
+              {
+                "align": null,
+                "kind": "paragraph",
+                "content": [
+                  {
+                    "kind": "text",
+                    "text": "Transitional",
+                    "marks": {},
+                    "link": null
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "header": false,
+            "colspan": null,
+            "rowspan": null,
+            "content": [
+              {
+                "align": null,
+                "kind": "paragraph",
+                "content": [
+                  {
+                    "kind": "text",
+                    "text": "autumn leaf color",
+                    "marks": {},
+                    "link": {
+                      "href": "https://en.wikipedia.org/wiki/Autumn_leaf_color",
+                      "record": null
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "header": false,
+            "colspan": null,
+            "rowspan": null,
+            "content": [
+              {
+                "align": null,
+                "kind": "paragraph",
+                "content": [
+                  {
+                    "kind": "text",
+                    "text": "Beautiful colors",
+                    "marks": {},
+                    "link": null
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "header": false,
+            "colspan": null,
+            "rowspan": null,
+            "content": [
+              {
+                "align": null,
+                "kind": "paragraph",
+                "content": [
+                  {
+                    "kind": "text",
+                    "text": "Trace how ideas evolve",
+                    "marks": {},
+                    "link": null
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "header": false,
+            "colspan": null,
+            "rowspan": null,
+            "content": [
+              {
+                "align": null,
+                "kind": "paragraph",
+                "content": [
+                  {
+                    "kind": "text",
+                    "text": "🎄",
+                    "marks": {},
+                    "link": null
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "header": false,
+            "colspan": null,
+            "rowspan": null,
+            "content": [
+              {
+                "align": null,
+                "kind": "paragraph",
+                "content": [
+                  {
+                    "kind": "text",
+                    "text": "Festive",
+                    "marks": {},
+                    "link": null
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "header": false,
+            "colspan": null,
+            "rowspan": null,
+            "content": [
+              {
+                "align": null,
+                "kind": "paragraph",
+                "content": [
+                  {
+                    "kind": "text",
+                    "text": "Christmas tree",
+                    "marks": {},
+                    "link": {
+                      "href": "https://en.wikipedia.org/wiki/Christmas_tree",
+                      "record": null
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "header": false,
+            "colspan": null,
+            "rowspan": null,
+            "content": [
+              {
+                "align": null,
+                "kind": "paragraph",
+                "content": [
+                  {
+                    "kind": "text",
+                    "text": "Often portends presents",
+                    "marks": {},
+                    "link": null
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "header": false,
+            "colspan": null,
+            "rowspan": null,
+            "content": [
+              {
+                "align": null,
+                "kind": "paragraph",
+                "content": [
+                  {
+                    "kind": "text",
+                    "text": "Gift friends blog posts!",
+                    "marks": {},
+                    "link": null
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    {
+      "align": null,
+      "kind": "paragraph",
+      "content": [
+        {
+          "kind": "text",
+          "text": "Oh, and you can add them to subpages (useful for big tables), or even to a canvas! Here's the same one above, on a canvas page:",
+          "marks": {},
+          "link": null
+        }
+      ]
+    },
+    {
+      "align": null,
+      "kind": "paragraph",
+      "content": [
+        {
+          "kind": "text",
+          "text": "This seems like a simple feature (some might even say ",
+          "marks": {},
+          "link": null
+        },
+        {
+          "kind": "text",
+          "text": "table stakes",
+          "marks": {
+            "italic": true
+          },
+          "link": null
+        },
+        {
+          "kind": "text",
+          "text": " for a serious publishing app) but there are a surprising number of fiddly bits around the edges to making tables feel natural in the block editor, especially on mobile.",
+          "marks": {},
+          "link": null
+        }
+      ]
+    },
+    {
+      "align": null,
+      "kind": "paragraph",
+      "content": [
+        {
+          "kind": "text",
+          "text": "Some things are intentionally simplified for now, e.g. no custom column widths or sort options, but we did spend some extra time on details like theme settings and scroll affordances. Not aiming for a full-blown spreadsheet editor, but something simple and solid for your core tabular publishing needs.",
+          "marks": {},
+          "link": null
+        }
+      ]
+    },
+    {
+      "align": null,
+      "kind": "paragraph",
+      "content": [
+        {
+          "kind": "text",
+          "text": "We'd love to see what you make with tables and any little ways we could make them more functional or fun to use!",
+          "marks": {},
+          "link": null
+        }
+      ]
+    },
+    {
+      "align": null,
+      "kind": "notice",
+      "reason": "canvas"
+    }
+  ],
+  "footnotes": [],
+  "truncated": false
+}

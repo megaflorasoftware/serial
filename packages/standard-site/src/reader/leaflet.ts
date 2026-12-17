@@ -18,6 +18,7 @@ import {
   richTextHeading,
   richTextParagraph,
   stringProperty,
+  tableBlock,
   unknownBlock,
   type Block,
 } from "./context";
@@ -26,6 +27,7 @@ import type {
   ReaderBlock,
   ReaderImageGroupLayout,
   ReaderListItem,
+  ReaderTableCell,
 } from "./model";
 import { richTextSchema } from "./rich-text";
 import { blobRefSchema } from "../lexicons";
@@ -61,6 +63,14 @@ type LeafletListItem = z.infer<typeof listItemSchema>;
 const listSchema = z.object({
   children: z.array(z.unknown()),
   startIndex: z.number().optional(),
+});
+
+// Cells and alignments stay in place so a malformed one empties its own cell
+// without shifting the columns after it.
+const tableSchema = z.object({
+  rows: validEntriesSchema(z.object({ cells: z.array(z.unknown()) })),
+  headerRow: z.boolean().optional(),
+  columnAlignments: z.array(z.unknown()).optional(),
 });
 
 const linearBlockSchema = z.object({
@@ -215,6 +225,35 @@ function list(
   );
 }
 
+/**
+ * A cell is one run of rich text, carried as a paragraph aligned the way its
+ * column is. The record's `style` and `borders` are not carried: the reader's
+ * own table style applies everywhere.
+ */
+function table(value: Block, context: AdapterContext): ReaderBlock | null {
+  const parsed = tableSchema.safeParse(value);
+  if (!parsed.success) return null;
+  const { rows, headerRow = false, columnAlignments = [] } = parsed.data;
+  return tableBlock(
+    value,
+    rows.map((row, rowIndex) =>
+      row.cells.map((cell, column): ReaderTableCell => {
+        const paragraph = richTextParagraph(
+          cell,
+          context,
+          readAlign(columnAlignments[column]),
+        );
+        return {
+          header: headerRow && rowIndex === 0,
+          colspan: null,
+          rowspan: null,
+          content: paragraph ? [paragraph] : [],
+        };
+      }),
+    ),
+  );
+}
+
 function htmlBlock(source: Block, html: string): ReaderBlock {
   return block(source, {
     kind: "html",
@@ -292,6 +331,8 @@ function convertBlock(
     }
     case "horizontalRule":
       return block(value, { kind: "divider" });
+    case "table":
+      return table(value, context);
     case "website": {
       const src = stringProperty(value, "src");
       const record = recordReferenceUri(src);
