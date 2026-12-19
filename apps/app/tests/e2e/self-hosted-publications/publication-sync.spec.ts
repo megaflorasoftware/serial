@@ -1,4 +1,3 @@
-import { randomBytes } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { expect, test } from "@playwright/test";
 import { feedItems, feedOrigins, user } from "../../../src/server/db/schema";
@@ -15,9 +14,7 @@ import {
   SUBSCRIPTION_COLLECTION,
   withPublicationDatabase,
 } from "../fixtures/publication-sync";
-import { signUp } from "../fixtures/auth";
-import { openSidebar } from "../fixtures/sidebar";
-import { PUBLICATIONS_APP_PORT } from "../fixtures/ports";
+import { linkUser, openAtmosphere } from "../fixtures/atmosphere";
 import type { Page } from "@playwright/test";
 
 async function refreshSources(
@@ -45,49 +42,6 @@ async function refreshSources(
   expect(response.ok()).toBe(true);
 }
 
-async function openAtmosphere(page: Page) {
-  await page.goto("/");
-  await expect(async () => {
-    await openSidebar(page);
-    await expect(
-      page.getByRole("button", { name: "Connections", exact: true }).first(),
-    ).toBeInViewport();
-  }).toPass({ timeout: 20_000 });
-  await page
-    .getByRole("button", { name: "Connections", exact: true })
-    .first()
-    .click();
-  await page.getByRole("button", { name: /^Atmosphere/ }).click();
-  await expect(page.getByText("Connect your Atmosphere account")).toBeVisible();
-}
-
-async function linkUser(page: Page) {
-  const suffix = randomBytes(12)
-    .toString("hex")
-    .replaceAll("0", "a")
-    .replaceAll("1", "b")
-    .replaceAll("8", "c")
-    .replaceAll("9", "d");
-  const did = `did:plc:${suffix}`;
-  await signUp({
-    page,
-    name: "Publication Tester",
-    email: `${suffix}@example.com`,
-    password: "testpassword123",
-  });
-  await openAtmosphere(page);
-  await page.getByLabel("Connect with your Atmosphere handle").fill(did);
-  await page.getByRole("button", { name: "Connect", exact: true }).click();
-  await page.getByRole("link", { name: "Approve", exact: true }).click();
-  await expect(page).toHaveURL(
-    new RegExp(`127\\.0\\.0\\.1:${PUBLICATIONS_APP_PORT}`),
-  );
-  await expect
-    .poll(async () => (await connection(did))?.scopes)
-    .toBe("atproto");
-  return did;
-}
-
 test("real linking and consent denial preserve settings; approval persists the broader grant", async ({
   page,
 }) => {
@@ -102,7 +56,9 @@ test("real linking and consent denial preserve settings; approval persists the b
   expect(beforeConsent?.session).not.toContain("access_token");
   await openAtmosphere(page);
   await page.getByRole("radio", { name: "Bidirectional", exact: true }).click();
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Update Permissions and Save", exact: true })
+    .click();
   await page.getByRole("link", { name: "Deny", exact: true }).click();
   await expect
     .poll(async () => (await connection(did))?.scopes)
@@ -114,7 +70,9 @@ test("real linking and consent denial preserve settings; approval persists the b
   });
   await openAtmosphere(page);
   await page.getByRole("radio", { name: "Bidirectional", exact: true }).click();
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Update Permissions and Save", exact: true })
+    .click();
   await page.getByRole("link", { name: "Approve", exact: true }).click();
   await expect
     .poll(async () => (await connection(did))?.scopes)
@@ -150,8 +108,15 @@ for (const method of [
     // None is the initial method. Change its independent preference to exercise Save.
     if (method === "None")
       await page.getByRole("radio", { name: "Inactive", exact: true }).click();
-    await page.getByRole("button", { name: "Save", exact: true }).click();
-    if (method === "Export to Atmosphere" || method === "Bidirectional") {
+    const needsConsent =
+      method === "Export to Atmosphere" || method === "Bidirectional";
+    await page
+      .getByRole("button", {
+        name: needsConsent ? "Update Permissions and Save" : "Save",
+        exact: true,
+      })
+      .click();
+    if (needsConsent) {
       await page.getByRole("link", { name: "Approve", exact: true }).click();
       await expect
         .poll(async () => (await connection(did))?.exportSubscriptions)
@@ -313,7 +278,9 @@ test("onboarding resumes after real consent denial and completes after approval"
   });
   await expect(syncHeading).toBeVisible();
   await page.getByRole("radio", { name: "Bidirectional", exact: true }).click();
-  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Update Permissions and Next", exact: true })
+    .click();
   await page.getByRole("link", { name: "Deny", exact: true }).click();
   await expect(syncHeading).toBeVisible();
   expect(await readPublicationUser(userId)).toMatchObject({
@@ -327,7 +294,9 @@ test("onboarding resumes after real consent denial and completes after approval"
     exportSubscriptions: false,
   });
   await page.getByRole("radio", { name: "Bidirectional", exact: true }).click();
-  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Update Permissions and Next", exact: true })
+    .click();
   await page.getByRole("link", { name: "Approve", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "That's it!", exact: true }),

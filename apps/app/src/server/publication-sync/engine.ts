@@ -9,10 +9,8 @@ import {
 } from "./check";
 import { planPublicationSync } from "./plan";
 import { saveSubscriptionObservation } from "./observation";
-import {
-  createPublicSubscriptionStore,
-  MAX_SUBSCRIPTION_RECORDS,
-} from "./record-store";
+import { createSubscriptionStore } from "./location-store";
+import { MAX_SUBSCRIPTION_RECORDS } from "./record-store";
 import {
   assertSubscriptionSyncCurrent,
   claimSubscriptionSync,
@@ -373,7 +371,9 @@ async function syncInRun(input: SyncInput): Promise<PublicationSyncResult> {
         list: () => injectedStore.list(),
       },
     ));
-  if (check.state === "disabled") return { ...counts, status: "skipped" };
+  // A move in progress belongs to the job queue; sync waits for it there.
+  if (check.state === "disabled" || check.state === "moving")
+    return { ...counts, status: "skipped" };
   // Nothing changed on either side: no claim and no reads. A revision that
   // moved under an unchanged listing costs the one write that stores it.
   if (check.state === "current") {
@@ -388,7 +388,10 @@ async function syncInRun(input: SyncInput): Promise<PublicationSyncResult> {
     assertSubscriptionSyncCurrent(database, connection, true);
   const store =
     input.dependencies?.store ??
-    createPublicSubscriptionStore({ did: connection.did, authorizeWrite });
+    createSubscriptionStore(connection.storageLocation, {
+      did: connection.did,
+      authorizeWrite,
+    });
   let retryAt = null as Date | null;
   const retryAfter = (next: Date) => {
     retryAt = earliest(retryAt, next);

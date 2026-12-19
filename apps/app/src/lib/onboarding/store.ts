@@ -142,6 +142,15 @@ export function recordOnboardingConsentResult(result: string) {
   });
 }
 
+/**
+ * A change of storage location came back from consent. During the sync step
+ * Connections closes again and the step stays, since the sync settings are
+ * still to be saved. Only "success" advances, and this is never that.
+ */
+export function recordOnboardingStorageReturn() {
+  recordOnboardingConsentResult("storage-change");
+}
+
 export function advanceSavedOnboardingStep(
   run: number,
   from: OnboardingStep,

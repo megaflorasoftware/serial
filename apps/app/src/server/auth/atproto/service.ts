@@ -1,15 +1,18 @@
 import { and, eq, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import { persistAtprotoSyncSettings } from "./sync-settings";
+import { persistAtprotoStorageChange } from "./storage-settings";
 import { getAtprotoClient } from "./client";
 import {
   assertAllowedAtprotoScope,
   ATPROTO_FULL_SCOPE,
   ATPROTO_PROVIDER_ID,
+  atprotoScopeWith,
   AUTH_STATE_TTL_MS,
   getAtprotoLinkRedirectUri,
   getAtprotoUpgradeRedirectUri,
+  hasAtprotoSpaceScope,
+  hasAtprotoStorageScope,
   hasAtprotoWriteScope,
-  retainAllowedAtprotoScope,
 } from "./config";
 import {
   claimStaleAtprotoOrphan,
@@ -19,6 +22,13 @@ import {
 import type { AtprotoRedirectUri } from "./config";
 import type { OAuthSession } from "@atproto/oauth-client-node";
 import type { AtprotoSyncPreferences } from "~/lib/auth/atproto-sync-settings";
+import type { AtprotoStorageChange } from "~/lib/auth/atproto-storage";
+import {
+  ATPROTO_STORAGE_LOCATIONS,
+  atprotoStorageChangeSchema,
+  storageChangeWritesPublicly,
+  usesPrivateStorage,
+} from "~/lib/auth/atproto-storage";
 import {
   account,
   atprotoConnections,
@@ -67,6 +77,11 @@ export interface AtprotoCallbackResult {
    * broader grant exists. Null outside upgrade flows.
    */
   pendingSyncPreferences: AtprotoSyncPreferences | null;
+  /**
+   * The change of storage location the user confirmed before consent,
+   * carried the same way. Null outside upgrade flows that change it.
+   */
+  pendingStorageChange: AtprotoStorageChange | null;
   /** Settings version when Save started, null outside versioned upgrades. */
   pendingSyncSettingsVersion: number | null;
   /**
@@ -96,6 +111,27 @@ export async function startAtprotoAuth(input: {
     ...(input.returnTo
       ? { state: JSON.stringify({ returnTo: input.returnTo }) }
       : {}),
+  });
+}
+
+/**
+ * The grant a sign-in requests for a DID. A sign-in replaces the stored
+ * grant, so an account that keeps its data in a private space asks for the
+ * space again; otherwise every sign-in would cut sync off from it.
+ */
+export async function atprotoSignInScope(did: string): Promise<string> {
+  const connection = await db
+    .select({
+      scopes: atprotoConnections.scopes,
+      storageLocation: atprotoConnections.storageLocation,
+      storageMove: atprotoConnections.storageMove,
+    })
+    .from(atprotoConnections)
+    .where(eq(atprotoConnections.did, did))
+    .get();
+  return atprotoScopeWith(connection?.scopes, {
+    write: true,
+    space: !!connection && usesPrivateStorage(connection),
   });
 }
 
@@ -229,6 +265,7 @@ export async function finishAtprotoAuth(
     linkUserId: appState.linkUserId ?? null,
     upgradeUserId: appState.upgradeUserId ?? null,
     pendingSyncPreferences: appState.pendingSyncPreferences ?? null,
+    pendingStorageChange: appState.pendingStorageChange ?? null,
     pendingSyncSettingsVersion: appState.pendingSyncSettingsVersion ?? null,
     returnTo: appState.returnTo ?? null,
   };
@@ -275,6 +312,7 @@ function parseAppState(state: string | null): {
   linkUserId?: string;
   upgradeUserId?: string;
   pendingSyncPreferences?: AtprotoSyncPreferences;
+  pendingStorageChange?: AtprotoStorageChange;
   pendingSyncSettingsVersion?: number;
   returnTo?: string;
 } {
@@ -285,11 +323,15 @@ function parseAppState(state: string | null): {
       linkUserId?: unknown;
       upgradeUserId?: unknown;
       pendingSyncPreferences?: unknown;
+      pendingStorageChange?: unknown;
       pendingSyncSettingsVersion?: unknown;
       returnTo?: unknown;
     };
     const preferences = atprotoSyncPreferencesSchema.safeParse(
       parsed.pendingSyncPreferences,
+    );
+    const storageChange = atprotoStorageChangeSchema.safeParse(
+      parsed.pendingStorageChange,
     );
     return {
       expectedDid:
@@ -302,6 +344,9 @@ function parseAppState(state: string | null): {
           : undefined,
       pendingSyncPreferences: preferences.success
         ? preferences.data
+        : undefined,
+      pendingStorageChange: storageChange.success
+        ? storageChange.data
         : undefined,
       pendingSyncSettingsVersion:
         typeof parsed.pendingSyncSettingsVersion === "number" &&
@@ -361,11 +406,15 @@ export async function startAtprotoLink(input: {
   userId: string;
   /** The scope the connection held before its credentials were lost. */
   previousScope?: string | null;
+  /** A connection that keeps its data private must reach it again. */
+  storesPrivately?: boolean;
 }): Promise<URL> {
   const client = await getAtprotoClient();
   sweepStaleAtprotoConnections().catch(captureException);
   return client.authorize(input.identifier, {
-    scope: retainAllowedAtprotoScope(input.previousScope),
+    scope: atprotoScopeWith(input.previousScope, {
+      space: input.storesPrivately,
+    }),
     state: JSON.stringify({ linkUserId: input.userId }),
     redirect_uri: getAtprotoLinkRedirectUri(),
   });
@@ -531,6 +580,11 @@ export async function unlinkAtprotoConnection(userId: string): Promise<void> {
       .update(atprotoConnections)
       .set({
         userId: null,
+        // The location stays, and the sweep keeps a row that chose the
+        // private space, so a later link never goes back to publishing. An
+        // unfinished move is dropped: what it had not carried over stays
+        // where it was.
+        storageMove: null,
         subscriptionRepoRev: null,
         subscriptionListingDigest: null,
         subscriptionSyncCursor: null,
@@ -567,19 +621,34 @@ export async function restoreAtprotoSession(
 }
 
 /**
+ * What the user confirmed before consent, saved only once the broader grant
+ * exists: their sync preferences, or a change of storage location.
+ */
+type PendingSave =
+  | {
+      pendingSyncPreferences: AtprotoSyncPreferences;
+      pendingStorageChange?: undefined;
+    }
+  | {
+      pendingStorageChange: AtprotoStorageChange;
+      pendingSyncPreferences?: undefined;
+    };
+
+/**
  * Request a broader grant for an existing connection: a fresh consent flow
  * against the same DID (a Consent upgrade). On callback the stored session
  * and scopes are replaced atomically by the session store upsert; the
  * upgrade callback then saves the sync preferences carried in the state,
  * so nothing is saved if the user abandons consent.
  */
-export async function upgradeAtprotoAuth(input: {
-  did: string;
-  scope: string;
-  userId: string;
-  pendingSyncPreferences: AtprotoSyncPreferences;
-  syncSettingsVersion: number;
-}): Promise<URL> {
+export async function upgradeAtprotoAuth(
+  input: {
+    did: string;
+    scope: string;
+    userId: string;
+    syncSettingsVersion: number;
+  } & PendingSave,
+): Promise<URL> {
   // Never hand an unbounded caller-supplied scope to the authorization
   // server; a broader grant must be added to the allowlist deliberately.
   assertAllowedAtprotoScope(input.scope);
@@ -592,6 +661,7 @@ export async function upgradeAtprotoAuth(input: {
       expectedDid: input.did,
       upgradeUserId: input.userId,
       pendingSyncPreferences: input.pendingSyncPreferences,
+      pendingStorageChange: input.pendingStorageChange,
       pendingSyncSettingsVersion: input.syncSettingsVersion,
     }),
     redirect_uri: getAtprotoUpgradeRedirectUri(),
@@ -604,7 +674,7 @@ export async function upgradeAtprotoAuth(input: {
  */
 export class AtprotoUpgradeError extends Error {
   constructor(
-    public readonly code: "state" | "denied" | "changed",
+    public readonly code: "state" | "denied" | "changed" | "unsupported",
     message: string,
   ) {
     super(message);
@@ -617,9 +687,9 @@ export class AtprotoUpgradeError extends Error {
  * stored grant, so what remains is to verify the flow belongs to the
  * signed-in user's own connection, record the broader grant on the
  * sign-in account row too (a reconnect falls back to it when the
- * connection row is gone), and save the preferences the user pressed Save
- * on before consent. Returns those preferences so the caller can act on
- * them (a sync, once the engine exists).
+ * connection row is gone), and save what the user confirmed before consent:
+ * their sync preferences, or a change of storage location. Returns the
+ * preferences it saved, and null for a change of location.
  */
 export async function completeAtprotoUpgrade(input: {
   did: string;
@@ -627,54 +697,81 @@ export async function completeAtprotoUpgrade(input: {
   sessionUserId: string;
   upgradeUserId: string | null;
   pendingSyncPreferences: AtprotoSyncPreferences | null;
+  pendingStorageChange?: AtprotoStorageChange | null;
   pendingSyncSettingsVersion: number | null;
-}): Promise<AtprotoSyncPreferences> {
-  const { did, sessionUserId } = input;
+}): Promise<AtprotoSyncPreferences | null> {
+  const { did, sessionUserId, grantedScope } = input;
   if (!input.upgradeUserId || input.upgradeUserId !== sessionUserId) {
     throw new AtprotoUpgradeError(
       "state",
       `Upgrade callback for ${did} did not match the session that started it`,
     );
   }
-  if (
-    !input.pendingSyncPreferences ||
-    input.pendingSyncSettingsVersion === null
-  ) {
+  const preferences = input.pendingSyncPreferences;
+  const storageChange = input.pendingStorageChange;
+  const expectedVersion = input.pendingSyncSettingsVersion;
+  if ((!preferences && !storageChange) || expectedVersion === null) {
     throw new AtprotoUpgradeError(
       "state",
       `Upgrade callback for ${did} carried no versioned pending settings`,
     );
   }
-  if (
-    syncMethodNeedsWriteScope(input.pendingSyncPreferences.method) &&
-    !hasAtprotoWriteScope(input.grantedScope)
-  ) {
-    throw new AtprotoUpgradeError(
-      "denied",
-      `Upgrade callback for ${did} did not grant subscription write access`,
-    );
-  }
-  const preferences = input.pendingSyncPreferences;
-  const expectedVersion = input.pendingSyncSettingsVersion;
-  await db.transaction(async (tx) => {
-    const saved = await saveAtprotoSyncSettings(
-      { userId: sessionUserId, did, preferences, expectedVersion },
-      tx,
-    );
-    if (!saved) {
-      const boundConnection = await tx
-        .select({ id: atprotoConnections.id })
-        .from(atprotoConnections)
-        .where(
-          and(
-            eq(atprotoConnections.userId, sessionUserId),
-            eq(atprotoConnections.did, did),
-          ),
-        )
-        .get();
+  const connection = and(
+    eq(atprotoConnections.userId, sessionUserId),
+    eq(atprotoConnections.did, did),
+  );
+  if (storageChange) {
+    // A PDS without spaces can only return a grant that leaves the scope out.
+    if (!hasAtprotoSpaceScope(grantedScope))
       throw new AtprotoUpgradeError(
-        boundConnection ? "changed" : "state",
-        `The connection or sync settings changed before consent completed for ${did}`,
+        "unsupported",
+        `Upgrade callback for ${did} did not grant private space access`,
+      );
+    if (
+      storageChangeWritesPublicly(storageChange) &&
+      !hasAtprotoWriteScope(grantedScope)
+    )
+      throw new AtprotoUpgradeError(
+        "denied",
+        `Upgrade callback for ${did} did not grant subscription write access`,
+      );
+  }
+  // A write method saves only where the grant can write. The connection's
+  // location is checked by the save itself, so consent costs no extra read.
+  const writableLocations =
+    preferences && syncMethodNeedsWriteScope(preferences.method)
+      ? ATPROTO_STORAGE_LOCATIONS.filter((location) =>
+          hasAtprotoStorageScope(grantedScope, location),
+        )
+      : undefined;
+  const denied = new AtprotoUpgradeError(
+    "denied",
+    `Upgrade callback for ${did} did not grant subscription write access`,
+  );
+  if (writableLocations?.length === 0) throw denied;
+  await db.transaction(async (tx) => {
+    const target = { userId: sessionUserId, did, expectedVersion };
+    const saved = storageChange
+      ? await persistAtprotoStorageChange(
+          { ...target, change: storageChange },
+          tx,
+        )
+      : preferences &&
+        (await saveAtprotoSyncSettings(
+          { ...target, preferences, writableLocations },
+          tx,
+        ));
+    if (!saved) {
+      const bound = await tx
+        .select({ storageLocation: atprotoConnections.storageLocation })
+        .from(atprotoConnections)
+        .where(connection)
+        .get();
+      if (bound && writableLocations?.includes(bound.storageLocation) === false)
+        throw denied;
+      throw new AtprotoUpgradeError(
+        bound ? "changed" : "state",
+        `The connection or its settings changed before consent completed for ${did}`,
       );
     }
     const scopeRecorded = await tx
