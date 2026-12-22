@@ -209,7 +209,7 @@ async function feedDatabase(feed: ReturnType<typeof makeFeed>, email: string) {
   return fixture.database;
 }
 
-/** Reload the stored validators for each request and let SQLite apply the digest guard. */
+/** A video Feed refreshed with the validators stored by the previous request. */
 async function videoFeed(overrides: FetchableOriginOverrides = {}) {
   const feed = makeFeed(overrides);
   const db = await feedDatabase(feed, "video@example.com");

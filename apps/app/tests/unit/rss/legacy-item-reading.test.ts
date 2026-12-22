@@ -243,7 +243,28 @@ describe("a Feed served another reader's parsed feed", () => {
     };
   }
 
-  it.each(["before", "during"])(
+  function serveWithValidators() {
+    vi.mocked(readFeedHttp).mockImplementation(async (url, options) => {
+      const headers = new Headers(options?.headers);
+      const unchanged =
+        headers.get("if-none-match") === '"v2"' ||
+        headers.get("if-modified-since") === PUBLISHED;
+      return {
+        url,
+        status: unchanged ? 304 : 200,
+        ok: !unchanged,
+        statusText: unchanged ? "Not Modified" : "OK",
+        headers: new Headers({
+          etag: '"v2"',
+          "last-modified": PUBLISHED,
+          "cache-control": "max-age=900",
+        }),
+        text: unchanged ? "" : served,
+      };
+    });
+  }
+
+  it.each(["before", "during"] as const)(
     "recovers a missed edit after an incomplete legacy ingest with validators stored %s the fetch",
     async (when) => {
       await storeLegacyItem(0);
@@ -261,24 +282,7 @@ describe("a Feed served another reader's parsed feed", () => {
       if (when === "before") await storePreviousState();
 
       served = blog([1, 0]).replace("Post 0", "Post edited");
-      vi.mocked(readFeedHttp).mockImplementation(async (url, options) => {
-        const headers = new Headers(options?.headers);
-        const unchanged =
-          headers.get("if-none-match") === '"v2"' ||
-          headers.get("if-modified-since") === PUBLISHED;
-        return {
-          url,
-          status: unchanged ? 304 : 200,
-          ok: !unchanged,
-          statusText: unchanged ? "Not Modified" : "OK",
-          headers: new Headers({
-            etag: '"v2"',
-            "last-modified": PUBLISHED,
-            "cache-control": "max-age=900",
-          }),
-          text: unchanged ? "" : served,
-        };
-      });
+      serveWithValidators();
       await subscribe("other");
       await fetchDue("other");
       const [, entry] = vi.mocked(setCachedFeedResult).mock.calls.at(-1)!;
@@ -288,8 +292,13 @@ describe("a Feed served another reader's parsed feed", () => {
         throw new Error("socket hang up");
       });
 
+      // Keep the new post and schedule while the older post waits for its document.
       expect(await fetchDue()).toMatchObject([
-        { status: "success", fromCache: true, feedItems: [{ title: "Post 1" }] },
+        {
+          status: "success",
+          fromCache: true,
+          feedItems: [{ title: "Post 1" }],
+        },
       ]);
       const readRss = () =>
         fixture.database
@@ -311,6 +320,7 @@ describe("a Feed served another reader's parsed feed", () => {
         origin!.nextFetchAt!.getTime() - origin!.lastFetchedAt!.getTime(),
       ).toBe(900_000);
 
+      // Only the first uncached request needs the full document.
       expect(await fetchDue()).toMatchObject([
         { status: "success", feedItems: [{ title: "Post edited" }] },
       ]);

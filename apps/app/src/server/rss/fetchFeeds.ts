@@ -208,25 +208,27 @@ type FetchStateUpdate = Pick<
  * supplied validators after this one started.
  */
 function rssFetchState(
-  origin: Pick<HydratedFeedOrigin, "rss">,
-  { etag, lastModifiedHeader, itemsDigest }: FetchStateUpdate,
+  { rss }: Pick<HydratedFeedOrigin, "rss">,
+  { etag = null, lastModifiedHeader = null, itemsDigest }: FetchStateUpdate,
 ) {
   if (itemsDigest === undefined) return null;
   if (itemsDigest === null)
     return { etag: null, lastModifiedHeader: null, itemsDigest: null };
 
-  const read = origin.rss?.itemsDigest ?? null;
+  const read = rss?.itemsDigest ?? null;
   if (
     itemsDigest === read &&
-    etag === (origin.rss?.etag ?? null) &&
-    lastModifiedHeader === (origin.rss?.lastModifiedHeader ?? null)
+    etag === (rss?.etag ?? null) &&
+    lastModifiedHeader === (rss?.lastModifiedHeader ?? null)
   )
     return null;
 
   // Overlapping fetches cannot tell whose items stand. Guard all three
   // values against the same stored digest so a 304 cannot hide a conflict.
-  const ifUncontested = (value: string | null | undefined) =>
-    sql<string | null>`case when ${feedOriginRss.itemsDigest} is ${read} then ${value ?? null} end`;
+  const ifUncontested = (value: string | null) =>
+    sql<
+      string | null
+    >`case when ${feedOriginRss.itemsDigest} is ${read} then ${value} end`;
   return {
     etag: ifUncontested(etag),
     lastModifiedHeader: ifUncontested(lastModifiedHeader),
@@ -235,11 +237,9 @@ function rssFetchState(
 }
 
 /**
- * Every fetch-state write lands on the origin, never on the Feed: one row for
- * the schedule, and the RSS detail row only when a validator or the ingested
- * feed changed. The schedule moves only if it still exists: an origin
- * unscheduled since the fetch began belongs to a Feed that was deactivated
- * meanwhile.
+ * Each origin owns its schedule. Only update the RSS detail row when the
+ * validators or digest change, or when an incomplete ingest must clear them.
+ * Leave the schedule alone if the Feed was deactivated during the fetch.
  */
 async function writeOriginFetchState(
   context: { db: typeof Database },
@@ -284,8 +284,8 @@ function fetchedState(
   return {
     lastFetchedAt: now,
     nextFetchAt: calculateNextFetch(fetchMetadata, now),
-    etag: fetchMetadata.etag ?? null,
-    lastModifiedHeader: fetchMetadata.lastModified ?? null,
+    etag: fetchMetadata.etag,
+    lastModifiedHeader: fetchMetadata.lastModified,
     itemsDigest,
   };
 }
