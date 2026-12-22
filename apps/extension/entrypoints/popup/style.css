@@ -1,5 +1,9 @@
 @import "@serial/ui/styles.css";
 
+/* Tests are left out of the Firefox source package, so class names in them must
+   not reach the popup or a build from that package would not match. */
+@source not "../../**/*.test.{ts,tsx}";
+
 :root {
   color-scheme: light dark;
 }
