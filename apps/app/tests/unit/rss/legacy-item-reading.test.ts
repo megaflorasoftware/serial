@@ -244,12 +244,12 @@ describe("a Feed served another reader's parsed feed", () => {
   }
 
   function serveWithValidators() {
-    vi.mocked(readFeedHttp).mockImplementation(async (url, options) => {
+    vi.mocked(readFeedHttp).mockImplementation((url, options) => {
       const headers = new Headers(options?.headers);
       const unchanged =
         headers.get("if-none-match") === '"v2"' ||
         headers.get("if-modified-since") === PUBLISHED;
-      return {
+      return Promise.resolve({
         url,
         status: unchanged ? 304 : 200,
         ok: !unchanged,
@@ -260,7 +260,7 @@ describe("a Feed served another reader's parsed feed", () => {
           "cache-control": "max-age=900",
         }),
         text: unchanged ? "" : served,
-      };
+      });
     });
   }
 
