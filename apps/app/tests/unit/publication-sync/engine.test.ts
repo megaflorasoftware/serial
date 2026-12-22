@@ -1247,6 +1247,60 @@ describe("failures that end or wait", () => {
     expect(records).toHaveLength(0);
   });
 
+  describe("retrying a removal after the subscription listing changed", () => {
+    const refuseRemoval = async (updated: SubscriptionRecord[]) => {
+      records = [record("one")];
+      await method("bidirectional");
+      await run();
+      const [feed] = await fixture.database.select().from(feeds);
+      await deleteFeedsAtUserRequest(fixture.database, "owner", [feed!.id]);
+      records = updated;
+      rev++;
+      vi.mocked(store.remove).mockRejectedValueOnce(
+        new Error("PDS unavailable"),
+      );
+      expect(await run()).toMatchObject({ failed: 1, removed: 0 });
+      expect(store.remove).toHaveBeenCalledWith(updated[0]);
+      vi.mocked(store.remove).mockClear();
+      await makeRetriesDue();
+    };
+
+    it("retries with the rewritten record's current CID", async () => {
+      const rewritten = { ...record("one"), cid: "new-cid" };
+      await refuseRemoval([rewritten]);
+      expect(await run()).toMatchObject({ failed: 0, removed: 1 });
+      expect(store.remove).toHaveBeenCalledWith(rewritten);
+    });
+
+    it("reads the listing again when the stored digest is missing", async () => {
+      await refuseRemoval([record("one")]);
+      await fixture.database
+        .update(atprotoConnections)
+        .set({ subscriptionListingDigest: null });
+      vi.mocked(store.list).mockClear();
+      expect(await run()).toMatchObject({ failed: 0, removed: 1 });
+      expect(store.list).toHaveBeenCalledTimes(1);
+    });
+
+    it("removes the new duplicate too so the Feed stays deleted", async () => {
+      await refuseRemoval([record("one"), record("one", "second")]);
+      expect(await run()).toMatchObject({ failed: 0, removed: 1 });
+      expect(records).toHaveLength(0);
+      expect(await run()).toMatchObject({ failed: 0, imported: 0 });
+      expect(await fixture.database.select().from(feeds)).toHaveLength(0);
+    });
+
+    it("leaves the records alone if the revision moves during the retry listing", async () => {
+      await refuseRemoval([record("one"), record("one", "second")]);
+      vi.mocked(store.list).mockImplementationOnce(async () => {
+        rev++;
+        return { records, invalidRecordUris: [] };
+      });
+      expect(await run()).toMatchObject({ failed: 1, removed: 0 });
+      expect(store.remove).not.toHaveBeenCalled();
+    });
+  });
+
   it("waits to retry a failed remote removal, and lists again once a removal landed", async () => {
     records = [record("one", "a"), record("one", "b")];
     await method("bidirectional");
@@ -1264,6 +1318,7 @@ describe("failures that end or wait", () => {
     // Nothing was written: the revision stands and the removal waits.
     expect(await stored()).toMatchObject({ subscriptionRepoRev: "1" });
     expect((await stored()).subscriptionRetryAt).toBeInstanceOf(Date);
+    vi.mocked(store.list).mockClear();
     expect(await run()).toMatchObject({ status: "completed", removed: 0 });
     await makeRetriesDue();
     // The first removal lands and the second fails: the repository changed.
@@ -1275,6 +1330,7 @@ describe("failures that end or wait", () => {
       .mockRejectedValueOnce(new Error("PDS write failed"));
     expect(await run()).toMatchObject({ failed: 1, removed: 0 });
     expect(records).toHaveLength(1);
+    expect(store.list).not.toHaveBeenCalled();
     expect(await stored()).toMatchObject({
       subscriptionRepoRev: null,
       subscriptionWriteFailures: 2,

@@ -83,6 +83,30 @@ function groupByPublication<T extends { publicationUri: string }>(rows: T[]) {
   }
   return grouped;
 }
+
+/** A refused removal can leave the mirror behind the listing the run saw. */
+function verifiedMirrorListing(
+  connection: DatabaseAtprotoConnection,
+  rev: string | null,
+  previous: DatabaseSubscriptionMirror[],
+) {
+  const digest = connection.subscriptionListingDigest;
+  if (rev === null || rev !== connection.subscriptionRepoRev || !digest)
+    return null;
+  const records: SubscriptionRecord[] = [];
+  for (const row of previous) {
+    if (!row.remotePresent) continue;
+    if (!row.recordCid) return null;
+    records.push({
+      uri: row.recordUri,
+      cid: row.recordCid,
+      publicationUri: row.publicationUri,
+    });
+  }
+  const listing = { records, invalidRecordUris: [] };
+  return listingDigest(listing) === digest ? listing : null;
+}
+
 /** The same bound Add gives a new Feed's first fetch. */
 const FIRST_FETCH_TIMEOUT_MS = 15_000;
 /** Publications found at once. Each commits as it finishes, one at a time. */
@@ -508,21 +532,9 @@ async function syncInRun(input: SyncInput): Promise<PublicationSyncResult> {
       localOrigins.length > MAX_SUBSCRIPTION_RECORDS
     )
       throw new Error("Too many publication subscriptions to sync safely");
-    const cached = rev !== null && rev === connection.subscriptionRepoRev;
-    const snapshot = cached
-      ? {
-          records: previous
-            .filter((row) => row.remotePresent)
-            .map((row) => ({
-              uri: row.recordUri,
-              cid: row.recordCid!,
-              publicationUri: row.publicationUri,
-            })),
-          invalidRecordUris: [],
-        }
-      : // The check read the listing after this revision; one read serves both.
-        (check.listing ?? (await store.list()));
-    // A cached snapshot is the listing the stored digest already describes.
+    const cached = verifiedMirrorListing(connection, rev, previous);
+    // The check read its listing after this revision, so one read serves both.
+    const snapshot = cached ?? check.listing ?? (await store.list());
     const snapshotDigest = cached
       ? connection.subscriptionListingDigest
       : listingDigest(snapshot);
