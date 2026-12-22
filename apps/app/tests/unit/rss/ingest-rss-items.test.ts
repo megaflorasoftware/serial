@@ -299,6 +299,27 @@ it("repairs a stripped URL even when its route alias and digest agree", async ()
   expect((await ingest([route])).items).toEqual([]);
 });
 
+it("recovers a stripped RSS route when its document arrives first", async () => {
+  const route = post("#/a");
+  const id = await storeCollapsedRoute(route, route);
+  await writeObservedItems(fixture.database, feed, [
+    {
+      ...rssObservation(route),
+      kind: "atproto",
+      key: "at://did:plc:alice/site.standard.document/a",
+    },
+  ]);
+  expect(await storedItems()).toMatchObject([
+    { id, url: route.url, progress: 42, sourceKind: "both" },
+  ]);
+  const base = post("");
+  await ingest([base, route]);
+  expect(await storedItems()).toMatchObject([
+    { url: base.url, progress: 0, sourceKind: "rss" },
+    { id, url: route.url, progress: 42, sourceKind: "both" },
+  ]);
+});
+
 it("leaves the old item in place when only the GUID matches", async () => {
   const route = post("#!/one");
   await ingest([{ ...route, url: post("").url }]);

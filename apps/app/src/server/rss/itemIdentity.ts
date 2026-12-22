@@ -392,11 +392,14 @@ export function itemLocators(identity: {
   ]);
 }
 
-/** RSS can follow a historical URL. A document can claim it without absorbing its former owner. */
+/** A historical URL alone cannot merge two distinct documents. */
 export function matchObservation(
   observation: ObservationLocator,
   lookup: ReadonlyMap<string, string>,
-  rows: ReadonlyMap<string, Pick<IdentityItem, "url" | "normalizedUrl">>,
+  rows: ReadonlyMap<
+    string,
+    Pick<IdentityItem, "url" | "normalizedUrl" | "atprotoUri">
+  >,
 ) {
   const byUrl = lookup.get(observation.url);
   // RSS GUIDs can be reused across distinct URLs.
@@ -405,15 +408,16 @@ export function matchObservation(
   const byKey = lookup.get(`atproto:${observation.key}`);
   if (!byUrl || byKey === byUrl) return { id: byKey };
 
-  // Check both current URL forms on the latest row, including moves in this batch.
-  // At a current URL, a known document keeps its ID and absorbs the owner.
+  // A recovered RSS route can still be stored at its stripped URL. Only a
+  // different document's historical URL must be ignored after a move.
   const owner = rows.get(byUrl);
   if (
-    owner?.url === observation.url ||
-    owner?.normalizedUrl === observation.url
+    owner?.atprotoUri &&
+    owner.url !== observation.url &&
+    owner.normalizedUrl !== observation.url
   )
-    return byKey ? { id: byKey, otherId: byUrl } : { id: byUrl };
-  return { id: byKey };
+    return { id: byKey };
+  return byKey ? { id: byKey, otherId: byUrl } : { id: byUrl };
 }
 
 function byText(a: string, b: string) {

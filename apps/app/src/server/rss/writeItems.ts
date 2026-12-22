@@ -152,7 +152,6 @@ function locateIncomingItems(
   const recovered = new Map<string, string>();
   const releasedUrls: string[] = [];
   for (const { observation, digest } of incoming) {
-    if (observation.kind !== "rss") continue;
     const { url } = observation;
     const base = articleRouteBase(url);
     if (!base) continue;
@@ -162,9 +161,13 @@ function locateIncomingItems(
     if (row?.url !== base || row.atprotoUri) continue;
     const owner = lookup.get(url);
     if (owner && owner !== id) continue;
+    // Either origin can confirm an existing route alias. Only RSS can
+    // establish a missing one from the stored RSS digest.
     if (
       !owner &&
-      (recovered.has(id) || sources.get(id)?.rss?.digest !== digest)
+      (observation.kind !== "rss" ||
+        recovered.has(id) ||
+        sources.get(id)?.rss?.digest !== digest)
     )
       continue;
     recovered.set(id, url);
