@@ -116,8 +116,8 @@ export function AuthMethodList({
 
   const startOAuth = async () => {
     setOauthRedirecting(true);
-    const { error } = await authClient.signIn.oauth2({
-      providerId: oauthProviderId,
+    const { error } = await authClient.signIn.social({
+      provider: oauthProviderId,
       callbackURL: signedInDestination,
     });
     // On success the browser is already navigating away; only a failure

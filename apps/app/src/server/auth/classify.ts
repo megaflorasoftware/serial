@@ -2,6 +2,16 @@ import type { AuthAttempt, CompletedAuth } from "~/server/auth/policy";
 import { ATPROTO_ROUTES } from "~/server/auth/atproto/config";
 
 /**
+ * Better Auth's shared social endpoints, which generic OAuth signs in
+ * through. Both can issue a session: the callback after a redirect, and
+ * social sign-in directly when the request carries an ID token. Serial
+ * configures no other social provider, so these are always generic OAuth.
+ */
+function isOAuthPath(path: string): boolean {
+  return path === "/sign-in/social" || path.startsWith("/callback/");
+}
+
+/**
  * Classify a Better Auth request path into the explicit provider identity
  * and intent the shared policy service consumes. OAuth-style providers
  * (generic OAuth, atproto) gate as sign-in for both the start and callback
@@ -23,10 +33,7 @@ export function classifyAuthRequest(
   if (path === "/sign-in/email") {
     return { provider: "email", intent: "sign-in" };
   }
-  if (
-    path.startsWith("/sign-in/oauth2") ||
-    path.startsWith("/oauth2/callback/")
-  ) {
+  if (isOAuthPath(path)) {
     return { provider: "oauth", intent: "sign-in" };
   }
   // The typeahead gates with the rest of the atproto surface so a disabled
@@ -44,8 +51,8 @@ export function classifyAuthRequest(
 /**
  * Classify a Better Auth request path into the completed-flow identity the
  * post-auth policy consumes. Only sign-up-capable paths return a value:
- * email sign-up creates a user directly, and the OAuth callback may have
- * auto-created one.
+ * email sign-up creates a user directly, and an OAuth sign-in or callback
+ * may have auto-created one.
  */
 export function classifyCompletedAuth(
   path: string,
@@ -53,7 +60,7 @@ export function classifyCompletedAuth(
   if (path.startsWith("/sign-up")) {
     return { provider: "email", flow: "sign-up" };
   }
-  if (path.startsWith("/oauth2/callback/")) {
+  if (isOAuthPath(path)) {
     return { provider: "oauth", flow: "callback" };
   }
   if (path === ATPROTO_ROUTES.callback) {

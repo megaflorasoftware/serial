@@ -53,7 +53,11 @@ describe("classifyAuthRequest", () => {
       provider: "email",
       intent: "sign-in",
     });
-    expect(classifyAuthRequest("/oauth2/callback/oidc")).toEqual({
+    expect(classifyAuthRequest("/sign-in/social")).toEqual({
+      provider: "oauth",
+      intent: "sign-in",
+    });
+    expect(classifyAuthRequest("/callback/oidc")).toEqual({
       provider: "oauth",
       intent: "sign-in",
     });
@@ -66,6 +70,16 @@ describe("classifyCompletedAuth", () => {
       provider: "atproto",
       flow: "callback",
     });
+  });
+
+  it("classifies every oauth path that can issue a session", () => {
+    // Social sign-in completes in one request when given an ID token.
+    for (const path of ["/sign-in/social", "/callback/oidc"]) {
+      expect(classifyCompletedAuth(path)).toEqual({
+        provider: "oauth",
+        flow: "callback",
+      });
+    }
   });
 
   it("excludes the link callback from post-auth policy", () => {
