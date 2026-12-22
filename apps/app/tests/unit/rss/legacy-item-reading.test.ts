@@ -18,6 +18,8 @@ import {
 } from "~/server/rss/feedCache";
 import { fetchAndInsertFeedData } from "~/server/rss/fetchFeeds";
 import { readFeedHttp } from "~/server/rss/feedHttp";
+import { digestOf, rssItemDigest } from "~/server/rss/itemObservation";
+import { parseSyndicationFeed } from "~/server/rss/syndication";
 import { computeItemHash } from "~/server/rss/hash";
 
 vi.mock("~/server/rss/feedHttp", () => ({ readFeedHttp: vi.fn() }));
@@ -154,6 +156,31 @@ async function storeLegacyItem(index: number) {
     contentHash: computeItemHash(previous),
   });
 }
+
+it.each(["#/", "#!/"])(
+  "retains distinct posts with hash-based routes starting with %s across refreshes",
+  async (route) => {
+    served = blog([1, 0]).replaceAll("/posts/", `/${route}posts/`);
+    // A previously processed feed must reach ingest even if nothing changed.
+    const { items } = parseSyndicationFeed(served, BLOG_URL);
+    await fixture.database.update(feedOriginRss).set({
+      itemsDigest: digestOf({
+        medium: "text",
+        items: items.map(rssItemDigest),
+      }),
+    });
+    await fetchDue();
+    const rows = await fixture.database.select().from(feedItems);
+    expect(rows.map((row) => row.url).sort()).toEqual([
+      `https://blog.example.com/${route}posts/0`,
+      `https://blog.example.com/${route}posts/1`,
+    ]);
+    expect(await fetchDue()).toMatchObject([
+      { status: "success", feedItems: [] },
+    ]);
+    expect(await fixture.database.select().from(feedItems)).toEqual(rows);
+  },
+);
 
 it("does not read the feed with the previous parser when it parses as it did", async () => {
   await fetchDue();

@@ -8,7 +8,10 @@ function assertBounded(value: string) {
   }
 }
 
-export function normalizeBookmarkUrl(value: string) {
+export function boundedHttpUrl(
+  value: string,
+  canonicalize: (url: URL) => string,
+) {
   assertBounded(value);
 
   let parsed: URL;
@@ -26,10 +29,16 @@ export function normalizeBookmarkUrl(value: string) {
     throw new InvalidBookmarkUrlError("The URL is invalid");
   }
 
-  parsed.hash = "";
-  const normalized = parsed.toString();
+  const normalized = canonicalize(parsed);
   assertBounded(normalized);
   return normalized;
+}
+
+export function normalizeBookmarkUrl(value: string) {
+  return boundedHttpUrl(value, (url) => {
+    url.hash = "";
+    return url.href;
+  });
 }
 
 export function normalizedBookmarkUrlOverride(value: string) {

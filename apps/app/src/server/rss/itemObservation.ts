@@ -1,15 +1,18 @@
 import { createHash } from "node:crypto";
+import { canonicalArticleUrl } from "@serial/content";
 import { sanitizeEmbeddedContent } from "@serial/standard-site";
 import { boundFeedItems } from "./feedBounds";
 import type { DatabaseFeedItem } from "../db/schema";
 import type { RSSContent } from "./types";
 import type { ItemObservation } from "../db/feed-item-observation";
-import { normalizeBookmarkUrl } from "~/server/bookmarks/url";
+import { boundedHttpUrl } from "~/server/bookmarks/url";
 
 export type { ItemObservation } from "../db/feed-item-observation";
 
 export function itemUrl(value: string) {
-  return value.startsWith("at://") ? value : normalizeBookmarkUrl(value);
+  return value.startsWith("at://")
+    ? value
+    : boundedHttpUrl(value, canonicalArticleUrl);
 }
 
 export function rssObservation(item: RSSContent): ItemObservation {

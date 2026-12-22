@@ -1,3 +1,4 @@
+import { articleRouteBase } from "@serial/content";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { feedItemAliases, feedItemObservations, feedItems } from "../db/schema";
 import type { FeedDatabase } from "../feeds/origins";
@@ -17,12 +18,21 @@ export type ObservationLocator = Pick<ItemObservation, "kind" | "url" | "key">;
  * URL, which outranks a URL it was once known under.
  */
 const CLAIM = { alias: 0, normalizedUrl: 1, current: 2 } as const;
-type LocatorClaim = { locator: string; itemId: string; strength: number };
+type LocatorClaim = {
+  locator: string;
+  itemId: string;
+  strength: number;
+  originalUrl?: string | null;
+};
 
 /** Where each claimed locator points: to its strongest claim, and among equals the last. */
 function resolveLocators(claims: LocatorClaim[]) {
   const held = new Map<string, LocatorClaim>();
   for (const claim of claims) {
+    // Before observations, normalization stripped routes even though the
+    // item's own URL retained them. That override cannot claim the base.
+    if (claim.originalUrl && articleRouteBase(claim.originalUrl) !== undefined)
+      continue;
     const holder = held.get(claim.locator);
     if (!holder || claim.strength >= holder.strength)
       held.set(claim.locator, claim);
@@ -90,6 +100,13 @@ function matchedItemIds(
       ),
     ),
   ];
+  // A previous RSS ingest may have stored a route at the stripped URL.
+  // Only its current row is a candidate, never another item's old alias.
+  const urls = new Set(locators);
+  for (const item of incoming) {
+    const base = item.kind === "rss" && articleRouteBase(item.url);
+    if (base) urls.add(base);
+  }
   const documentUris = incoming
     .filter((item) => item.kind === "atproto")
     .map((item) => item.key);
@@ -98,7 +115,7 @@ function matchedItemIds(
       .select({ id: feedItems.id })
       .from(feedItems)
       .where(and(eq(feedItems.feedId, feedId), condition));
-  const matched = itemsWhere(inArray(feedItems.url, locators))
+  const matched = itemsWhere(inArray(feedItems.url, [...urls]))
     .union(itemsWhere(inArray(feedItems.normalizedUrl, locators)))
     .union(
       database
@@ -124,7 +141,12 @@ function matchedItemIds(
  * left on it.
  */
 export type StoredItemState =
-  | { itemId: string; observed: true; rssDigest?: string | null }
+  | {
+      itemId: string;
+      observed: true;
+      rssDigest?: string | null;
+      hasDocument?: boolean;
+    }
   | {
       itemId: string;
       observed: false;
@@ -136,8 +158,8 @@ export type StoredItemState =
 function locatorClaims(database: ItemReader, feedId: number, urls: string[]) {
   const strength = (claim: number) =>
     sql<number>`${sql.raw(String(claim))}`.as("strength");
-  // Each branch reads its locator from the index that finds it. Only an
-  // item's id comes from its row, and that sits ahead of the body.
+  // Only a normalization override needs the original URL too. Both the
+  // item's ID and its URL sit ahead of the body.
   const itemClaims = (
     locator: typeof feedItems.url | typeof feedItems.normalizedUrl,
     claim: number,
@@ -147,6 +169,10 @@ function locatorClaims(database: ItemReader, feedId: number, urls: string[]) {
         itemId: feedItems.id,
         locator: sql<string>`${locator}`,
         strength: strength(claim),
+        originalUrl: (claim === CLAIM.normalizedUrl
+          ? sql<string | null>`${feedItems.url}`
+          : sql<string | null>`null`
+        ).as("original_url"),
       })
       .from(feedItems)
       .where(and(eq(feedItems.feedId, feedId), inArray(locator, urls)));
@@ -155,6 +181,7 @@ function locatorClaims(database: ItemReader, feedId: number, urls: string[]) {
       itemId: feedItemAliases.itemId,
       locator: feedItemAliases.locator,
       strength: strength(CLAIM.alias),
+      originalUrl: sql<string | null>`null`.as("original_url"),
     })
     .from(feedItemAliases)
     .where(
@@ -172,6 +199,7 @@ function locatorClaims(database: ItemReader, feedId: number, urls: string[]) {
       itemId: claims.itemId,
       locator: claims.locator,
       strength: sql<number>`max(${claims.strength})`,
+      originalUrl: sql<string | null>`max(${claims.originalUrl})`,
     })
     .from(claims)
     .groupBy(claims.itemId, claims.locator);
@@ -215,7 +243,7 @@ async function storedItemStates(database: ItemReader, itemIds: string[]) {
         ...states.get(id),
         itemId: id,
         observed: true,
-        ...(kind === "rss" ? { rssDigest: digest } : {}),
+        ...(kind === "rss" ? { rssDigest: digest } : { hasDocument: true }),
       });
   }
   return states;
@@ -231,11 +259,24 @@ export async function readStoredStates(
   feedId: number,
   urls: string[],
 ) {
-  const located = resolveLocators(await locatorClaims(database, feedId, urls));
+  const claims = await locatorClaims(database, feedId, urls);
+  const located = resolveLocators(claims);
   if (!located.size) return new Map<string, StoredItemState>();
   const states = await storedItemStates(database, [
     ...new Set(located.values()),
   ]);
+  // A route held only by an RSS alias may still be stored at the stripped
+  // URL. Replay that row's claims together even when one digest matches.
+  for (const { itemId, strength, locator } of claims) {
+    if (
+      strength !== CLAIM.alias ||
+      located.get(locator) !== itemId ||
+      !articleRouteBase(locator)
+    )
+      continue;
+    const state = states.get(itemId);
+    if (state?.observed && !state.hasDocument) states.delete(itemId);
+  }
   return new Map(
     [...located].flatMap(([locator, itemId]) => {
       const state = states.get(itemId);
@@ -333,6 +374,7 @@ export function itemLocators(identity: {
               locator: item.normalizedUrl,
               itemId: item.id,
               strength: CLAIM.normalizedUrl,
+              originalUrl: item.url,
             },
           ]
         : []),

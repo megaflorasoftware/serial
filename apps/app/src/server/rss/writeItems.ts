@@ -1,5 +1,6 @@
+import { articleRouteBase } from "@serial/content";
 import { createId } from "@paralleldrive/cuid2";
-import { inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { runDatabaseWrite } from "../db/retry-write";
 import { feedItemAliases, feedItemObservations, feedItems } from "../db/schema";
 import { buildConflictUpdateColumns } from "../db/utils";
@@ -41,6 +42,8 @@ type ItemWrites = {
   removedItemIds: string[];
   /** The absorbed items that exist in storage. */
   deletedItemIds: string[];
+  feedId: number;
+  releasedUrls: string[];
   items: Array<typeof feedItems.$inferInsert>;
   observations: Array<typeof feedItemObservations.$inferInsert>;
   aliases: Array<typeof feedItemAliases.$inferInsert>;
@@ -134,6 +137,56 @@ function sameStoredObservation(
 }
 
 /**
+ * A stripped RSS row may retain its original route as an alias even when a
+ * later post supplied its digest. Prefer that original route when present.
+ * Resolve the whole batch first so neither a sibling nor the base can reuse it.
+ */
+function locateIncomingItems(
+  incoming: IncomingObservation[],
+  matched: MatchedItems,
+  rows: Map<string, DatabaseFeedItem>,
+  sources: Map<string, Sources>,
+) {
+  const lookup = itemLocators(matched);
+  const recovered = new Map<string, string>();
+  const releasedUrls: string[] = [];
+  for (const { observation, digest } of incoming) {
+    if (observation.kind !== "rss") continue;
+    const { url } = observation;
+    const base = articleRouteBase(url);
+    if (!base) continue;
+    const id = lookup.get(base);
+    if (!id) continue;
+    const row = rows.get(id);
+    if (row?.url !== base || row.atprotoUri) continue;
+    const owner = lookup.get(url);
+    if (owner && owner !== id) continue;
+    if (
+      !owner &&
+      (recovered.has(id) || sources.get(id)?.rss?.digest !== digest)
+    )
+      continue;
+    recovered.set(id, url);
+  }
+  if (!recovered.size) return { lookup, recovered, releasedUrls };
+
+  for (const [id, url] of recovered) {
+    lookup.delete(rows.get(id)!.url);
+    lookup.set(url, id);
+  }
+  // Retire old claims even when the other route returns in a later batch.
+  for (const { itemId, locator } of matched.aliases) {
+    const route = recovered.get(itemId);
+    if (!route || route === locator) continue;
+    const base = rows.get(itemId)!.url;
+    if (locator !== base && articleRouteBase(locator) !== base) continue;
+    if (lookup.get(locator) === itemId) lookup.delete(locator);
+    releasedUrls.push(locator);
+  }
+  return { lookup, recovered, releasedUrls };
+}
+
+/**
  * Everything one batch changes, worked out from the matched items alone:
  * identity, the visible composite, each origin's observation, and aliases.
  * Incoming observations arrive in the order their source states them.
@@ -147,7 +200,12 @@ function planItemWrites(
   const persisted = new Set(matched.items.map((item) => item.id));
   const rows = new Map(matched.items.map((item) => [item.id, { ...item }]));
   const sources = storedSources(matched);
-  const lookup = itemLocators(matched);
+  const { lookup, recovered, releasedUrls } = locateIncomingItems(
+    incoming,
+    matched,
+    rows,
+    sources,
+  );
   const changed = new Map<string, typeof feedItems.$inferInsert>();
   const touched = new Set<string>();
   const removedItemIds: string[] = [];
@@ -237,10 +295,18 @@ function planItemWrites(
   const previousAliases = new Map(
     matched.aliases.map((alias) => [alias.locator, alias.itemId]),
   );
+  // Free each unique base URL before writing any new article there.
+  const items = [...changed.values()];
+  if (recovered.size)
+    items.sort(
+      (a, b) => Number(recovered.has(b.id!)) - Number(recovered.has(a.id!)),
+    );
   return {
+    feedId,
     removedItemIds,
     deletedItemIds: removedItemIds.filter((id) => persisted.has(id)),
-    items: [...changed.values()],
+    releasedUrls,
+    items,
     observations: [...touched].flatMap((itemId) =>
       Object.values(sources.get(itemId)!)
         .filter(
@@ -278,6 +344,15 @@ function slices<T>(rows: T[], size: number) {
 
 /** Statement order matters: absorbed rows free their URL, items precede what references them. */
 async function applyItemWrites(tx: FeedDatabase, writes: ItemWrites) {
+  if (writes.releasedUrls.length)
+    await tx
+      .delete(feedItemAliases)
+      .where(
+        and(
+          eq(feedItemAliases.feedId, writes.feedId),
+          inArray(feedItemAliases.locator, writes.releasedUrls),
+        ),
+      );
   // Deleting an absorbed item cascades its observations and aliases, which
   // the survivor's writes below restate.
   if (writes.deletedItemIds.length)
