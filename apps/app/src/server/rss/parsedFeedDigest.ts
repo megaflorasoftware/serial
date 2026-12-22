@@ -1,3 +1,4 @@
+import { articleRouteBase } from "@serial/content";
 import { digestOf, rssItemDigest } from "./itemObservation";
 import type { RSSContent } from "./types";
 import type { ContentType } from "~/lib/content/descriptor";
@@ -37,5 +38,14 @@ function videoItemDigest(item: RSSContent) {
 export function parsedFeedDigest(medium: ContentType, items: RSSContent[]) {
   const itemDigest =
     medium === CONTENT_TYPE.TEXT ? rssItemDigest : videoItemDigest;
-  return digestOf({ medium, items: items.map(itemDigest) });
+  // Replay only feeds affected by the old fragment stripping. Keep item
+  // digests comparable: they already include the original, unstripped URL.
+  const hashRoutes =
+    medium === CONTENT_TYPE.TEXT &&
+    items.some((item) => articleRouteBase(item.url) !== undefined);
+  return digestOf({
+    medium,
+    items: items.map(itemDigest),
+    hashRoutes: hashRoutes || undefined,
+  });
 }

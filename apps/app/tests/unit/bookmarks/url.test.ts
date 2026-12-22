@@ -18,6 +18,15 @@ describe("bookmark URL identity", () => {
     );
   });
 
+  it("drops hash routes from bookmarks", () => {
+    expect(normalizeBookmarkUrl("https://example.com/#/one")).toBe(
+      "https://example.com/",
+    );
+    expect(normalizeBookmarkUrl("https://example.com/#!/two")).toBe(
+      "https://example.com/",
+    );
+  });
+
   it("stores a Feed URL override only when normalization changes it", () => {
     expect(
       normalizedBookmarkUrlOverride("https://example.com/article?from=rss"),

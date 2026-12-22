@@ -185,6 +185,104 @@ it("uses the last entry when a feed repeats a URL, and settles on it", async () 
   expect(transaction).not.toHaveBeenCalled();
 });
 
+it("keeps routes apart from the base while treating section anchors as one article", async () => {
+  const posts = [
+    post("page#section"),
+    post("page#/post?x=1"),
+    post("page#/post?x=2"),
+    post("page#!/post"),
+    post("page#end"),
+  ];
+  await ingest(posts);
+  expect((await storedItems()).map(({ url, title }) => [url, title])).toEqual([
+    ["https://example.com/page", "page#end"],
+    ["https://example.com/page#!/post", "page#!/post"],
+    ["https://example.com/page#/post?x=1", "page#/post?x=1"],
+    ["https://example.com/page#/post?x=2", "page#/post?x=2"],
+  ]);
+  expect((await ingest(posts)).items).toEqual([]);
+});
+
+it.each([true, false])(
+  "recovers a stripped RSS route by digest, base in same refresh=%s",
+  async (sameRefresh) => {
+    const route = post("#/one");
+    const base = post("");
+    // The previous ingest stored the base URL but digested the original link.
+    const [old] = (await ingest([{ ...route, url: base.url }])).items;
+    await fixture.database.update(feedItemObservations).set({
+      digest: rssItemDigest(route),
+    });
+    await fixture.database.update(feedItems).set({
+      isWatchLater: true,
+      isWatched: true,
+      progress: 42,
+    });
+    const routes = [post("#/two", { id: route.id }), route];
+    if (!sameRefresh) {
+      await ingest(routes);
+      expect(
+        await fixture.database
+          .select()
+          .from(feedItemAliases)
+          .where(eq(feedItemAliases.locator, base.url)),
+      ).toEqual([]);
+    }
+    const posts = [base, ...routes];
+    await ingest(posts);
+    const rows = await storedItems();
+    expect(rows).toMatchObject([
+      { url: base.url, isWatchLater: false, isWatched: false, progress: 0 },
+      {
+        id: old!.id,
+        url: route.url,
+        isWatchLater: true,
+        isWatched: true,
+        progress: 42,
+      },
+      {
+        url: routes[0]!.url,
+        isWatchLater: false,
+        isWatched: false,
+        progress: 0,
+      },
+    ]);
+    expect((await ingest(posts)).items).toEqual([]);
+    expect(await storedItems()).toEqual(rows);
+  },
+);
+
+it("leaves the old item in place when only the GUID matches", async () => {
+  const route = post("#!/one");
+  await ingest([{ ...route, url: post("").url }]);
+  await fixture.database.update(feedItems).set({ progress: 50 });
+  const [old] = await storedItems();
+  await ingest([route]);
+  expect(await storedItems()).toMatchObject([
+    old!,
+    { url: route.url, progress: 0 },
+  ]);
+});
+
+it("ignores a pre-upgrade normalized URL that strips a stored route", async () => {
+  const route = post("post#/one");
+  const base = post("post");
+  await storeLegacyItem("");
+  await fixture.database.update(feedItems).set({
+    url: route.url,
+    normalizedUrl: base.url,
+    isWatchLater: true,
+  });
+  const [old] = await storedItems();
+  await ingest([base]);
+  await ingest([route, base], async () => new Map());
+  expect(await storedItems()).toMatchObject([
+    { url: base.url, isWatchLater: false },
+    { id: old!.id, url: route.url, isWatchLater: true },
+  ]);
+  expect((await ingest([route, base])).items).toEqual([]);
+});
+
 it("falls back to one transaction when the stored item changes between its read and its write", async () => {
   await ingest([post("a")]);
   const transaction = fixture.database.transaction.bind(fixture.database);

@@ -1,3 +1,4 @@
+import { canonicalArticleUrl } from "@serial/content";
 import { STANDARD_SITE_COLLECTIONS } from "./lexicons";
 
 export type AtUriParts = {
@@ -118,10 +119,8 @@ export function normalizePublicationUrl(url: string): string | null {
 
 /**
  * The canonical document URL is the publication URL plus the document path,
- * normalised so both origins of a Feed land on one item key: parsed as a URL
- * (collapsing dot segments and percent-encoding the path) with the fragment
- * dropped, matching the RSS side's `normalizeBookmarkUrl`. Query strings and
- * path case survive on both sides, so they stay significant here too.
+ * normalized with the same article identity as an RSS link. Query strings,
+ * path case and hash routes stay significant on both sides.
  *
  * A document without a path, or a publication without a usable URL, has no
  * canonical URL; callers fall back to the RSS link or the at-uri.
@@ -140,8 +139,7 @@ export function buildCanonicalDocumentUrl(
   } catch {
     return null;
   }
-  joined.hash = "";
-  return joined.toString();
+  return canonicalArticleUrl(joined);
 }
 
 export const BLUESKY_CDN_ORIGIN = "https://cdn.bsky.app";

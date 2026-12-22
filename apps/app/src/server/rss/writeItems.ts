@@ -1,5 +1,6 @@
+import { articleRouteBase } from "@serial/content";
 import { createId } from "@paralleldrive/cuid2";
-import { inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { runDatabaseWrite } from "../db/retry-write";
 import { feedItemAliases, feedItemObservations, feedItems } from "../db/schema";
 import { buildConflictUpdateColumns } from "../db/utils";
@@ -41,6 +42,8 @@ type ItemWrites = {
   removedItemIds: string[];
   /** The absorbed items that exist in storage. */
   deletedItemIds: string[];
+  feedId: number;
+  releasedUrls: string[];
   items: Array<typeof feedItems.$inferInsert>;
   observations: Array<typeof feedItemObservations.$inferInsert>;
   aliases: Array<typeof feedItemAliases.$inferInsert>;
@@ -134,6 +137,38 @@ function sameStoredObservation(
 }
 
 /**
+ * The old RSS digest includes the full URL even when the row lost its route.
+ * Reclaim only that exact RSS-only item, before a real base article in the
+ * same batch can take its state. A document has its own stable identity.
+ */
+function recoverRoutes(
+  incoming: IncomingObservation[],
+  lookup: Map<string, string>,
+  rows: Map<string, DatabaseFeedItem>,
+  sources: Map<string, Sources>,
+) {
+  const recovered = new Map<string, string>();
+  for (const { observation, digest } of incoming) {
+    if (observation.kind !== "rss" || lookup.has(observation.url)) continue;
+    const base = articleRouteBase(observation.url);
+    if (!base) continue;
+    const id = lookup.get(base);
+    if (!id) continue;
+    const row = rows.get(id);
+    if (
+      row?.url !== base ||
+      row.atprotoUri ||
+      sources.get(id)?.rss?.digest !== digest
+    )
+      continue;
+    lookup.delete(base);
+    lookup.set(observation.url, id);
+    recovered.set(id, base);
+  }
+  return recovered;
+}
+
+/**
  * Everything one batch changes, worked out from the matched items alone:
  * identity, the visible composite, each origin's observation, and aliases.
  * Incoming observations arrive in the order their source states them.
@@ -148,6 +183,7 @@ function planItemWrites(
   const rows = new Map(matched.items.map((item) => [item.id, { ...item }]));
   const sources = storedSources(matched);
   const lookup = itemLocators(matched);
+  const recovered = recoverRoutes(incoming, lookup, rows, sources);
   const changed = new Map<string, typeof feedItems.$inferInsert>();
   const touched = new Set<string>();
   const removedItemIds: string[] = [];
@@ -237,10 +273,20 @@ function planItemWrites(
   const previousAliases = new Map(
     matched.aliases.map((alias) => [alias.locator, alias.itemId]),
   );
+  // Free each unique base URL before writing any new article there.
+  const items = [...changed.values()];
+  if (recovered.size)
+    items.sort(
+      (a, b) => Number(recovered.has(b.id!)) - Number(recovered.has(a.id!)),
+    );
   return {
+    feedId,
     removedItemIds,
     deletedItemIds: removedItemIds.filter((id) => persisted.has(id)),
-    items: [...changed.values()],
+    releasedUrls: matched.aliases
+      .filter(({ itemId, locator }) => recovered.get(itemId) === locator)
+      .map(({ locator }) => locator),
+    items,
     observations: [...touched].flatMap((itemId) =>
       Object.values(sources.get(itemId)!)
         .filter(
@@ -278,6 +324,15 @@ function slices<T>(rows: T[], size: number) {
 
 /** Statement order matters: absorbed rows free their URL, items precede what references them. */
 async function applyItemWrites(tx: FeedDatabase, writes: ItemWrites) {
+  if (writes.releasedUrls.length)
+    await tx
+      .delete(feedItemAliases)
+      .where(
+        and(
+          eq(feedItemAliases.feedId, writes.feedId),
+          inArray(feedItemAliases.locator, writes.releasedUrls),
+        ),
+      );
   // Deleting an absorbed item cascades its observations and aliases, which
   // the survivor's writes below restate.
   if (writes.deletedItemIds.length)

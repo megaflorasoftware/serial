@@ -80,6 +80,38 @@ it("matches canonical article URLs despite excerpts, fragments and different ite
     totalDurationMs: 5000,
   });
 });
+it.each(["#/", "#!/"])(
+  "requires the same %s route to verify overlap",
+  async (route) => {
+    const url = `https://example.com/${route}one`;
+    vi.mocked(readFeedHttp).mockResolvedValue({
+      ok: true,
+      status: 200,
+      statusText: "OK",
+      headers: new Headers(),
+      url: "https://example.com/feed",
+      text: JSON.stringify({
+        version: "https://jsonfeed.org/version/1.1",
+        title: "RSS",
+        items: [{ id: "one", url, content_text: "Excerpt" }],
+      }),
+    });
+    const rss = await readOriginEvidence({
+      kind: "rss",
+      locator: "https://example.com/feed",
+    });
+    expect(rss.itemUrls).toEqual(new Set([url]));
+    list.mockResolvedValue({ records: [document(`/${route}two`)] });
+    expect(
+      originsShareArticles(rss, await readOriginEvidence(atmosphere)),
+    ).toBe(false);
+    list.mockResolvedValue({ records: [document(`/${route}one`)] });
+    expect(
+      originsShareArticles(rss, await readOriginEvidence(atmosphere)),
+    ).toBe(true);
+  },
+);
+
 it("ignores other publications, other repositories, invalid documents, and documents without paths", async () => {
   list.mockResolvedValue({
     records: [
