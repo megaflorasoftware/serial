@@ -1,7 +1,7 @@
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import matter from "gray-matter";
+import { parseFrontmatter } from "@astrojs/markdown-remark";
 import { z } from "zod";
 import { getMediaImageDataUrl, renderOgImage } from "../src/lib/og";
 
@@ -43,7 +43,9 @@ async function generateForFile(markdownPath: string) {
     return;
   }
 
-  const frontmatter = ogFrontmatterSchema.parse(matter(source).data);
+  const frontmatter = ogFrontmatterSchema.parse(
+    parseFrontmatter(source).frontmatter,
+  );
 
   if (!frontmatter.public) {
     await rm(outputPath, { force: true });
