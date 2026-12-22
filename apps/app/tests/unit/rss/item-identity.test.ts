@@ -100,24 +100,25 @@ it.each(["new", "existing", "same batch"])(
       scenario === "existing"
         ? (await write({ ...second, url: observation("c").url })).items[0]
         : undefined;
-    if (scenario !== "same batch") {
+    let result;
+    if (scenario === "same batch") {
+      result = await write(moved, second);
+    } else {
       await write(moved);
       expect((await write(observation("a"))).items).toMatchObject([
         { id: original.id },
       ]);
+      result = await write(second);
     }
-    const result =
-      scenario === "same batch"
-        ? await write(moved, second)
-        : await write(second);
     expect(result.removedItemIds).toEqual([]);
     const owner = result.items.find((item) => item.url === second.url)!;
+    expect(owner).toBeDefined();
     expect(owner.id).not.toBe(original.id);
-    if (previous) expect(owner.id).toBe(previous.id);
+    if (scenario === "existing") expect(owner.id).toBe(previous?.id);
     expect((await write(observation("a"))).items).toMatchObject([
       { id: owner.id },
     ]);
-    expect(await write(second, moved)).toEqual({
+    expect(await write(second, observation("a"), moved)).toEqual({
       items: [],
       removedItemIds: [],
     });

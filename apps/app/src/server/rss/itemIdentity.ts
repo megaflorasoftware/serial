@@ -405,9 +405,13 @@ export function matchObservation(
   const byKey = lookup.get(`atproto:${observation.key}`);
   if (!byUrl || byKey === byUrl) return { id: byKey };
 
-  // The URL may have changed earlier in this batch.
+  // Check both current URL forms on the latest row, including moves in this batch.
+  // At a current URL, a known document keeps its ID and absorbs the owner.
   const owner = rows.get(byUrl);
-  if (owner?.url === observation.url || owner?.normalizedUrl === observation.url)
+  if (
+    owner?.url === observation.url ||
+    owner?.normalizedUrl === observation.url
+  )
     return byKey ? { id: byKey, otherId: byUrl } : { id: byUrl };
   return { id: byKey };
 }
