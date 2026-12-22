@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { createBookmarkTestDatabase } from "../bookmarks/database";
+import type { ItemObservation } from "~/server/rss/itemObservation";
 import { feedItemAliases, feedItems, feeds, user } from "~/server/db/schema";
 import { rssObservation } from "~/server/rss/itemObservation";
 import { writeObservedItems } from "~/server/rss/writeItems";
@@ -64,6 +65,78 @@ it.each([true, false])(
       "https://example.com/a",
       "https://example.com/b",
     ]);
+  },
+);
+
+it.each(["new", "existing", "same batch"])(
+  "keeps a moved document when another claims its old URL (%s)",
+  async (scenario) => {
+    const first = {
+      ...observation("a"),
+      kind: "atproto" as const,
+      key: "at://did:plc:alice/site.standard.document/first",
+    };
+    const moved = { ...first, url: observation("b").url };
+    const second = {
+      ...first,
+      key: "at://did:plc:alice/site.standard.document/second",
+      title: "Second",
+    };
+    const write = (...items: ItemObservation[]) =>
+      writeObservedItems(fixture.database, feed, items);
+    const original = (await write(first)).items[0]!;
+    const saved = {
+      isWatchLater: true,
+      isWatchLaterUpdatedAt: new Date("2026-09-15"),
+      isWatched: true,
+      isWatchedUpdatedAt: new Date("2026-09-16"),
+      progress: 75,
+    };
+    await fixture.database
+      .update(feedItems)
+      .set(saved)
+      .where(eq(feedItems.id, original.id));
+    const previous =
+      scenario === "existing"
+        ? (await write({ ...second, url: observation("c").url })).items[0]
+        : undefined;
+    if (scenario !== "same batch") {
+      await write(moved);
+      expect((await write(observation("a"))).items).toMatchObject([
+        { id: original.id },
+      ]);
+    }
+    const result =
+      scenario === "same batch"
+        ? await write(moved, second)
+        : await write(second);
+    expect(result.removedItemIds).toEqual([]);
+    const owner = result.items.find((item) => item.url === second.url)!;
+    expect(owner.id).not.toBe(original.id);
+    if (previous) expect(owner.id).toBe(previous.id);
+    expect((await write(observation("a"))).items).toMatchObject([
+      { id: owner.id },
+    ]);
+    expect(await write(second, moved)).toEqual({
+      items: [],
+      removedItemIds: [],
+    });
+    const rows = await fixture.database.select().from(feedItems);
+    expect(rows).toHaveLength(2);
+    expect(rows.find((row) => row.id === original.id)).toMatchObject({
+      atprotoUri: first.key,
+      url: moved.url,
+      ...saved,
+    });
+    expect(rows.find((row) => row.id === owner.id)).toMatchObject({
+      atprotoUri: second.key,
+      url: second.url,
+      isWatchLater: false,
+      isWatchLaterUpdatedAt: null,
+      isWatched: false,
+      isWatchedUpdatedAt: null,
+      progress: 0,
+    });
   },
 );
 

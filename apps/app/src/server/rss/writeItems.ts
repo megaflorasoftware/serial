@@ -14,6 +14,7 @@ import { computeItemHash } from "./hash";
 import {
   itemLocators,
   loadMatchedItems,
+  matchObservation,
   readItemIdentity,
   sameIdentity,
 } from "./itemIdentity";
@@ -211,23 +212,13 @@ function planItemWrites(
   const removedItemIds: string[] = [];
   for (const [position, entry] of incoming.entries()) {
     const { observation } = entry;
-    // RSS GUIDs may be reused across distinct URLs. Only documents
-    // have a stable identity that can establish a URL change.
-    const byKey =
-      observation.kind === "atproto"
-        ? lookup.get(`atproto:${observation.key}`)
-        : undefined;
-    const byUrl = lookup.get(observation.url);
-    // The stable document identity survives a collision with an RSS-only row.
-    const id = byKey ?? byUrl ?? createId();
+    const { id = createId(), otherId } = matchObservation(
+      observation,
+      lookup,
+      rows,
+    );
     const row = rows.get(id);
     const values = sources.get(id) ?? {};
-    const otherId =
-      byKey && byUrl && byKey !== byUrl
-        ? id === byKey
-          ? byUrl
-          : byKey
-        : undefined;
     if (otherId) {
       const other = rows.get(otherId);
       if (row && other) combineUserState(row, other);

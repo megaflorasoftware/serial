@@ -392,6 +392,26 @@ export function itemLocators(identity: {
   ]);
 }
 
+/** RSS can follow a historical URL. A document can claim it without absorbing its former owner. */
+export function matchObservation(
+  observation: ObservationLocator,
+  lookup: ReadonlyMap<string, string>,
+  rows: ReadonlyMap<string, Pick<IdentityItem, "url" | "normalizedUrl">>,
+) {
+  const byUrl = lookup.get(observation.url);
+  // RSS GUIDs can be reused across distinct URLs.
+  if (observation.kind === "rss") return { id: byUrl };
+
+  const byKey = lookup.get(`atproto:${observation.key}`);
+  if (!byUrl || byKey === byUrl) return { id: byKey };
+
+  // The URL may have changed earlier in this batch.
+  const owner = rows.get(byUrl);
+  if (owner?.url === observation.url || owner?.normalizedUrl === observation.url)
+    return byKey ? { id: byKey, otherId: byUrl } : { id: byUrl };
+  return { id: byKey };
+}
+
 function byText(a: string, b: string) {
   return a < b ? -1 : a > b ? 1 : 0;
 }
