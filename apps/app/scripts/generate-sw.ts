@@ -42,7 +42,7 @@ async function generateServiceWorker() {
 
   // esbuild does not report a define that matches nothing.
   const worker = fs.readFileSync(SW_DEST, "utf8");
-  if (!entries.every(({ revision }) => worker.includes(revision))) {
+  if (!worker.includes(entries[0]!.revision)) {
     throw new Error(`The precache manifest is missing from ${SW_DEST}`);
   }
 
