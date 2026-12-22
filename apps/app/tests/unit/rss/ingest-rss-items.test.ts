@@ -252,6 +252,53 @@ it.each([true, false])(
   },
 );
 
+// A pre-observation route was rewritten at its stripped URL, but the writer
+// retained the original route as an alias. The last post supplied the digest.
+async function storeCollapsedRoute(original: RSSContent, last: RSSContent) {
+  const [old] = (await ingest([{ ...last, url: post("").url }])).items;
+  await fixture.database.update(feedItemObservations).set({
+    digest: rssItemDigest(last),
+  });
+  await fixture.database.update(feedItems).set({ progress: 42 });
+  await fixture.database.insert(feedItemAliases).values({
+    feedId: feed.id,
+    itemId: old!.id,
+    locator: original.url,
+  });
+  return old!.id;
+}
+
+it.each(["together", "alias first", "digest first"] as const)(
+  "gives a collapsed row to just one route when routes return %s",
+  async (order) => {
+    const original = post("#/a");
+    const last = post("#/c");
+    const base = post("");
+    const id = await storeCollapsedRoute(original, last);
+    if (order === "alias first") await ingest([original]);
+    if (order === "digest first") await ingest([last]);
+    const posts = [base, last, original];
+    await ingest(posts);
+    const rows = await storedItems();
+    expect(rows).toMatchObject([
+      { url: base.url, progress: 0 },
+      { url: original.url, progress: order === "digest first" ? 0 : 42 },
+      { url: last.url, progress: order === "digest first" ? 42 : 0 },
+    ]);
+    expect(rows.find((row) => row.progress === 42)?.id).toBe(id);
+    expect((await ingest(posts)).items).toEqual([]);
+    expect(await storedItems()).toEqual(rows);
+  },
+);
+
+it("repairs a stripped URL even when its route alias and digest agree", async () => {
+  const route = post("#/a");
+  const id = await storeCollapsedRoute(route, route);
+  await ingest([route]);
+  expect(await storedItems()).toMatchObject([{ id, url: route.url }]);
+  expect((await ingest([route])).items).toEqual([]);
+});
+
 it("leaves the old item in place when only the GUID matches", async () => {
   const route = post("#!/one");
   await ingest([{ ...route, url: post("").url }]);

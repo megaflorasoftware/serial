@@ -141,7 +141,12 @@ function matchedItemIds(
  * left on it.
  */
 export type StoredItemState =
-  | { itemId: string; observed: true; rssDigest?: string | null }
+  | {
+      itemId: string;
+      observed: true;
+      rssDigest?: string | null;
+      hasDocument?: boolean;
+    }
   | {
       itemId: string;
       observed: false;
@@ -238,7 +243,7 @@ async function storedItemStates(database: ItemReader, itemIds: string[]) {
         ...states.get(id),
         itemId: id,
         observed: true,
-        ...(kind === "rss" ? { rssDigest: digest } : {}),
+        ...(kind === "rss" ? { rssDigest: digest } : { hasDocument: true }),
       });
   }
   return states;
@@ -254,11 +259,24 @@ export async function readStoredStates(
   feedId: number,
   urls: string[],
 ) {
-  const located = resolveLocators(await locatorClaims(database, feedId, urls));
+  const claims = await locatorClaims(database, feedId, urls);
+  const located = resolveLocators(claims);
   if (!located.size) return new Map<string, StoredItemState>();
   const states = await storedItemStates(database, [
     ...new Set(located.values()),
   ]);
+  // A route held only by an RSS alias may still be stored at the stripped
+  // URL. Replay that row's claims together even when one digest matches.
+  for (const { itemId, strength, locator } of claims) {
+    if (
+      strength !== CLAIM.alias ||
+      located.get(locator) !== itemId ||
+      !articleRouteBase(locator)
+    )
+      continue;
+    const state = states.get(itemId);
+    if (state?.observed && !state.hasDocument) states.delete(itemId);
+  }
   return new Map(
     [...located].flatMap(([locator, itemId]) => {
       const state = states.get(itemId);

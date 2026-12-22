@@ -137,35 +137,53 @@ function sameStoredObservation(
 }
 
 /**
- * The old RSS digest includes the full URL even when the row lost its route.
- * Reclaim only that exact RSS-only item, before a real base article in the
- * same batch can take its state. A document has its own stable identity.
+ * A stripped RSS row may retain its original route as an alias even when a
+ * later post supplied its digest. Prefer that original route when present.
+ * Resolve the whole batch first so neither a sibling nor the base can reuse it.
  */
-function recoverRoutes(
+function locateIncomingItems(
   incoming: IncomingObservation[],
-  lookup: Map<string, string>,
+  matched: MatchedItems,
   rows: Map<string, DatabaseFeedItem>,
   sources: Map<string, Sources>,
 ) {
+  const lookup = itemLocators(matched);
   const recovered = new Map<string, string>();
+  const releasedUrls: string[] = [];
   for (const { observation, digest } of incoming) {
-    if (observation.kind !== "rss" || lookup.has(observation.url)) continue;
-    const base = articleRouteBase(observation.url);
+    if (observation.kind !== "rss") continue;
+    const { url } = observation;
+    const base = articleRouteBase(url);
     if (!base) continue;
     const id = lookup.get(base);
     if (!id) continue;
     const row = rows.get(id);
+    if (row?.url !== base || row.atprotoUri) continue;
+    const owner = lookup.get(url);
+    if (owner && owner !== id) continue;
     if (
-      row?.url !== base ||
-      row.atprotoUri ||
-      sources.get(id)?.rss?.digest !== digest
+      !owner &&
+      (recovered.has(id) || sources.get(id)?.rss?.digest !== digest)
     )
       continue;
-    lookup.delete(base);
-    lookup.set(observation.url, id);
-    recovered.set(id, base);
+    recovered.set(id, url);
   }
-  return recovered;
+  if (!recovered.size) return { lookup, recovered, releasedUrls };
+
+  for (const [id, url] of recovered) {
+    lookup.delete(rows.get(id)!.url);
+    lookup.set(url, id);
+  }
+  // Retire old claims even when the other route returns in a later batch.
+  for (const { itemId, locator } of matched.aliases) {
+    const route = recovered.get(itemId);
+    if (!route || route === locator) continue;
+    const base = rows.get(itemId)!.url;
+    if (locator !== base && articleRouteBase(locator) !== base) continue;
+    if (lookup.get(locator) === itemId) lookup.delete(locator);
+    releasedUrls.push(locator);
+  }
+  return { lookup, recovered, releasedUrls };
 }
 
 /**
@@ -182,8 +200,12 @@ function planItemWrites(
   const persisted = new Set(matched.items.map((item) => item.id));
   const rows = new Map(matched.items.map((item) => [item.id, { ...item }]));
   const sources = storedSources(matched);
-  const lookup = itemLocators(matched);
-  const recovered = recoverRoutes(incoming, lookup, rows, sources);
+  const { lookup, recovered, releasedUrls } = locateIncomingItems(
+    incoming,
+    matched,
+    rows,
+    sources,
+  );
   const changed = new Map<string, typeof feedItems.$inferInsert>();
   const touched = new Set<string>();
   const removedItemIds: string[] = [];
@@ -283,9 +305,7 @@ function planItemWrites(
     feedId,
     removedItemIds,
     deletedItemIds: removedItemIds.filter((id) => persisted.has(id)),
-    releasedUrls: matched.aliases
-      .filter(({ itemId, locator }) => recovered.get(itemId) === locator)
-      .map(({ locator }) => locator),
+    releasedUrls,
     items,
     observations: [...touched].flatMap((itemId) =>
       Object.values(sources.get(itemId)!)
