@@ -88,6 +88,21 @@ describe("publication subscription sync bounds", () => {
     30_000,
   );
   it.each([100, 1_000])(
+    "reuses the verified listing when a retry falls due for %s unchanged publications",
+    async (count) => {
+      const { result, requests, evidence } = await measure(count, "retry");
+      const budget = publicationSyncBudget("retry", count);
+      expect(result).toMatchObject({ status: "completed", failed: 0 });
+      expect(requests).toBe(1);
+      expect(evidence.statementCount).toBeLessThanOrEqual(budget.statements);
+      expect(evidence.materializedRows).toBeLessThanOrEqual(budget.rows);
+      const mirror = "serial_atproto_subscription_mirror";
+      expect(touches(evidence.statements, mirror)).toBe(true);
+      expect(touches(writes(evidence.statements), mirror)).toBe(false);
+    },
+    30_000,
+  );
+  it.each([100, 1_000])(
     "stores a moved revision over unchanged subscriptions in one write, for %s publications",
     async (count) => {
       const { requests, evidence } = await measure(count, "moved");

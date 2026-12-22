@@ -2,7 +2,7 @@ import type { PublicationSyncOperation } from "./publication-sync-workload";
 
 /**
  * Structural budgets shared by the deterministic bounds test and the benchmark
- * runner. Only a requested pass may grow with the number of publications.
+ * runner. Only full passes read rows for individual publications.
  */
 export function publicationSyncBudget(
   operation: PublicationSyncOperation,
@@ -15,7 +15,9 @@ export function publicationSyncBudget(
     check: { requests: 1, statements: 2, rows: 1 },
     // The same, however many imports wait for their retry time.
     waiting: { requests: 1, statements: 2, rows: 1 },
-    // The same two statements, with one listing beside the revision read.
+    // A due retry verifies the mirror with one revision read and no listing.
+    retry: { requests: 1, statements: 7, rows: publications * 2 + 2 },
+    // The same two statements as an idle check, plus a listing on the PDS.
     moved: { requests: 2, statements: 2, rows: 1 },
     // The check's revision and listing, the run's second revision read, one
     // rewritten subscription's observation, and the one read for Feeds still

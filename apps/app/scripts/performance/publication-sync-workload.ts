@@ -22,6 +22,7 @@ import { emptyPublicationSyncCounts } from "~/lib/auth/publication-sync";
  * `unchanged`: an inline run that finds neither side changed.
  * `check`: the recurring job check that finds neither side changed.
  * `waiting`: the same check while an import waits for a retry that is not due.
+ * `retry`: a retry falls due and the mirror still matches the listing.
  * `moved`: the same check after a post or a like moved the repository
  * revision and left the subscriptions as they were.
  * `changed`: the same check after another app rewrote one subscription, and
@@ -33,6 +34,7 @@ export const PUBLICATION_SYNC_OPERATIONS = [
   "unchanged",
   "check",
   "waiting",
+  "retry",
   "moved",
   "changed",
   "requested",
@@ -178,6 +180,7 @@ export async function createPublicationSyncWorkload(
     unchanged: unexpected,
     check: unexpected,
     waiting: unexpected,
+    retry: unexpected,
     moved: () => Promise.resolve(listing),
     changed: () => Promise.resolve(rewritten),
     requested: () => Promise.resolve(listing),
@@ -218,6 +221,10 @@ export async function createPublicationSyncWorkload(
     unchanged: { prepare: () => Promise.resolve(), run: sync },
     check,
     waiting: check,
+    retry: {
+      prepare: () => setConnection({ subscriptionRetryAt: new Date(0) }),
+      run: sync,
+    },
     moved: {
       prepare: () => setConnection(lastFinishedRun),
       run: checkWith(unexpected),
