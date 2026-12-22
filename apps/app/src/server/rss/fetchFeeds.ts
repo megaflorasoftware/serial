@@ -202,47 +202,44 @@ type FetchStateUpdate = Pick<
     "etag" | "lastModifiedHeader" | "itemsDigest"
   >;
 
-/** The HTTP validators a fetch returned, when they differ from the ones it sent. */
-function changedValidators(
-  origin: Pick<HydratedFeedOrigin, "rss">,
-  { etag, lastModifiedHeader }: FetchStateUpdate,
-) {
-  if (etag === undefined && lastModifiedHeader === undefined) return null;
-  const next = {
-    etag: etag ?? null,
-    lastModifiedHeader: lastModifiedHeader ?? null,
-  };
-  return next.etag === (origin.rss?.etag ?? null) &&
-    next.lastModifiedHeader === (origin.rss?.lastModifiedHeader ?? null)
-    ? null
-    : next;
-}
-
 /**
- * The digest of the feed a fetch just ingested, when it differs from the one
- * the fetch read. It stands only if no other fetch stored one meanwhile: two
- * overlapping fetches cannot tell whose items were written last, so the digest
- * is cleared and the next fetch reads the items.
+ * A schedule-only update leaves RSS state alone. An incomplete ingest must
+ * clear every way to skip the next document, even if a concurrent fetch
+ * supplied validators after this one started.
  */
-function ingestedDigest(
-  origin: Pick<HydratedFeedOrigin, "rss">,
-  { itemsDigest }: FetchStateUpdate,
+function rssFetchState(
+  { rss }: Pick<HydratedFeedOrigin, "rss">,
+  { etag = null, lastModifiedHeader = null, itemsDigest }: FetchStateUpdate,
 ) {
-  const read = origin.rss?.itemsDigest ?? null;
-  if (!itemsDigest || itemsDigest === read) return null;
-  return {
-    itemsDigest: sql<
+  if (itemsDigest === undefined) return null;
+  if (itemsDigest === null)
+    return { etag: null, lastModifiedHeader: null, itemsDigest: null };
+
+  const read = rss?.itemsDigest ?? null;
+  if (
+    itemsDigest === read &&
+    etag === (rss?.etag ?? null) &&
+    lastModifiedHeader === (rss?.lastModifiedHeader ?? null)
+  )
+    return null;
+
+  // Overlapping fetches cannot tell whose items stand. Guard all three
+  // values against the same stored digest so a 304 cannot hide a conflict.
+  const ifUncontested = (value: string | null) =>
+    sql<
       string | null
-    >`case when ${feedOriginRss.itemsDigest} is ${read} then ${itemsDigest} end`,
+    >`case when ${feedOriginRss.itemsDigest} is ${read} then ${value} end`;
+  return {
+    etag: ifUncontested(etag),
+    lastModifiedHeader: ifUncontested(lastModifiedHeader),
+    itemsDigest: ifUncontested(itemsDigest),
   };
 }
 
 /**
- * Every fetch-state write lands on the origin, never on the Feed: one row for
- * the schedule, and the RSS detail row only when a validator or the ingested
- * feed changed. The schedule moves only if it still exists: an origin
- * unscheduled since the fetch began belongs to a Feed that was deactivated
- * meanwhile.
+ * Each origin owns its schedule. Only update the RSS detail row when the
+ * validators or digest change, or when an incomplete ingest must clear them.
+ * Leave the schedule alone if the Feed was deactivated during the fetch.
  */
 async function writeOriginFetchState(
   context: { db: typeof Database },
@@ -263,11 +260,8 @@ async function writeOriginFetchState(
         ),
     ),
   );
-  const details = {
-    ...changedValidators(origin, update),
-    ...ingestedDigest(origin, update),
-  };
-  if (Object.keys(details).length)
+  const details = rssFetchState(origin, update);
+  if (details)
     await runDatabaseWrite(context.db, () =>
       dbSemaphore.run(() =>
         context.db
@@ -279,8 +273,8 @@ async function writeOriginFetchState(
 }
 
 /**
- * What a fetch that ingested a parsed feed leaves on its origin. Without an
- * `itemsDigest` the origin keeps the one it had, as after a failed ingest.
+ * Parsed feeds follow their normal schedule even when an incomplete
+ * ingestion leaves no digest.
  */
 function fetchedState(
   now: Date,
@@ -290,8 +284,8 @@ function fetchedState(
   return {
     lastFetchedAt: now,
     nextFetchAt: calculateNextFetch(fetchMetadata, now),
-    etag: fetchMetadata.etag ?? null,
-    lastModifiedHeader: fetchMetadata.lastModified ?? null,
+    etag: fetchMetadata.etag,
+    lastModifiedHeader: fetchMetadata.lastModified,
     itemsDigest,
   };
 }

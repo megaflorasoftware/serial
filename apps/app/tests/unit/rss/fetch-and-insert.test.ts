@@ -2,7 +2,15 @@ import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
 import { resolve as resolvePath } from "node:path";
 import { FEED_INGESTION_CONCURRENCY } from "@serial/bookmark-capture";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import {
+  afterAll,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 import { createBookmarkTestDatabase } from "../bookmarks/database";
 import { makeFetchableOrigin } from "./fetchable-origin";
 import type { FetchableOriginOverrides } from "./fetchable-origin";
@@ -184,29 +192,48 @@ function createMockDb(existingItems: unknown[] = []) {
   };
 }
 
+async function feedDatabase(feed: ReturnType<typeof makeFeed>, email: string) {
+  const fixture = await createBookmarkTestDatabase();
+  onTestFinished(fixture.cleanup);
+  await fixture.database.insert(user).values({
+    id: feed.feed.userId,
+    name: "Reader",
+    email,
+    emailVerified: true,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  });
+  await fixture.database.insert(feedTable).values(feed.feed);
+  await fixture.database.insert(feedOrigins).values(feed.origin);
+  await fixture.database.insert(feedOriginRss).values(feed.origin.rss!);
+  return fixture.database;
+}
+
+/** A video Feed refreshed with the validators stored by the previous request. */
+async function videoFeed(overrides: FetchableOriginOverrides = {}) {
+  const feed = makeFeed(overrides);
+  const db = await feedDatabase(feed, "video@example.com");
+  const rss = async () => (await db.select().from(feedOriginRss).get())!;
+  const refresh = async () => {
+    feed.origin.rss = await rss();
+    const results = [];
+    for await (const result of fetchAndInsertFeedData({ db }, [feed]))
+      results.push(result);
+    return results;
+  };
+  return { db, refresh, rss };
+}
+
 describe("fetchAndInsertFeedData with real RSS server", () => {
   it("inserts feed items on first fetch and stores etag/lastModified", async () => {
     setServerContent("v1");
-    const feed = makeFeed();
-    const { db, updateSetCalls, insertValuesCalls } = createMockDb();
-
-    const results: Array<{ status: string }> = [];
-    for await (const result of fetchAndInsertFeedData({ db: db as any }, [
-      feed,
-    ])) {
-      results.push(result);
-    }
-
-    expect(results).toHaveLength(1);
-    expect(results[0]!.status).toBe("success");
-    expect(db.insert).toHaveBeenCalled();
-    expect(insertValuesCalls.length).toBeGreaterThan(0);
-
-    const feedUpdate = updateSetCalls.find(
-      (value) => "etag" in (value as object),
-    ) as Record<string, unknown>;
-    expect(feedUpdate.etag).toBe(ETAG_V1);
-    expect(feedUpdate.lastModifiedHeader).toBe(LAST_MODIFIED_V1);
+    const { db, refresh, rss } = await videoFeed();
+    expect(await refresh()).toMatchObject([{ status: "success" }]);
+    expect(await db.select().from(feedItems)).toHaveLength(14);
+    expect(await rss()).toMatchObject({
+      etag: ETAG_V1,
+      lastModifiedHeader: LAST_MODIFIED_V1,
+    });
   });
 
   it("skips insert on second fetch when etag matches (304)", async () => {
@@ -265,162 +292,51 @@ describe("fetchAndInsertFeedData with real RSS server", () => {
 
   it("full lifecycle: first fetch inserts, second fetch skips", async () => {
     setServerContent("v1");
-    const feed = makeFeed();
-    const { db: db1, updateSetCalls: updates1 } = createMockDb();
-
-    for await (const result of fetchAndInsertFeedData({ db: db1 as any }, [
-      feed,
-    ])) {
-      expect(result.status).toBe("success");
-    }
-
-    const firstUpdate = updates1.find(
-      (value) => "etag" in (value as object),
-    ) as Record<string, unknown>;
-    expect(firstUpdate.etag).toBe(ETAG_V1);
-
-    // Second fetch with cached etag → 304
-    const cachedFeed = makeFeed({ etag: firstUpdate.etag as string });
-    const { db: db2 } = createMockDb();
-
-    for await (const result of fetchAndInsertFeedData({ db: db2 as any }, [
-      cachedFeed,
-    ])) {
-      expect(result.status).toBe("skipped");
-    }
-
-    expect(db2.insert).not.toHaveBeenCalled();
+    const { db, refresh, rss } = await videoFeed();
+    expect(await refresh()).toMatchObject([{ status: "success" }]);
+    const stored = await rss();
+    expect(stored.etag).toBe(ETAG_V1);
+    const insert = vi.spyOn(db, "insert");
+    expect(await refresh()).toMatchObject([{ status: "skipped" }]);
+    expect(insert).not.toHaveBeenCalled();
+    expect(await rss()).toEqual(stored);
   });
 
   it("re-fetches when stale etag does not match", async () => {
     setServerContent("v1");
-    const feed = makeFeed({ etag: '"outdated-etag"' });
-    const { db, insertValuesCalls, updateSetCalls } = createMockDb();
-
-    const results: Array<{ status: string }> = [];
-    for await (const result of fetchAndInsertFeedData({ db: db as any }, [
-      feed,
-    ])) {
-      results.push(result);
-    }
-
-    expect(results).toHaveLength(1);
-    expect(results[0]!.status).toBe("success");
-    expect(db.insert).toHaveBeenCalled();
-    // All 14 items from the v1 fixture should have been inserted
-    expect(insertValuesCalls).toHaveLength(1);
-    expect((insertValuesCalls[0] as unknown[]).length).toBe(14);
-
-    // The feed update should overwrite the stale etag with the fresh one
-    const feedUpdate = updateSetCalls.find(
-      (value) => "etag" in (value as object),
-    ) as Record<string, unknown>;
-    expect(feedUpdate.etag).toBe(ETAG_V1);
-    expect(feedUpdate.lastModifiedHeader).toBe(LAST_MODIFIED_V1);
+    const { db, refresh, rss } = await videoFeed({ etag: '"outdated-etag"' });
+    expect(await refresh()).toMatchObject([{ status: "success" }]);
+    expect(await db.select().from(feedItems)).toHaveLength(14);
+    expect(await rss()).toMatchObject({
+      etag: ETAG_V1,
+      lastModifiedHeader: LAST_MODIFIED_V1,
+    });
   });
 });
 
 describe("fetchAndInsertFeedData with content update", () => {
-  it("inserts only the 1 new item when server updates from v1 to v2", async () => {
-    // First fetch with old content (14 items)
+  it("inserts only the new item and resumes conditional requests after an update", async () => {
     setServerContent("v1");
-    const feed = makeFeed();
-    const {
-      db: db1,
-      updateSetCalls: updates1,
-      insertValuesCalls: inserts1,
-    } = createMockDb();
+    const { db, refresh, rss } = await videoFeed();
+    expect(await refresh()).toMatchObject([{ status: "success" }]);
+    expect(await db.select().from(feedItems)).toHaveLength(14);
+    expect((await rss()).etag).toBe(ETAG_V1);
 
-    for await (const result of fetchAndInsertFeedData({ db: db1 as any }, [
-      feed,
-    ])) {
-      expect(result.status).toBe("success");
-    }
-
-    // Should have inserted 14 items (old content)
-    expect(inserts1).toHaveLength(1);
-    expect((inserts1[0] as unknown[]).length).toBe(14);
-    const firstUpdate = updates1.find(
-      (value) => "etag" in (value as object),
-    ) as Record<string, unknown>;
-    expect(firstUpdate.etag).toBe(ETAG_V1);
-
-    // Capture the 14 items as "existing" DB state (only url + contentHash needed)
-    const existingItems = (inserts1[0] as Array<Record<string, unknown>>).map(
-      (item) => ({
-        url: item.url as string,
-        contentHash: item.contentHash as string,
-      }),
-    );
-
-    // Server publishes a new video (v2 has 15 items — 14 old + 1 new)
     setServerContent("v2");
-
-    // Fetch with stale etag → 200 with new content.
-    // DB already has the 14 old items, so diff should detect only 1 new item.
-    const {
-      db: db2,
-      updateSetCalls: updates2,
-      insertValuesCalls: inserts2,
-    } = createMockDb(existingItems);
-
-    for await (const result of fetchAndInsertFeedData({ db: db2 as any }, [
-      makeFeed({ etag: ETAG_V1 }),
-    ])) {
-      expect(result.status).toBe("success");
-    }
-
-    // Should have inserted only the 1 new item
-    expect(db2.insert).toHaveBeenCalled();
-    expect(inserts2).toHaveLength(1);
-    expect((inserts2[0] as unknown[]).length).toBe(1);
-
-    // Verify it's the new "Cursor ditches VS Code" video
-    const newItem = (inserts2[0] as Array<Record<string, unknown>>)[0]!;
-    expect(newItem.url).toBe("https://www.youtube.com/watch?v=JSuS-zXMVwE");
-
-    // Should store updated etag
-    const secondUpdate = updates2.find(
-      (value) => "etag" in (value as object),
-    ) as Record<string, unknown>;
-    expect(secondUpdate.etag).toBe(ETAG_V2);
-    expect(secondUpdate.lastModifiedHeader).toBe(LAST_MODIFIED_V2);
-  });
-
-  it("caches again after fetching updated content", async () => {
-    // Fetch old content
-    setServerContent("v1");
-    const { db: db1 } = createMockDb();
-    // eslint-disable-next-line no-unused-vars
-    for await (const _result of fetchAndInsertFeedData({ db: db1 as any }, [
-      makeFeed(),
-    ])) {
-      // drain
-    }
-
-    // Server updates
-    setServerContent("v2");
-
-    // Fetch new content with stale etag
-    const { db: db2, updateSetCalls: updates2 } = createMockDb();
-    for await (const result of fetchAndInsertFeedData({ db: db2 as any }, [
-      makeFeed({ etag: ETAG_V1 }),
-    ])) {
-      expect(result.status).toBe("success");
-    }
-    const update = updates2.find(
-      (value) => "etag" in (value as object),
-    ) as Record<string, unknown>;
-    expect(update.etag).toBe(ETAG_V2);
-
-    // Now cache with new etag → 304
-    const { db: db3 } = createMockDb();
-    for await (const result of fetchAndInsertFeedData({ db: db3 as any }, [
-      makeFeed({ etag: ETAG_V2 }),
-    ])) {
-      expect(result.status).toBe("skipped");
-    }
-    expect(db3.insert).not.toHaveBeenCalled();
+    expect(await refresh()).toMatchObject([
+      {
+        status: "success",
+        feedItems: [{ url: "https://www.youtube.com/watch?v=JSuS-zXMVwE" }],
+      },
+    ]);
+    expect(await db.select().from(feedItems)).toHaveLength(15);
+    expect(await rss()).toMatchObject({
+      etag: ETAG_V2,
+      lastModifiedHeader: LAST_MODIFIED_V2,
+    });
+    const insert = vi.spyOn(db, "insert");
+    expect(await refresh()).toMatchObject([{ status: "skipped" }]);
+    expect(insert).not.toHaveBeenCalled();
   });
 });
 
@@ -435,32 +351,19 @@ async function withWebsiteFeed(
   ) => Promise<void>,
 ) {
   const feed = makeFeed({ platform: "website" });
-  const fixture = await createBookmarkTestDatabase();
+  const database = await feedDatabase(feed, email);
   try {
-    await fixture.database.insert(user).values({
-      id: feed.feed.userId,
-      name: "Reader",
-      email,
-      emailVerified: true,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    });
-    await fixture.database.insert(feedTable).values(feed.feed);
-    await fixture.database.insert(feedOrigins).values(feed.origin);
-    await fixture.database.insert(feedOriginRss).values(feed.origin.rss!);
     await run(async () => {
       const items: ApplicationFeedItem[] = [];
-      for await (const result of fetchAndInsertFeedData(
-        { db: fixture.database },
-        [feed],
-      )) {
+      for await (const result of fetchAndInsertFeedData({ db: database }, [
+        feed,
+      ])) {
         expect(result.status).toBe("success");
         if (result.status === "success") items.push(...result.feedItems);
       }
       return items;
-    }, fixture.database);
+    }, database);
   } finally {
-    fixture.cleanup();
     setServerContent("v1");
   }
 }

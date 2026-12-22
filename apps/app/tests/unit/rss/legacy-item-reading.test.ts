@@ -243,6 +243,104 @@ describe("a Feed served another reader's parsed feed", () => {
     };
   }
 
+  function serveWithValidators() {
+    vi.mocked(readFeedHttp).mockImplementation((url, options) => {
+      const headers = new Headers(options?.headers);
+      const unchanged =
+        headers.get("if-none-match") === '"v2"' ||
+        headers.get("if-modified-since") === PUBLISHED;
+      return Promise.resolve({
+        url,
+        status: unchanged ? 304 : 200,
+        ok: !unchanged,
+        statusText: unchanged ? "Not Modified" : "OK",
+        headers: new Headers({
+          etag: '"v2"',
+          "last-modified": PUBLISHED,
+          "cache-control": "max-age=900",
+        }),
+        text: unchanged ? "" : served,
+      });
+    });
+  }
+
+  it.each(["before", "during"] as const)(
+    "recovers a missed edit after an incomplete legacy ingest with validators stored %s the fetch",
+    async (when) => {
+      await storeLegacyItem(0);
+      const [rss] = await fixture.database.select().from(feedOriginRss);
+      const originId = rss!.originId;
+      const storePreviousState = () =>
+        fixture.database
+          .update(feedOriginRss)
+          .set({
+            etag: '"v1"',
+            lastModifiedHeader: "Mon, 14 Sep 2026 12:00:00 GMT",
+            itemsDigest: "previous",
+          })
+          .where(eq(feedOriginRss.originId, originId));
+      if (when === "before") await storePreviousState();
+
+      served = blog([1, 0]).replace("Post 0", "Post edited");
+      serveWithValidators();
+      await subscribe("other");
+      await fetchDue("other");
+      const [, entry] = vi.mocked(setCachedFeedResult).mock.calls.at(-1)!;
+      vi.mocked(getCachedFeedResult).mockResolvedValueOnce(entry);
+      vi.mocked(readFeedHttp).mockImplementationOnce(async () => {
+        if (when === "during") await storePreviousState();
+        throw new Error("socket hang up");
+      });
+
+      // Keep the new post and schedule while the older post waits for its document.
+      expect(await fetchDue()).toMatchObject([
+        {
+          status: "success",
+          fromCache: true,
+          feedItems: [{ title: "Post 1" }],
+        },
+      ]);
+      const readRss = () =>
+        fixture.database
+          .select()
+          .from(feedOriginRss)
+          .where(eq(feedOriginRss.originId, originId))
+          .get();
+      expect(await readRss()).toMatchObject({
+        etag: null,
+        lastModifiedHeader: null,
+        itemsDigest: null,
+      });
+      const origin = await fixture.database
+        .select()
+        .from(feedOrigins)
+        .where(eq(feedOrigins.id, originId))
+        .get();
+      expect(
+        origin!.nextFetchAt!.getTime() - origin!.lastFetchedAt!.getTime(),
+      ).toBe(900_000);
+
+      // Only the first uncached request needs the full document.
+      expect(await fetchDue()).toMatchObject([
+        { status: "success", feedItems: [{ title: "Post edited" }] },
+      ]);
+      expect(readFeedHttp).toHaveBeenCalledExactlyOnceWith(BLOG_URL, {
+        headers: {},
+      });
+      const recovered = await readRss();
+      expect(recovered).toMatchObject({
+        etag: '"v2"',
+        lastModifiedHeader: PUBLISHED,
+        itemsDigest: expect.stringMatching(/^[0-9a-f]{64}$/),
+      });
+      expect(await fetchDue()).toMatchObject([{ status: "skipped" }]);
+      expect(await readRss()).toEqual(recovered);
+      vi.mocked(readFeedHttp).mockRejectedValueOnce(new Error("offline"));
+      expect(await fetchDue()).toMatchObject([{ status: "error" }]);
+      expect(await readRss()).toEqual(recovered);
+    },
+  );
+
   it("leaves a legacy item alone until the document can be fetched again", async () => {
     await storeLegacyItem(0);
     served = blog([1, 0]);

@@ -264,12 +264,13 @@ describe.each([
     expect(itemStatements((await fetchDue()).evidence)).toEqual([]);
   });
 
-  it("clears the digest when another fetch stored one while this one ran", async () => {
+  it("clears the digest and validators after a conflicting fetch", async () => {
     await fetchDue();
     const due = await loadDue();
-    await session.database
-      .update(feedOriginRss)
-      .set({ itemsDigest: "stored-by-an-overlapping-fetch" });
+    await session.database.update(feedOriginRss).set({
+      itemsDigest: "stored-by-an-overlapping-fetch",
+      lastModifiedHeader: "Tue, 15 Sep 2026 12:00:00 GMT",
+    });
     served[url]!.text = served[url]!.text.replace(
       /<title>(Post 3|Tragic mistake[^<]*)<\/title>/,
       "<title>Retitled</title>",
@@ -277,10 +278,29 @@ describe.each([
     const { results } = await fetchLoaded(due);
     expect(results[0]).toHaveProperty("feedItems.length", 1);
     // Neither fetch can tell whose items stand, so the next one reads them.
-    expect(await storedDigest()).toBeNull();
+    expect(await session.database.select().from(feedOriginRss)).toMatchObject([
+      { etag: null, lastModifiedHeader: null, itemsDigest: null },
+    ]);
     const next = await fetchDue();
     expect(itemStatements(next.evidence).length).toBeGreaterThan(0);
     expect(await storedDigest()).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it("does not restore validators after an overlapping ingest cleared them", async () => {
+    await fetchDue();
+    const due = await loadDue();
+    await session.database.update(feedOriginRss).set({
+      etag: null,
+      lastModifiedHeader: null,
+      itemsDigest: null,
+    });
+    // The late fetch sees the same items but receives a new validator.
+    served[url]!.etag = '"second"';
+    const { evidence } = await fetchLoaded(due);
+    expect(itemStatements(evidence)).toEqual([]);
+    expect(await session.database.select().from(feedOriginRss)).toMatchObject([
+      { etag: null, lastModifiedHeader: null, itemsDigest: null },
+    ]);
   });
 
   it("keeps the digest of a feed that states no items, and reads none", async () => {
