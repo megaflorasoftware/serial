@@ -26,6 +26,7 @@ import {
   NAVIGATION_CACHE_INVALIDATED_MESSAGE,
   NAVIGATION_CACHE_NAME,
   normalizeNavigationResponse,
+  SERVER_ENDPOINT_NAVIGATION_PATTERN,
 } from "~/lib/pwa/navigation-cache";
 import { waitForResultingClient } from "~/lib/pwa/resulting-client";
 
@@ -255,15 +256,14 @@ registerRoute(
   ),
 );
 
-// Every other application document is served from the cache first. API
-// navigations (demo provisioning) are redirects, never documents to keep.
+// Every other application document is served from the cache first.
 registerRoute(
   new NavigationRoute(
     new ShellFirstNavigationStrategy({
       cacheName: NAVIGATION_CACHE_NAME,
       matchOptions: { ignoreVary: true },
     }),
-    { denylist: [AUTH_NAVIGATION_PATTERN, /^\/api\//] },
+    { denylist: [AUTH_NAVIGATION_PATTERN, SERVER_ENDPOINT_NAVIGATION_PATTERN] },
   ),
 );
 
