@@ -37,7 +37,6 @@ overrides:
   "brace-expansion@>=4.0.0 <5.0.12": "5.0.12"
   "ajv>fast-uri": "3.1.8"
   "devalue@>=5.0.0 <5.9.3": "5.9.3"
-  "feedsmith>fast-xml-parser": "5.10.1"
   "js-yaml@>=3.0.0 <3.15.1": "3.15.1"
   "js-yaml@>=4.0.0 <4.3.1": "4.3.1"
   "postcss>nanoid": "3.3.17"
@@ -48,3 +47,12 @@ overrides:
   "web-ext-run>tmp": "0.2.7"
   "wxt>@webext-core/isolated-element": "1.1.4"
   "workbox-build>rollup": "~2.79.2"
+  # The latest cheerio, cheerio-select and svgo still ask for older majors of
+  # parse5 and css-what. css-select@6 is what svgo 4.1 depends on.
+  "cheerio>parse5": "8.1.1"
+  "parse5-htmlparser2-tree-adapter@7>parse5": "8.1.1"
+  "parse5-parser-stream@7>parse5": "8.1.1"
+  "cheerio-select>css-what": "8.1.0"
+  "css-select@5>css-what": "8.1.0"
+  "css-select@6>css-what": "8.1.0"
+  "svgo@4>css-what": "8.1.0"
