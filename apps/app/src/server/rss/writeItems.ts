@@ -173,7 +173,9 @@ function planItemWrites(
     if (otherId) {
       const other = rows.get(otherId);
       if (row && other) combineUserState(row, other);
-      Object.assign(values, { ...sources.get(otherId), ...values });
+      const destinationRss = sources.get(otherId)?.rss;
+      if (destinationRss?.value.url === observation.url)
+        values.rss = destinationRss;
       // The absorbed item's locators, historical ones included, follow it.
       for (const [locator, target] of lookup)
         if (target === otherId) lookup.set(locator, id);
