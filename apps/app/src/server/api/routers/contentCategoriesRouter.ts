@@ -8,12 +8,12 @@ import {
   deduplicateByLastValue,
   MAX_BULK_MUTATION_ITEMS,
 } from "~/lib/schemas/bulk";
+import { tagNameSchema } from "~/lib/schemas/tag-name";
 import {
   organizationInvalidationSummary,
   publishReconciliationInvalidation,
 } from "~/server/reconciliation/invalidation";
 
-const categoryNameSchema = z.string().min(2);
 const feedCategorizationSchema = z.object({
   feedId: z.number(),
   selected: z.boolean(),
@@ -33,7 +33,7 @@ const feedCategorizationsSchema = z
 export const create = protectedProcedure
   .input(
     z.object({
-      name: categoryNameSchema,
+      name: tagNameSchema,
       feedCategorizations: feedCategorizationsSchema,
     }),
   )
@@ -103,7 +103,7 @@ export const update = protectedProcedure
   .input(
     z.object({
       id: z.number(),
-      name: categoryNameSchema,
+      name: tagNameSchema,
       feedCategorizations: feedCategorizationsSchema,
     }),
   )

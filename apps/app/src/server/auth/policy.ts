@@ -161,7 +161,7 @@ export interface CompletedAuth {
    * Deliberately a different axis from AuthAttempt.intent: before the
    * request runs we know what the caller wants (sign in vs sign up); after
    * it we only know which flow completed — "sign-up" for explicit sign-up
-   * requests, "callback" for OAuth-style callbacks that may be either a
+   * requests, "callback" for OAuth-style completions that may be either a
    * sign-in or an auto-created sign-up.
    */
   flow: "sign-up" | "callback";

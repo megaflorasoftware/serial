@@ -1,3 +1,4 @@
+import { APIError } from "better-auth/api";
 import type { GenericOAuthConfig } from "better-auth/plugins";
 import { env } from "~/env";
 
@@ -62,4 +63,20 @@ export function getGenericOAuthConfig(): GenericOAuthConfig {
     // Signing out of Serial should not end the user's session everywhere else.
     disableProviderLogout: true,
   };
+}
+
+/** Endpoints that accept an ID token in place of the redirect round trip. */
+const ID_TOKEN_PATHS = new Set(["/sign-in/social", "/link-social"]);
+
+/**
+ * Serial only trusts an ID token it fetched from the provider itself. One
+ * submitted by the caller skips the state and nonce that tie a sign-in to
+ * the browser that started it.
+ */
+export function assertNoSubmittedIdToken(path: string, body: unknown): void {
+  if (!ID_TOKEN_PATHS.has(path)) return;
+  if (typeof body !== "object" || body === null || !("idToken" in body)) return;
+  throw new APIError("BAD_REQUEST", {
+    message: "ID token sign in is not supported",
+  });
 }

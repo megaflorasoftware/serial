@@ -304,10 +304,11 @@ describe("instance policy", () => {
     expect(await userEmails()).toEqual(["existing@example.com"]);
   });
 
-  it("rolls back a user an ID token created while sign-ups are closed", async () => {
-    const token = signIdToken({ ...userInfo });
+  it("refuses ID tokens submitted by the caller", async () => {
+    await openPublicSignup();
+    const idToken = { token: signIdToken({ ...userInfo }) };
 
-    expect((await signIn({ idToken: { token } })).status).toBe(400);
+    expect((await signIn({ idToken })).status).toBe(400);
     expect(await signedInUserIds()).toEqual([]);
     expect(await userEmails()).toEqual(["existing@example.com"]);
   });

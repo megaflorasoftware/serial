@@ -31,7 +31,10 @@ import {
 } from "~/server/auth/constants";
 import { ATPROTO_ROUTES } from "~/server/auth/atproto/config";
 import { atprotoPlugin } from "~/server/auth/atproto/plugin";
-import { getGenericOAuthConfig } from "~/server/auth/generic-oauth";
+import {
+  assertNoSubmittedIdToken,
+  getGenericOAuthConfig,
+} from "~/server/auth/generic-oauth";
 import { SESSION_EXPIRES_IN_SECONDS } from "~/server/auth/session";
 import {
   classifyAuthRequest,
@@ -381,6 +384,8 @@ export const auth = betterAuth({
 
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
+      assertNoSubmittedIdToken(ctx.path, ctx.body);
+
       const attempt = classifyAuthRequest(ctx.path);
       if (!attempt) return;
 
