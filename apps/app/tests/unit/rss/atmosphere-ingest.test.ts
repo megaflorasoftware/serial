@@ -199,6 +199,57 @@ describe("composite Feed items", () => {
       });
     },
   );
+  it.each([true, false])(
+    "retains the RSS content for a new canonical URL, destination RSS first=%s",
+    async (rssFirst) => {
+      const post = document({ content: "" });
+      const original = (
+        await writeObservedItems(
+          fixture.database,
+          feed,
+          rssFirst ? [rss(), post] : [post, rss()],
+        )
+      ).items[0]!;
+      await fixture.database
+        .update(feedItems)
+        .set({ progress: 75 })
+        .where(eq(feedItems.id, original.id));
+
+      const url = "https://example.com/moved";
+      const moved = { ...post, url };
+      const destination = rss({
+        url,
+        content: "<p>Latest RSS body</p>",
+        author: "Latest author",
+        tags: [],
+      });
+      if (!rssFirst) {
+        await writeObservedItems(fixture.database, feed, [moved]);
+        expect(await fixture.database.select().from(feedItems)).toMatchObject([
+          { id: original.id, url, content: "<p>RSS body</p>" },
+        ]);
+      }
+      await writeObservedItems(fixture.database, feed, [destination]);
+      if (rssFirst) await writeObservedItems(fixture.database, feed, [moved]);
+
+      expect(await fixture.database.select().from(feedItems)).toMatchObject([
+        {
+          id: original.id,
+          url,
+          progress: 75,
+          title: post.title,
+          content: destination.content,
+          author: destination.author,
+          tags: post.tags,
+          bodySource: "rss",
+        },
+      ]);
+      for (const observation of [moved, destination])
+        expect(
+          await writeObservedItems(fixture.database, feed, [observation]),
+        ).toEqual({ items: [], removedItemIds: [] });
+    },
+  );
   it("merges a URL collision and stale aliases without losing user state", async () => {
     const original = (
       await writeObservedItems(fixture.database, feed, [document()])
