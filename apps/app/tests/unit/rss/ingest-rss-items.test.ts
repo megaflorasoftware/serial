@@ -275,7 +275,7 @@ it("ignores a pre-upgrade normalized URL that strips a stored route", async () =
   });
   const [old] = await storedItems();
   await ingest([base]);
-  await ingest([route, base], async () => new Map());
+  await ingest([route, base], () => Promise.resolve(new Map()));
   expect(await storedItems()).toMatchObject([
     { url: base.url, isWatchLater: false },
     { id: old!.id, url: route.url, isWatchLater: true },
