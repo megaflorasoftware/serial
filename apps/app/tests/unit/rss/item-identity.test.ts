@@ -68,22 +68,25 @@ it.each([true, false])(
   },
 );
 
+function documentAt(path: string, key: string): ItemObservation {
+  return {
+    ...observation(path),
+    kind: "atproto",
+    key: `at://did:plc:alice/site.standard.document/${key}`,
+    title: key,
+  };
+}
+
+function write(...items: ItemObservation[]) {
+  return writeObservedItems(fixture.database, feed, items);
+}
+
 it.each(["new", "existing", "same batch"])(
   "keeps a moved document when another claims its old URL (%s)",
   async (scenario) => {
-    const first = {
-      ...observation("a"),
-      kind: "atproto" as const,
-      key: "at://did:plc:alice/site.standard.document/first",
-    };
-    const moved = { ...first, url: observation("b").url };
-    const second = {
-      ...first,
-      key: "at://did:plc:alice/site.standard.document/second",
-      title: "Second",
-    };
-    const write = (...items: ItemObservation[]) =>
-      writeObservedItems(fixture.database, feed, items);
+    const first = documentAt("a", "first");
+    const moved = documentAt("b", "first");
+    const second = documentAt("a", "second");
     const original = (await write(first)).items[0]!;
     const saved = {
       isWatchLater: true,
@@ -98,7 +101,7 @@ it.each(["new", "existing", "same batch"])(
       .where(eq(feedItems.id, original.id));
     const previous =
       scenario === "existing"
-        ? (await write({ ...second, url: observation("c").url })).items[0]
+        ? (await write(documentAt("c", "second"))).items[0]
         : undefined;
     let result;
     if (scenario === "same batch") {
@@ -138,6 +141,24 @@ it.each(["new", "existing", "same batch"])(
       isWatchedUpdatedAt: null,
       progress: 0,
     });
+  },
+);
+
+it.each([true, false])(
+  "only falls back to a document's RSS URL while it still owns it, reused=%s",
+  async (reused) => {
+    const rss = observation("a");
+    const first = documentAt("a", "first");
+    const original = (await write(first, rss)).items[0]!;
+    await write(documentAt("b", "first"));
+    if (reused) await write(documentAt("a", "second"));
+
+    const pathless = { ...first, url: first.key };
+    expect(await write(pathless)).toMatchObject({
+      items: [{ id: original.id, url: reused ? first.key : rss.url }],
+      removedItemIds: [],
+    });
+    expect(await write(pathless)).toEqual({ items: [], removedItemIds: [] });
   },
 );
 

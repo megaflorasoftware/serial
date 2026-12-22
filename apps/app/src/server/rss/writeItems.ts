@@ -246,7 +246,11 @@ function planItemWrites(
     };
     sources.set(id, values);
     touched.add(id);
-    const composed = composeItem(values.rss?.value, values.atproto?.value);
+    const rss = values.rss?.value;
+    // A retained RSS observation can outlive this item's claim on its URL.
+    const composed = composeItem(rss, values.atproto?.value, {
+      ownsRssUrl: rss !== undefined && lookup.get(rss.url) === id,
+    });
     const value = {
       ...row,
       ...composed,
