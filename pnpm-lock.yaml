@@ -24,10 +24,10 @@ overrides:
   web-ext-run>tmp: 0.2.7
   wxt>@webext-core/isolated-element: 1.1.4
   workbox-build>rollup: ~2.79.2
-  cheerio>parse5: 8.1.1
+  cheerio@1>parse5: 8.1.1
   parse5-htmlparser2-tree-adapter@7>parse5: 8.1.1
   parse5-parser-stream@7>parse5: 8.1.1
-  cheerio-select>css-what: 8.1.0
+  cheerio-select@2>css-what: 8.1.0
   css-select@5>css-what: 8.1.0
   css-select@6>css-what: 8.1.0
   svgo@4>css-what: 8.1.0

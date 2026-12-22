@@ -35,12 +35,22 @@ const SELF_HOSTED_PLATFORM_HANDLERS = new Set([
   pleromaHandler,
 ]);
 
-// Searching a page for the markup of every platform feedscout knows takes far
-// longer than parsing it, so the rest are recognized by URL alone.
-const PLATFORM_HANDLERS = defaultPlatformOptions.handlers.map((handler) =>
-  SELF_HOSTED_PLATFORM_HANDLERS.has(handler)
-    ? handler
-    : { ...handler, match: (url: string) => handler.match(url) },
+// These platforms identify themselves near the start of a page. Searching all
+// of a long one takes far longer than reading it.
+const PLATFORM_MARKUP_LENGTH = 128 * 1_024;
+
+// Every other platform is recognized by URL alone.
+const PLATFORM_HANDLERS = defaultPlatformOptions.handlers.map(
+  (handler): typeof handler => ({
+    ...handler,
+    match: (url, context) =>
+      SELF_HOSTED_PLATFORM_HANDLERS.has(handler)
+        ? handler.match(url, {
+            ...context,
+            content: context?.content?.slice(0, PLATFORM_MARKUP_LENGTH),
+          })
+        : handler.match(url),
+  }),
 );
 
 async function discoverYouTubeFeeds(url: string) {
@@ -108,13 +118,6 @@ async function discoverPageFeeds(url: string) {
           url: response.url,
           status: response.status,
         };
-      },
-      onError: (error, { phase }) => {
-        captureException(error, {
-          context: "feed-discovery-feedscout",
-          phase,
-          url,
-        });
       },
     },
   );

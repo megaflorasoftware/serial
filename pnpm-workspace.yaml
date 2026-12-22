@@ -49,10 +49,10 @@ overrides:
   "workbox-build>rollup": "~2.79.2"
   # The latest cheerio, cheerio-select and svgo still ask for older majors of
   # parse5 and css-what. css-select@6 is what svgo 4.1 depends on.
-  "cheerio>parse5": "8.1.1"
+  "cheerio@1>parse5": "8.1.1"
   "parse5-htmlparser2-tree-adapter@7>parse5": "8.1.1"
   "parse5-parser-stream@7>parse5": "8.1.1"
-  "cheerio-select>css-what": "8.1.0"
+  "cheerio-select@2>css-what": "8.1.0"
   "css-select@5>css-what": "8.1.0"
   "css-select@6>css-what": "8.1.0"
   "svgo@4>css-what": "8.1.0"
