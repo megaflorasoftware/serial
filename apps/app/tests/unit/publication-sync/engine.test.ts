@@ -1318,6 +1318,7 @@ describe("failures that end or wait", () => {
     // Nothing was written: the revision stands and the removal waits.
     expect(await stored()).toMatchObject({ subscriptionRepoRev: "1" });
     expect((await stored()).subscriptionRetryAt).toBeInstanceOf(Date);
+    vi.mocked(store.list).mockClear();
     expect(await run()).toMatchObject({ status: "completed", removed: 0 });
     await makeRetriesDue();
     // The first removal lands and the second fails: the repository changed.
@@ -1329,6 +1330,7 @@ describe("failures that end or wait", () => {
       .mockRejectedValueOnce(new Error("PDS write failed"));
     expect(await run()).toMatchObject({ failed: 1, removed: 0 });
     expect(records).toHaveLength(1);
+    expect(store.list).not.toHaveBeenCalled();
     expect(await stored()).toMatchObject({
       subscriptionRepoRev: null,
       subscriptionWriteFailures: 2,
