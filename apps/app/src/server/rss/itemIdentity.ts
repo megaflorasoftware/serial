@@ -392,6 +392,34 @@ export function itemLocators(identity: {
   ]);
 }
 
+/** A historical URL alone cannot merge two distinct documents. */
+export function matchObservation(
+  observation: ObservationLocator,
+  lookup: ReadonlyMap<string, string>,
+  rows: ReadonlyMap<
+    string,
+    Pick<IdentityItem, "url" | "normalizedUrl" | "atprotoUri">
+  >,
+) {
+  const byUrl = lookup.get(observation.url);
+  // RSS GUIDs can be reused across distinct URLs.
+  if (observation.kind === "rss") return { id: byUrl };
+
+  const byKey = lookup.get(`atproto:${observation.key}`);
+  if (!byUrl || byKey === byUrl) return { id: byKey };
+
+  // A recovered RSS route can still be stored at its stripped URL. Only a
+  // different document's historical URL must be ignored after a move.
+  const owner = rows.get(byUrl);
+  if (
+    owner?.atprotoUri &&
+    owner.url !== observation.url &&
+    owner.normalizedUrl !== observation.url
+  )
+    return { id: byKey };
+  return byKey ? { id: byKey, otherId: byUrl } : { id: byUrl };
+}
+
 function byText(a: string, b: string) {
   return a < b ? -1 : a > b ? 1 : 0;
 }

@@ -88,6 +88,7 @@ export function rssItemDigest(item: RSSContent) {
 export function composeItem(
   rss: ItemObservation | undefined,
   document: ItemObservation | undefined,
+  { ownsRssUrl = true } = {},
 ) {
   const primary = document ?? rss!;
   const body =
@@ -96,9 +97,10 @@ export function composeItem(
       : rss?.content
         ? rss
         : undefined;
-  const url = document?.url.startsWith("at://")
-    ? (rss?.url ?? document.url)
-    : primary.url;
+  const url =
+    document?.url.startsWith("at://") && rss && ownsRssUrl
+      ? rss.url
+      : primary.url;
   return {
     contentId: primary.key,
     url,

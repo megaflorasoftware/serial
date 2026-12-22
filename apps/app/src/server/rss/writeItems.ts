@@ -14,6 +14,7 @@ import { computeItemHash } from "./hash";
 import {
   itemLocators,
   loadMatchedItems,
+  matchObservation,
   readItemIdentity,
   sameIdentity,
 } from "./itemIdentity";
@@ -151,7 +152,6 @@ function locateIncomingItems(
   const recovered = new Map<string, string>();
   const releasedUrls: string[] = [];
   for (const { observation, digest } of incoming) {
-    if (observation.kind !== "rss") continue;
     const { url } = observation;
     const base = articleRouteBase(url);
     if (!base) continue;
@@ -161,9 +161,13 @@ function locateIncomingItems(
     if (row?.url !== base || row.atprotoUri) continue;
     const owner = lookup.get(url);
     if (owner && owner !== id) continue;
+    // Either origin can confirm an existing route alias. Only RSS can
+    // establish a missing one from the stored RSS digest.
     if (
       !owner &&
-      (recovered.has(id) || sources.get(id)?.rss?.digest !== digest)
+      (observation.kind !== "rss" ||
+        recovered.has(id) ||
+        sources.get(id)?.rss?.digest !== digest)
     )
       continue;
     recovered.set(id, url);
@@ -211,23 +215,13 @@ function planItemWrites(
   const removedItemIds: string[] = [];
   for (const [position, entry] of incoming.entries()) {
     const { observation } = entry;
-    // RSS GUIDs may be reused across distinct URLs. Only documents
-    // have a stable identity that can establish a URL change.
-    const byKey =
-      observation.kind === "atproto"
-        ? lookup.get(`atproto:${observation.key}`)
-        : undefined;
-    const byUrl = lookup.get(observation.url);
-    // The stable document identity survives a collision with an RSS-only row.
-    const id = byKey ?? byUrl ?? createId();
+    const { id = createId(), otherId } = matchObservation(
+      observation,
+      lookup,
+      rows,
+    );
     const row = rows.get(id);
     const values = sources.get(id) ?? {};
-    const otherId =
-      byKey && byUrl && byKey !== byUrl
-        ? id === byKey
-          ? byUrl
-          : byKey
-        : undefined;
     if (otherId) {
       const other = rows.get(otherId);
       if (row && other) combineUserState(row, other);
@@ -255,7 +249,11 @@ function planItemWrites(
     };
     sources.set(id, values);
     touched.add(id);
-    const composed = composeItem(values.rss?.value, values.atproto?.value);
+    const rss = values.rss?.value;
+    // A retained RSS observation can outlive this item's claim on its URL.
+    const composed = composeItem(rss, values.atproto?.value, {
+      ownsRssUrl: rss !== undefined && lookup.get(rss.url) === id,
+    });
     const value = {
       ...row,
       ...composed,
