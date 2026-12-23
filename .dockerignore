@@ -27,7 +27,6 @@
 **/.output
 **/.turbo
 **/coverage
-**/dist-sw
 **/playwright-report
 **/test-results
 **/*.db

@@ -56,7 +56,6 @@ export default tseslint.config(
       "node_modules/",
       ".output/",
       "dist/",
-      "dist-sw/",
       "public/sw.js",
       "public/workbox-*.js",
       "playwright-report/",
