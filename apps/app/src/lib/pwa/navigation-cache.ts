@@ -17,8 +17,9 @@ export const AUTH_NAVIGATION_PATTERN = /^\/auth(?:[/?]|$)/;
 
 /**
  * API routes and server functions answer navigations with data or a
- * redirect, never with an application document, so they always go to the
- * network. Tested against the same input as the authentication pattern.
+ * redirect, never with an application document, so they stay out of the
+ * navigation cache. Tested against the same input as the authentication
+ * pattern.
  */
 export const SERVER_ENDPOINT_NAVIGATION_PATTERN = /^\/(?:api|_serverFn)\//;
 

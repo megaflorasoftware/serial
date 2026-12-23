@@ -46,9 +46,8 @@ export function ReaderChunkPreloader() {
         setReaderChunkPreloadStatus("loaded");
       },
       () => {
-        // The router keeps the failed import on the route and skips further
-        // chunk loads for it, so a retry cannot fetch again; a later
-        // navigation reloads the page once, which resets everything.
+        // The attempt is spent either way; opening the reader falls back to
+        // the router's own chunk loading.
         setReaderChunkPreloadStatus("loaded");
       },
     );
