@@ -95,14 +95,14 @@ function withLinkedFeedsFirst(
   // Without Feeds of its own, a platform leaves the page to other handlers.
   if (platformUris.size === 0) return platformFeeds;
 
-  const declared = declaredUris(page);
+  const declared = new Set(declaredUris(page));
   const linked = linkedUris(page);
   const platformUriOf = (uri: string) => platformUris.get(withoutScheme(uri));
   const first = [
-    ...declared.map((uri) => platformUriOf(uri) ?? uri),
+    ...[...declared].map((uri) => platformUriOf(uri) ?? uri),
     ...linked.flatMap((uri) => platformUriOf(uri) ?? []),
     ...linked
-      .filter((uri) => !platformUriOf(uri) && !declared.includes(uri))
+      .filter((uri) => !platformUriOf(uri) && !declared.has(uri))
       .slice(0, MAX_ANCHORS_FIRST),
   ];
   return [...first.map((uri) => ({ uri })), ...platformFeeds];
