@@ -32,7 +32,8 @@ RUN turbo prune @serial/app --docker
 
 ################################################################################
 # Install the pruned workspace and build the application. This also runs on the
-# native build platform because the output is platform-agnostic JavaScript.
+# native build platform because the output is JavaScript plus the libsql bindings,
+# which apps/app/package.json lists for both target platforms.
 ################################################################################
 FROM base AS build-base
 
