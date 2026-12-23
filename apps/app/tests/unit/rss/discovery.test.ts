@@ -190,8 +190,8 @@ describe("Feed discovery", () => {
     servePages({
       [`${blog}/`]: {
         body: `<html><head>
-          <link rel="alternate" type="application/atom+xml" href="${blog}/feeds/posts/default">
-          <link rel="alternate" type="application/rss+xml" href="${blog}/feeds/posts/default?alt=rss">
+          <link rel="alternate" type="application/atom+xml" href="http://example.blogspot.com/feeds/posts/default">
+          <link rel="alternate" type="application/rss+xml" href="http://example.blogspot.com/feeds/posts/default?alt=rss">
         </head><body>
           <a href="#">RSS</a>
           <a href="mailto:author@example.com">Feedback</a>
@@ -208,6 +208,29 @@ describe("Feed discovery", () => {
     expect(feeds.map(({ url }) => url).sort()).toEqual(
       [feedBurner, ...platformFeeds].sort(),
     );
+    expect(requestedUrls()).toHaveLength(9);
+  });
+
+  it("tries every Feed a page declares, however many links mention feeds", async () => {
+    const declared = ["posts", "links", "photos"].map(
+      (name) => `https://feeds.feedburner.com/example-${name}`,
+    );
+    const links = declared.map(
+      (url) =>
+        `<link rel="alternate" type="application/rss+xml" href="${url}">`,
+    );
+    servePages({
+      "https://example.blogspot.com/": {
+        body: `<html><head>${links.join("")}</head><body>
+          <a href="/feedback">Feedback</a><a href="/atomic">Atomic</a>
+        </body></html>`,
+      },
+      ...Object.fromEntries(declared.map((url) => [url, { body: RSS }])),
+    });
+
+    const feeds = await discover("https://example.blogspot.com/");
+
+    expect(feeds.map(({ url }) => url)).toEqual(declared);
     expect(requestedUrls()).toHaveLength(9);
   });
 
