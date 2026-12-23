@@ -176,6 +176,105 @@ describe("Feed discovery", () => {
     );
   });
 
+  it("offers a Feed the page links to alongside its platform's Feeds", async () => {
+    const blog = "https://example.blogspot.com";
+    const feedBurner = "https://feeds.feedburner.com/example";
+    const platformFeeds = [
+      `${blog}/feeds/posts/default`,
+      `${blog}/feeds/posts/default?alt=rss`,
+      `${blog}/feeds/posts/summary`,
+      `${blog}/feeds/posts/summary?alt=rss`,
+      `${blog}/feeds/comments/default`,
+      `${blog}/feeds/comments/default?alt=rss`,
+    ];
+    servePages({
+      [`${blog}/`]: {
+        body: `<html><head>
+          <link rel="alternate" type="application/atom+xml" href="${blog}/feeds/posts/default">
+          <link rel="alternate" type="application/rss+xml" href="${blog}/feeds/posts/default?alt=rss">
+        </head><body>
+          <a href="#">RSS</a>
+          <a href="mailto:author@example.com">Feedback</a>
+          <a href="${blog}/atom.xml">Atom</a>
+          <a href="${feedBurner}" title="Subscribe to my feed">Subscribe</a>
+        </body></html>`,
+      },
+      [feedBurner]: { body: RSS },
+      ...Object.fromEntries(platformFeeds.map((url) => [url, { body: ATOM }])),
+    });
+
+    const feeds = await discover(`${blog}/`);
+
+    expect(feeds.map(({ url }) => url).sort()).toEqual(
+      [feedBurner, ...platformFeeds].sort(),
+    );
+    expect(requestedUrls()).toHaveLength(9);
+  });
+
+  it("tries the platform Feeds a page links to before its other ones", async () => {
+    const profile = "https://www.douban.com/people/example/";
+    const linked = "https://www.douban.com/feed/review/best";
+    servePages({
+      [profile]: {
+        body: `<link rel="alternate" type="application/rss+xml" href="${linked}">`,
+      },
+      [linked]: { body: RSS },
+    });
+
+    await expect(discover(profile)).resolves.toMatchObject([{ url: linked }]);
+    expect(requestedUrls()).toHaveLength(9);
+  });
+
+  it("keeps a platform's Feeds when the page has many links that mention feeds", async () => {
+    const repository = "https://github.com/example/feed-tools";
+    const platformFeeds = ["releases", "commits", "tags"].map(
+      (name) => `${repository}/${name}.atom`,
+    );
+    const links = Array.from(
+      { length: 12 },
+      (_, index) =>
+        `<a href="https://tools.example.com/${index}">RSS tool ${index}</a>`,
+    );
+    servePages({
+      [repository]: { body: `<html><body>${links.join("")}</body></html>` },
+      ...Object.fromEntries(platformFeeds.map((url) => [url, { body: ATOM }])),
+    });
+
+    const feeds = await discover(repository);
+
+    expect(feeds.map(({ url }) => url)).toEqual(platformFeeds);
+    expect(requestedUrls()).toHaveLength(9);
+  });
+
+  it("does not search a page for platforms that are recognized by URL", async () => {
+    servePages({
+      "https://example.com/": {
+        body: '<html><head><meta name="generator" content="Discuz! X3.4"></head></html>',
+      },
+    });
+
+    await discover("https://example.com/");
+
+    expect(requestedUrls().filter((url) => url.includes("forum.php"))).toEqual(
+      [],
+    );
+  });
+
+  it("searches only the start of a page for self-hosted platforms", async () => {
+    const generator = '<meta name="generator" content="Discourse 3.4.0">';
+    servePages({
+      "https://forum.example.com/": {
+        body: `<html><head><!--${"x".repeat(128 * 1_024)}-->${generator}</head></html>`,
+      },
+    });
+
+    await discover("https://forum.example.com/");
+
+    expect(requestedUrls()).not.toContain(
+      "https://forum.example.com/latest.rss",
+    );
+  });
+
   it("keeps the Feeds it finds when another request fails", async () => {
     readFeedHttp.mockImplementation((url: string) => {
       if (url === "https://example.com/") {
