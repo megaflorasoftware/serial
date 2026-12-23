@@ -15,6 +15,14 @@ export const NAVIGATION_CACHE_INVALIDATED_MESSAGE =
  */
 export const AUTH_NAVIGATION_PATTERN = /^\/auth(?:[/?]|$)/;
 
+/**
+ * API routes and server functions answer navigations with data or a
+ * redirect, never with an application document, so they stay out of the
+ * navigation cache. Tested against the same input as the authentication
+ * pattern.
+ */
+export const SERVER_ENDPOINT_NAVIGATION_PATTERN = /^\/(?:api|_serverFn)\//;
+
 export function normalizeNavigationResponse(response: Response) {
   if (!response.redirected) return response;
   return new Response(response.body, {
