@@ -1,5 +1,5 @@
 import { readdir, readFile } from "node:fs/promises";
-import matter from "gray-matter";
+import { parseFrontmatter } from "@astrojs/markdown-remark";
 import { z } from "zod";
 import { buildReleaseDocumentSource } from "../../src/lib/standard-site";
 
@@ -23,8 +23,8 @@ export async function loadReleaseDocuments(directory = RELEASES_DIR) {
     if (!fileName.endsWith(".md")) continue;
 
     const raw = await readFile(new URL(fileName, directory), "utf8");
-    const { data, content } = matter(raw);
-    const parsed = frontmatterSchema.parse(data);
+    const { frontmatter, content } = parseFrontmatter(raw);
+    const parsed = frontmatterSchema.parse(frontmatter);
 
     if (!parsed.public) continue;
 
