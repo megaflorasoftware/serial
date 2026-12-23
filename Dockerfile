@@ -5,8 +5,9 @@ ARG PNPM_VERSION=11.8.0
 ARG TURBO_VERSION=2.10.5
 
 ################################################################################
-# Use node image for base image for all stages.
-FROM node:${NODE_VERSION}-alpine AS base
+# Base for the build stages. --platform has to be set here, where FROM names an
+# image: Docker ignores it when FROM names another stage.
+FROM --platform=$BUILDPLATFORM node:${NODE_VERSION}-alpine AS base
 
 ARG PNPM_VERSION
 ARG TURBO_VERSION
@@ -24,7 +25,7 @@ RUN --mount=type=cache,target=/root/.npm \
 # Prune the workspace to the app and its dependencies. This runs on the native
 # build platform so workspace graph preparation avoids QEMU emulation.
 ################################################################################
-FROM --platform=$BUILDPLATFORM base AS prepare
+FROM base AS prepare
 
 COPY . .
 RUN turbo prune @serial/app --docker
@@ -33,7 +34,7 @@ RUN turbo prune @serial/app --docker
 # Install the pruned workspace and build the application. This also runs on the
 # native build platform because the output is platform-agnostic JavaScript.
 ################################################################################
-FROM --platform=$BUILDPLATFORM base AS build-base
+FROM base AS build-base
 
 # Download all dependencies (including devDependencies) needed for building.
 COPY --from=prepare /usr/src/app/out/json/ ./
@@ -60,9 +61,18 @@ RUN pnpm --filter @serial/app run build:artifact
 
 ################################################################################
 # Create a new stage to run the application with minimal runtime dependencies
-# where the necessary files are copied from the build stage.
+# where the necessary files are copied from the build stage. This runs on the
+# target platform because it installs native dependencies.
 ################################################################################
-FROM base AS final-base
+FROM node:${NODE_VERSION}-alpine AS final-base
+
+ARG PNPM_VERSION
+
+WORKDIR /usr/src/app
+
+RUN --mount=type=cache,target=/root/.npm \
+    npm install -g pnpm@${PNPM_VERSION} && \
+    pnpm --version
 
 # Copy only the app's pruned workspace manifests and lockfile.
 COPY --from=prepare /usr/src/app/out/json/ ./
