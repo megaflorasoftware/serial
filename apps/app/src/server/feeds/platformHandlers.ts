@@ -45,6 +45,9 @@ const PAGE_START_LENGTH = 128 * 1_024;
 // a repository about RSS. More of these would crowd out the platform's Feeds.
 const MAX_ANCHORS_FIRST = 2;
 
+// Leaves half of discovery's lookups for the platform's Feeds.
+const MAX_OTHER_LINKS_FIRST = 4;
+
 const DECLARED_LINK_OPTIONS = {
   ...defaultHtmlOptions,
   anchorUris: [],
@@ -87,25 +90,35 @@ function withLinkedFeedsFirst(
   platformFeeds: PlatformFeeds,
   page: Page,
 ): PlatformFeeds {
-  const platformUris = new Map(
-    platformFeeds
-      .flatMap((feed) => (feed && "uri" in feed ? feed.uri : []))
-      .map((uri) => [withoutScheme(uri), uri]),
+  // A platform can list several addresses for a Feed, which stay together.
+  const platformFeedsByUri = new Map(
+    platformFeeds.flatMap((feed) =>
+      feed && "uri" in feed
+        ? [feed.uri].flat().map((uri) => [withoutScheme(uri), feed] as const)
+        : [],
+    ),
   );
   // Without Feeds of its own, a platform leaves the page to other handlers.
-  if (platformUris.size === 0) return platformFeeds;
+  if (platformFeedsByUri.size === 0) return platformFeeds;
 
+  const platformFeedOf = (uri: string) =>
+    platformFeedsByUri.get(withoutScheme(uri));
+  const isOther = (uri: string) => !platformFeedOf(uri);
   const declared = new Set(declaredUris(page));
   const linked = linkedUris(page);
-  const platformUriOf = (uri: string) => platformUris.get(withoutScheme(uri));
-  const first = [
-    ...[...declared].map((uri) => platformUriOf(uri) ?? uri),
-    ...linked.flatMap((uri) => platformUriOf(uri) ?? []),
-    ...linked
-      .filter((uri) => !platformUriOf(uri) && !declared.has(uri))
-      .slice(0, MAX_ANCHORS_FIRST),
+  const otherAnchors = linked.filter(
+    (uri) => isOther(uri) && !declared.has(uri),
+  );
+  const others = [
+    ...[...declared].filter(isOther),
+    ...otherAnchors.slice(0, MAX_ANCHORS_FIRST),
+  ].slice(0, MAX_OTHER_LINKS_FIRST);
+
+  return [
+    ...[...declared, ...linked].flatMap((uri) => platformFeedOf(uri) ?? []),
+    ...others.map((uri) => ({ uri })),
+    ...platformFeeds,
   ];
-  return [...first.map((uri) => ({ uri })), ...platformFeeds];
 }
 
 function matchesPlatform(

@@ -234,6 +234,38 @@ describe("Feed discovery", () => {
     expect(requestedUrls()).toHaveLength(9);
   });
 
+  it("keeps a platform's Feeds when the page declares many others", async () => {
+    const posts = "https://example.blogspot.com/feeds/posts/default";
+    const links = Array.from(
+      { length: 9 },
+      (_, index) =>
+        `<link rel="alternate" type="application/json" href="/api/${index}">`,
+    );
+    servePages({
+      "https://example.blogspot.com/": { body: links.join("") },
+      [posts]: { body: ATOM },
+    });
+
+    await expect(
+      discover("https://example.blogspot.com/"),
+    ).resolves.toMatchObject([{ url: posts }]);
+    expect(requestedUrls()).toHaveLength(9);
+  });
+
+  it("tries a platform Feed's other addresses when the linked one fails", async () => {
+    const working = "https://example.wordpress.com/feed/";
+    servePages({
+      "https://example.wordpress.com/": {
+        body: '<a href="https://example.wordpress.com/?feed=rss2">RSS</a>',
+      },
+      [working]: { body: RSS },
+    });
+
+    await expect(
+      discover("https://example.wordpress.com/"),
+    ).resolves.toMatchObject([{ url: working }]);
+  });
+
   it("tries the platform Feeds a page links to before its other ones", async () => {
     const profile = "https://www.douban.com/people/example/";
     const linked = "https://www.douban.com/feed/review/best";
