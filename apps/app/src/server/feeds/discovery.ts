@@ -1,17 +1,6 @@
 import { discoverFeeds as discoverFeedsFromUrl } from "feedscout";
-import { defaultPlatformOptions } from "feedscout/feeds";
-import {
-  bookwyrmHandler,
-  discourseHandler,
-  friendicaHandler,
-  gitlabHandler,
-  lemmyHandler,
-  mastodonHandler,
-  misskeyHandler,
-  pixelfedHandler,
-  pleromaHandler,
-} from "feedscout/platform";
 
+import { PLATFORM_HANDLERS } from "./platformHandlers";
 import { captureLimiter } from "~/server/bookmarks/limits";
 import { captureException } from "~/server/logger";
 import { readFeedHttp } from "~/server/rss/feedHttp";
@@ -21,37 +10,6 @@ export type DiscoveredFeed = {
   title?: string;
   format?: string;
 };
-
-// Self-hosted platforms run on any domain, so only their pages identify them.
-const SELF_HOSTED_PLATFORM_HANDLERS = new Set([
-  bookwyrmHandler,
-  discourseHandler,
-  friendicaHandler,
-  gitlabHandler,
-  lemmyHandler,
-  mastodonHandler,
-  misskeyHandler,
-  pixelfedHandler,
-  pleromaHandler,
-]);
-
-// These platforms identify themselves near the start of a page. Searching all
-// of a long one takes far longer than reading it.
-const PLATFORM_MARKUP_LENGTH = 128 * 1_024;
-
-// Every other platform is recognized by URL alone.
-const PLATFORM_HANDLERS = defaultPlatformOptions.handlers.map(
-  (handler): typeof handler => ({
-    ...handler,
-    match: (url, context) =>
-      SELF_HOSTED_PLATFORM_HANDLERS.has(handler)
-        ? handler.match(url, {
-            ...context,
-            content: context?.content?.slice(0, PLATFORM_MARKUP_LENGTH),
-          })
-        : handler.match(url),
-  }),
-);
 
 async function discoverYouTubeFeeds(url: string) {
   if (!url.includes("youtube.com/@") && !url.includes("youtube.com/channel/")) {
