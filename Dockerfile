@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
-ARG NODE_VERSION=24.7.0
-ARG PNPM_VERSION=10.34.5
+ARG NODE_VERSION=24.24.0
+ARG PNPM_VERSION=11.8.0
 ARG TURBO_VERSION=2.10.5
 
 ################################################################################
