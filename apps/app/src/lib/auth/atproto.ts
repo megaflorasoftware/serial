@@ -48,5 +48,18 @@ export type AtprotoLinkResult = "success" | "conflict" | "exists" | "error";
  */
 export const ATPROTO_CONSENT_RESULT_PARAM = "atproto_consent";
 
+/**
+ * Query param a consent round trip for a change of storage location returns
+ * on. Kept apart from a sync settings consent because onboarding advances on
+ * that one, and a storage change is not a settings save.
+ */
+export const ATPROTO_STORAGE_RESULT_PARAM = "atproto_storage";
+
 export type AtprotoConsentResult =
-  "success" | "denied" | "changed" | "state" | "error";
+  | "success"
+  | "denied"
+  | "changed"
+  | "state"
+  | "error"
+  /** The PDS returned a grant without the private space: it has no spaces. */
+  | "unsupported";

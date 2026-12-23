@@ -8,6 +8,10 @@ import {
 import { parseEncryptionKey } from "./crypto";
 import { getAtprotoClientMode } from "./mode";
 import type { OAuthClientMetadataInput } from "@atproto/oauth-client-node";
+import type {
+  AtprotoStorageGrant,
+  AtprotoStorageLocation,
+} from "~/lib/auth/atproto-storage";
 import { ATPROTO_PLACEHOLDER_EMAIL_DOMAIN } from "~/lib/auth/atproto";
 import { env } from "~/env";
 
@@ -48,6 +52,28 @@ export const ATPROTO_SOCIAL_SCOPE = "include:site.standard.authSocial";
 export const ATPROTO_FULL_SCOPE = `${ATPROTO_SCOPE} ${ATPROTO_SOCIAL_SCOPE}`;
 
 /**
+ * The space type of the one private space Serial keeps per account, and the
+ * key that makes it the only one. Serial owns the type because no community
+ * type exists for a reader's private data. The name may still change, so
+ * nothing else spells it out.
+ */
+export const ATPROTO_SPACE_TYPE = "computer.serial.library";
+export const ATPROTO_SPACE_KEY = "self";
+
+/**
+ * Create the private space, and read and write Publication subscriptions in
+ * it. The collection is named so the grant works whether or not the
+ * authorization server can resolve the space type's declaration.
+ */
+export const ATPROTO_SPACE_SCOPE = `space:${ATPROTO_SPACE_TYPE}?collection=${STANDARD_SITE_COLLECTIONS.subscription}&manage=create`;
+
+/**
+ * Everything this client may ever request: the bound its metadata declares.
+ * Individual flows request subsets.
+ */
+export const ATPROTO_CLIENT_SCOPE = `${ATPROTO_FULL_SCOPE} ${ATPROTO_SPACE_SCOPE}`;
+
+/**
  * Scopes this instance is allowed to request. upgrade() validates against
  * this so a future caller cannot request an arbitrary grant; broaden it
  * deliberately (per space-delimited token) as capabilities are wired.
@@ -55,6 +81,7 @@ export const ATPROTO_FULL_SCOPE = `${ATPROTO_SCOPE} ${ATPROTO_SOCIAL_SCOPE}`;
 export const ATPROTO_ALLOWED_SCOPES = new Set([
   ATPROTO_SCOPE,
   ATPROTO_SOCIAL_SCOPE,
+  ATPROTO_SPACE_SCOPE,
 ]);
 
 function scopeTokens(scope: string): string[] {
@@ -93,20 +120,82 @@ export function hasAtprotoWriteScope(
   );
 }
 
+const SPACE_SCOPE_PREFIX = "space:";
+
 /**
- * The tokens of a previously granted scope this instance may request
- * again, so a reconnect restores what the user consented to without ever
- * forwarding an unknown token. Falls back to the identity scope.
+ * Whether a stored grant reaches Publication subscriptions in the private
+ * space. Like the write check, it decides only whether Serial can skip the
+ * consent step, so it reads what the authorization server says it granted
+ * and leaves enforcement to the PDS. A provider may reorder the parameters
+ * or spell out defaults, so the token is parsed and never compared whole.
  */
-export function retainAllowedAtprotoScope(
+export function hasAtprotoSpaceScope(
   scope: string | null | undefined,
+): boolean {
+  return scopeTokens(scope ?? "").some((token) => {
+    if (!token.startsWith(SPACE_SCOPE_PREFIX)) return false;
+    const [spaceType, query = ""] = token
+      .slice(SPACE_SCOPE_PREFIX.length)
+      .split("?");
+    if (spaceType !== ATPROTO_SPACE_TYPE && spaceType !== "*") return false;
+    const collections = new URLSearchParams(query).getAll("collection");
+    // No collection named means the ones the space type declares.
+    return (
+      collections.length === 0 ||
+      collections.includes("*") ||
+      collections.includes(STANDARD_SITE_COLLECTIONS.subscription)
+    );
+  });
+}
+
+/** Whether a stored grant covers subscription writes in a storage location. */
+export function hasAtprotoStorageScope(
+  scope: string | null | undefined,
+  location: AtprotoStorageLocation,
+): boolean {
+  return location === "private"
+    ? hasAtprotoSpaceScope(scope)
+    : hasAtprotoWriteScope(scope);
+}
+
+/** What a stored grant lets Serial do with the two storage locations. */
+export function atprotoStorageGrant(
+  scope: string | null | undefined,
+): AtprotoStorageGrant {
+  return {
+    reachesPrivateSpace: hasAtprotoSpaceScope(scope),
+    writesPublicRepository: hasAtprotoWriteScope(scope),
+  };
+}
+
+/**
+ * The grant to request: what the stored one already covers, plus what the
+ * caller needs now. Only declared scopes are ever requested, never the
+ * expanded tokens a provider may have stored, so a new consent never narrows
+ * what the user agreed to and never forwards an unknown token.
+ */
+export function atprotoScopeWith(
+  scope: string | null | undefined,
+  needs: { write?: boolean; space?: boolean } = {},
 ): string {
-  // Request the declared permission set again, never arbitrary expanded tokens.
-  if (hasAtprotoWriteScope(scope)) return ATPROTO_FULL_SCOPE;
-  const allowed = scopeTokens(scope ?? "").filter((token) =>
-    ATPROTO_ALLOWED_SCOPES.has(token),
-  );
-  return allowed.length > 0 ? allowed.join(" ") : ATPROTO_SCOPE;
+  const identity =
+    needs.write || hasAtprotoWriteScope(scope)
+      ? ATPROTO_FULL_SCOPE
+      : ATPROTO_SCOPE;
+  return needs.space || hasAtprotoSpaceScope(scope)
+    ? `${identity} ${ATPROTO_SPACE_SCOPE}`
+    : identity;
+}
+
+/** The grant to request so subscriptions can be written in a storage location. */
+export function atprotoScopeForStorage(
+  scope: string | null | undefined,
+  location: AtprotoStorageLocation,
+): string {
+  return atprotoScopeWith(scope, {
+    write: location === "public",
+    space: location === "private",
+  });
 }
 
 /**
@@ -226,7 +315,7 @@ export function getAtprotoClientMetadata(): OAuthClientMetadataInput {
   // deployment to validate.
   if (getAtprotoClientMode() === "loopback") {
     return buildAtprotoLoopbackClientMetadata({
-      scope: ATPROTO_FULL_SCOPE,
+      scope: ATPROTO_CLIENT_SCOPE,
       redirect_uris: registeredRedirectUris(redirectBaseUrl()),
     });
   }
@@ -240,7 +329,7 @@ export function getAtprotoClientMetadata(): OAuthClientMetadataInput {
     response_types: ["code"],
     // The metadata scope bounds every grant this client may request, so it
     // carries the full set; individual flows request subsets.
-    scope: ATPROTO_FULL_SCOPE,
+    scope: ATPROTO_CLIENT_SCOPE,
     application_type: "web",
     token_endpoint_auth_method: "private_key_jwt",
     token_endpoint_auth_signing_alg: "ES256",

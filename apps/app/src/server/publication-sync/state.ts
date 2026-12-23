@@ -4,7 +4,7 @@ import type { db as Database } from "~/server/db";
 import type { FeedDatabase } from "~/server/feeds/origins";
 import type { DatabaseAtprotoConnection } from "~/server/db/schema";
 import { atprotoConnections } from "~/server/db/schema";
-import { hasAtprotoWriteScope } from "~/server/auth/atproto/config";
+import { hasAtprotoStorageScope } from "~/server/auth/atproto/config";
 
 const LEASE_MS = 180_000;
 export class SubscriptionSyncChangedError extends Error {}
@@ -87,7 +87,10 @@ export async function assertSubscriptionSyncCurrent(
     throw new SubscriptionSyncChangedError(
       "Atmosphere connection or sync settings changed. Try syncing again.",
     );
-  if (write && !hasAtprotoWriteScope(current.scopes))
+  if (
+    write &&
+    !hasAtprotoStorageScope(current.scopes, connection.storageLocation)
+  )
     throw new SubscriptionWriteGrantError(
       "Atmosphere permissions changed. Save your sync settings to grant permission again.",
     );

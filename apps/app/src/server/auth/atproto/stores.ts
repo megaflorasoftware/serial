@@ -203,13 +203,14 @@ export async function sweepExpiredAtprotoState(
   await database
     .delete(atprotoAuthState)
     .where(lt(atprotoAuthState.expiresAt, new Date(now)));
-  await database
-    .delete(atprotoConnections)
-    .where(
-      and(
-        isNull(atprotoConnections.userId),
-        isNull(atprotoConnections.session),
-        lt(atprotoConnections.updatedAt, new Date(now - AUTH_STATE_TTL_MS)),
-      ),
-    );
+  await database.delete(atprotoConnections).where(
+    and(
+      isNull(atprotoConnections.userId),
+      isNull(atprotoConnections.session),
+      // A row that chose the private space is kept for good: it is all
+      // that stops a later link from publishing what was made private.
+      eq(atprotoConnections.storageLocation, "public"),
+      lt(atprotoConnections.updatedAt, new Date(now - AUTH_STATE_TTL_MS)),
+    ),
+  );
 }

@@ -390,6 +390,15 @@ describe("atproto database stores", () => {
         .set({ updatedAt: staleDate })
         .where(eq(atprotoConnections.did, "did:plc:revokedorphan"));
 
+      // A stale, credential-free row that chose the private space stays: it
+      // is all that keeps a later link from publishing what was private.
+      await sessionStore.set("did:plc:privateorphan", savedSession());
+      await disconnectAtprotoConnection(database, "did:plc:privateorphan");
+      await database
+        .update(atprotoConnections)
+        .set({ updatedAt: staleDate, storageLocation: "private" })
+        .where(eq(atprotoConnections.did, "did:plc:privateorphan"));
+
       await sweepExpiredAtprotoState(database);
 
       const stateKeys = (
@@ -400,9 +409,10 @@ describe("atproto database stores", () => {
       const dids = (await database.select().from(atprotoConnections).all()).map(
         (r) => r.did,
       );
-      expect(dids).toHaveLength(2);
+      expect(dids).toHaveLength(3);
       expect(dids).toContain(DID);
       expect(dids).toContain(OTHER_DID);
+      expect(dids).toContain("did:plc:privateorphan");
     });
   });
 });

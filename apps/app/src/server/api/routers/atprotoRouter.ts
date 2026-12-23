@@ -2,6 +2,7 @@ import { ORPCError } from "@orpc/server";
 import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import type { DatabaseAtprotoConnection } from "~/server/db/schema";
+import type { AtprotoStorageChange } from "~/lib/auth/atproto-storage";
 import type { ORPCContext } from "~/server/orpc/base";
 import {
   getPublicationSyncJob,
@@ -14,9 +15,21 @@ import {
   getEnabledAuthProviders,
 } from "~/lib/constants";
 import {
-  ATPROTO_FULL_SCOPE,
+  atprotoScopeForStorage,
+  atprotoScopeWith,
+  atprotoStorageGrant,
+  hasAtprotoSpaceScope,
+  hasAtprotoStorageScope,
   hasAtprotoWriteScope,
 } from "~/server/auth/atproto/config";
+import {
+  atprotoStorageChangeSchema,
+  DEFAULT_ATPROTO_STORAGE_LOCATION,
+  grantCoversStorageChange,
+  storageChangeWritesPublicly,
+  storagePause,
+  usesPrivateStorage,
+} from "~/lib/auth/atproto-storage";
 import { didSchema, identifierSchema } from "~/server/auth/atproto/schemas";
 import {
   atprotoSyncPreferencesSchema,
@@ -78,6 +91,26 @@ function isConnectionActive(
   return !!connection && connection.status === "active" && !!connection.session;
 }
 
+/**
+ * The signed-in user's connection, when it holds working credentials.
+ * `before` names what the caller was about to do, for the refusal.
+ */
+async function requireActiveConnection(
+  db: AtprotoDatabase,
+  userId: string,
+  before: string,
+) {
+  const connection = await db.query.atprotoConnections.findFirst({
+    where: eq(atprotoConnections.userId, userId),
+  });
+  if (!connection || !isConnectionActive(connection)) {
+    throw new ORPCError("PRECONDITION_FAILED", {
+      message: `Connect your Atmosphere account before ${before}.`,
+    });
+  }
+  return connection;
+}
+
 export const getConnectionStatus = protectedProcedure.handler(
   async ({ context }) => {
     const { connection, accountRow } = await findAtprotoAttachment(
@@ -92,6 +125,9 @@ export const getConnectionStatus = protectedProcedure.handler(
     // mid-unlink. Either way the row must surface reconnect and disconnect
     // affordances rather than a bare "not connected".
     const needsReconnect = (!!connection || !!accountRow) && !isConnected;
+    const scopes = connection?.scopes;
+    const storageLocation =
+      connection?.storageLocation ?? DEFAULT_ATPROTO_STORAGE_LOCATION;
 
     return {
       isConnected,
@@ -100,10 +136,28 @@ export const getConnectionStatus = protectedProcedure.handler(
         connection?.handle ?? connection?.did ?? accountRow?.accountId ?? null,
       isConfigured: isAtprotoConfigured(),
       /** Whether the stored grant lets a write method save without consent. */
-      hasWriteScope: isConnected && hasAtprotoWriteScope(connection?.scopes),
+      hasWriteScope:
+        isConnected &&
+        hasAtprotoStorageScope(connection?.scopes, storageLocation),
       syncPreferences: syncPreferencesFromSettings(
         connection ?? DEFAULT_ATPROTO_SYNC_SETTINGS,
       ),
+      storage: {
+        location: storageLocation,
+        /** The data saved before the last change is still on its way. */
+        moving: !!connection?.storageMove,
+        /**
+         * The side of the storage the grant no longer reaches, so sync or
+         * the move waits for the user to grant it again.
+         */
+        paused:
+          isConnected && connection
+            ? storagePause(connection, atprotoStorageGrant(scopes))
+            : null,
+        /** Which permissions the stored grant already holds. */
+        hasPublicWriteScope: isConnected && hasAtprotoWriteScope(scopes),
+        hasPrivateScope: isConnected && hasAtprotoSpaceScope(scopes),
+      },
     };
   },
 );
@@ -117,22 +171,18 @@ export const getConnectionStatus = protectedProcedure.handler(
 export const saveSyncSettings = protectedProcedure
   .input(atprotoSyncPreferencesSchema)
   .handler(async ({ context, input }) => {
-    const connection = await context.db.query.atprotoConnections.findFirst({
-      where: eq(atprotoConnections.userId, context.user.id),
-    });
-    if (!connection || !isConnectionActive(connection)) {
-      throw new ORPCError("PRECONDITION_FAILED", {
-        message:
-          "Connect your Atmosphere account before changing sync settings.",
-      });
-    }
+    const connection = await requireActiveConnection(
+      context.db,
+      context.user.id,
+      "changing sync settings",
+    );
 
     const { saveAtprotoSyncSettings, upgradeAtprotoAuth } =
       await import("~/server/auth/atproto/service");
 
     if (
       syncMethodNeedsWriteScope(input.method) &&
-      !hasAtprotoWriteScope(connection.scopes)
+      !hasAtprotoStorageScope(connection.scopes, connection.storageLocation)
     ) {
       // A Consent upgrade starts an authorize round trip like a link, so
       // it shares the link budget.
@@ -140,7 +190,10 @@ export const saveSyncSettings = protectedProcedure
       try {
         const url = await upgradeAtprotoAuth({
           did: connection.did,
-          scope: ATPROTO_FULL_SCOPE,
+          scope: atprotoScopeForStorage(
+            connection.scopes,
+            connection.storageLocation,
+          ),
           userId: context.user.id,
           pendingSyncPreferences: input,
           syncSettingsVersion: connection.syncSettingsVersion,
@@ -171,6 +224,144 @@ export const saveSyncSettings = protectedProcedure
     wakeFeedOriginChecks(context.db);
     return { saved: true as const, consentUrl: null };
   });
+
+const CHANGING_STORAGE = "changing where its data is kept";
+
+/**
+ * What the Data storage pane needs from the PDS and nowhere else: whether it
+ * has private spaces at all, and how many subscriptions the current location
+ * holds, whichever app wrote them. Read when the pane opens. A count that
+ * cannot be read is null, and the pane words itself without one.
+ */
+export const getStorageOverview = protectedProcedure.handler(
+  async ({ context }) => {
+    const { did, storageLocation } = await requireActiveConnection(
+      context.db,
+      context.user.id,
+      CHANGING_STORAGE,
+    );
+    const [{ pdsSupportsPrivateSpaces }, { createSubscriptionStore }] =
+      await Promise.all([
+        import("~/server/publication-sync/private-record-store"),
+        import("~/server/publication-sync/location-store"),
+      ]);
+    const store = createSubscriptionStore(storageLocation, {
+      did,
+      authorizeWrite: () =>
+        Promise.reject(new Error("A storage overview does not write")),
+    });
+    const [privateSupported, subscriptionCount] = await Promise.all([
+      pdsSupportsPrivateSpaces({ did }),
+      store.list().then(
+        (listing) => listing.records.length,
+        () => null,
+      ),
+    ]);
+    return { privateSupported, subscriptionCount };
+  },
+);
+
+/**
+ * Starts the consent round trip for a change of storage location. The change
+ * rides in the OAuth state and the upgrade callback saves it once the grant
+ * exists, so nothing changes if the user abandons consent.
+ */
+async function requestStorageConsent(
+  userId: string,
+  connection: DatabaseAtprotoConnection,
+  change: AtprotoStorageChange,
+) {
+  await enforceLinkRateLimit(userId);
+  try {
+    const { upgradeAtprotoAuth } =
+      await import("~/server/auth/atproto/service");
+    const url = await upgradeAtprotoAuth({
+      did: connection.did,
+      // Either location is one side of every change, so the private space
+      // is always part of the grant.
+      scope: atprotoScopeWith(connection.scopes, {
+        space: true,
+        write: storageChangeWritesPublicly(change),
+      }),
+      userId,
+      pendingStorageChange: change,
+      syncSettingsVersion: connection.syncSettingsVersion,
+    });
+    return { saved: false as const, consentUrl: url.toString() };
+  } catch (err) {
+    logError("[atproto] storage upgrade authorize failed:", err);
+    throw new ORPCError("BAD_REQUEST", {
+      message: "Could not request Atmosphere permissions. Please try again.",
+    });
+  }
+}
+
+/**
+ * Change where Serial keeps the user's Atmosphere data. Like a sync settings
+ * save, a change the stored grant does not cover saves nothing and returns a
+ * consent URL. Otherwise the location changes at once and the data already
+ * saved follows in the background.
+ */
+export const changeStorageLocation = protectedProcedure
+  .input(atprotoStorageChangeSchema)
+  .handler(async ({ context, input }) => {
+    const connection = await requireActiveConnection(
+      context.db,
+      context.user.id,
+      CHANGING_STORAGE,
+    );
+    if (connection.storageMove || connection.storageLocation === input.location)
+      throw new ORPCError("CONFLICT", {
+        message: "Your data is already there, or still on its way.",
+      });
+    const grant = atprotoStorageGrant(connection.scopes);
+    if (!grantCoversStorageChange(input, grant))
+      return requestStorageConsent(context.user.id, connection, input);
+    const { persistAtprotoStorageChange } =
+      await import("~/server/auth/atproto/storage-settings");
+    const saved = await persistAtprotoStorageChange(
+      {
+        userId: context.user.id,
+        did: connection.did,
+        change: input,
+        // A change made in another tab since the read above wins.
+        expectedVersion: connection.syncSettingsVersion,
+      },
+      context.db,
+    );
+    if (!saved)
+      throw new ORPCError("CONFLICT", {
+        message: "Your storage settings changed. Review them and try again.",
+      });
+    wakePublicationSyncJobs(context.db);
+    return { saved: true as const, consentUrl: null };
+  });
+
+/**
+ * Ask again for what the grant lost. Nothing about the location changes: the
+ * consent return only schedules the sync or the move that was waiting.
+ */
+export const restoreStorageAccess = protectedProcedure.handler(
+  async ({ context }) => {
+    const connection = await requireActiveConnection(
+      context.db,
+      context.user.id,
+      CHANGING_STORAGE,
+    );
+    // Nothing is asked for before the user chose something that needs it.
+    if (!storagePause(connection, atprotoStorageGrant(connection.scopes)))
+      throw new ORPCError("CONFLICT", {
+        message: "Serial already has the access it needs.",
+      });
+    // The change in force: where the data is, and how the move still under
+    // way treats what it leaves, which decides whether it writes publicly.
+    const leavesNothingBehind = connection.storageMove?.keepCopy === false;
+    return requestStorageConsent(context.user.id, connection, {
+      location: connection.storageLocation,
+      existingData: leavesNothingBehind ? "move" : "copy",
+    });
+  },
+);
 
 /**
  * Each link start fans out to identity resolution and writes an auth-state
@@ -305,6 +496,7 @@ export const reconnectAccount = protectedProcedure.handler(
         identifier: did,
         userId: context.user.id,
         previousScope: connection?.scopes ?? accountRow?.scope,
+        storesPrivately: !!connection && usesPrivateStorage(connection),
       });
       return { url: url.toString() };
     } catch (err) {

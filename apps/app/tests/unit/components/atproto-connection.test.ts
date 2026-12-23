@@ -37,7 +37,7 @@ const roots: Array<ReturnType<typeof createRoot>> = [];
 function ConnectionNavigation() {
   const [showPane, setShowPane] = useState(false);
   return showPane
-    ? createElement(AtprotoConnectionPane)
+    ? createElement(AtprotoConnectionPane, { onOpenStorage: vi.fn() })
     : createElement(AtprotoConnectionListItem, {
         onSelect: () => setShowPane(true),
       });

@@ -23,7 +23,7 @@ async function columnNames(
 
 // Unrelated migrations that came after the feature's. A publication
 // subscriptions backfill belongs in FEATURE_TAG, never in this list.
-const LATER_MIGRATIONS = ["0050_lumpy_black_queen"];
+const LATER_MIGRATIONS = ["0050_lumpy_black_queen", "0051_useful_vulcan"];
 
 describe("publication subscriptions migration", () => {
   const cleanupDirectories: string[] = [];
