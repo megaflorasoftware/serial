@@ -86,6 +86,12 @@ export const extensionDiscoveredFeedsSchema = z
   .array(extensionDiscoveredFeedSchema)
   .max(BOOKMARK_CAPTURE_LIMITS.discoveredFeeds);
 
+/** Pages often publish times without seconds, which ISO 8601 allows. */
+const publishedAtSchema = z.union([
+  z.iso.datetime({ offset: true }),
+  z.iso.datetime({ offset: true, precision: -1 }),
+]);
+
 export const extensionCaptureCandidateSchema = z
   .strictObject({
     effectiveUrl: boundedUrlString,
@@ -109,8 +115,7 @@ export const extensionCaptureCandidateSchema = z
     publishedAt: z
       .unknown()
       .transform((value) =>
-        typeof value === "string" &&
-        z.iso.datetime({ offset: true }).safeParse(value).success
+        typeof value === "string" && publishedAtSchema.safeParse(value).success
           ? value
           : undefined,
       )
