@@ -29,7 +29,10 @@ export default defineConfig({
   modules: ["@wxt-dev/module-react"],
   zip: {
     sourcesRoot: fileURLToPath(new URL("../..", import.meta.url)),
-    excludeSources: ["**/*"],
+    // The store release scripts find packages by manifest version, not by the
+    // package.json version that WXT uses by default.
+    artifactTemplate: "{{name}}-{{versionName}}-{{browser}}.zip",
+    sourcesTemplate: "{{name}}-{{versionName}}-sources.zip",
     includeSources: [
       ".gitignore",
       ".node-version",

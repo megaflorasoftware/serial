@@ -56,7 +56,7 @@ async function detectSerialInstance(): Promise<string | null> {
   if (!tab?.id || !tab.url?.startsWith("http")) return null;
 
   try {
-    const [{ result }] = await browser.scripting.executeScript({
+    const [injection] = await browser.scripting.executeScript({
       target: { tabId: tab.id },
       func: () => {
         const marker = document.querySelector<HTMLMetaElement>(
@@ -66,6 +66,7 @@ async function detectSerialInstance(): Promise<string | null> {
         return window.location.origin;
       },
     });
+    const result = injection?.result;
     return typeof result === "string" ? result : null;
   } catch {
     return null;

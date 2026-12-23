@@ -182,7 +182,7 @@
     "@typescript-eslint/parser": "^8.63.0",
     "@vitejs/plugin-react": "^6.0.3",
     "better-sqlite3": "^12.11.1",
-    "concurrently": "^10.0.3",
+    "concurrently": "^10.1.0",
     "dotenv": "^17.4.2",
     "dotenv-cli": "^11.0.0",
     "drizzle-kit": "^0.31.11",
