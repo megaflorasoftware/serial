@@ -48,7 +48,7 @@
     "tailwindcss": "^4.3.2",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.63.0",
-    "vitest": "^4.1.10",
+    "vitest": "^4.1.12",
     "web-ext": "^10.5.0",
     "wxt": "^0.20.27"
   },
