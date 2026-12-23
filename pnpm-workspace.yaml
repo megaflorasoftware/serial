@@ -16,7 +16,6 @@ allowBuilds:
   core-js: false
   esbuild: true
   simple-git-hooks: false
-  spawn-sync: false
   unrs-resolver: true
 peerDependencyRules:
   allowedVersions:
@@ -28,18 +27,16 @@ peerDependencyRules:
 overrides:
   "@types/react": 19.2.17
   "@types/react-dom": 19.2.3
-  "adm-zip@<0.6.1": "0.6.1"
   "axios@>=1.0.0 <1.20.0": "1.20.0"
   "brace-expansion@<1.1.21": "1.1.21"
   "brace-expansion@>=2.0.0 <2.1.7": "2.1.7"
   "brace-expansion@>=4.0.0 <5.0.12": "5.0.12"
-  "ajv>fast-uri": "3.1.8"
   # drizzle-kit declares this loader but never loads it, and it is deprecated.
   "drizzle-kit>@esbuild-kit/esm-loader": "-"
   "feedsmith>fast-xml-parser": "5.10.1"
-  "shell-quote@<=1.8.4": "1.9.0"
+  # multimatch 8.0.0 is the latest release and still asks for minimatch 10.
+  # web-ext is its only consumer here.
+  "multimatch>minimatch": "^11.0.8"
   "socket.io>socket.io-parser": "4.2.7"
   "undici@>=7.0.0 <7.29.0": "7.29.0"
-  "web-ext-run>tmp": "0.2.7"
-  "wxt>@webext-core/isolated-element": "1.1.4"
   "workbox-build>rollup": "~2.79.2"
