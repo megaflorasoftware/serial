@@ -34,9 +34,17 @@ overrides:
   "@sentry/bundler-plugins>glob": "^14.0.6"
   # drizzle-kit declares this loader but never loads it, and it is deprecated.
   "drizzle-kit>@esbuild-kit/esm-loader": "-"
-  "feedsmith>fast-xml-parser": "5.10.1"
   # multimatch 8.0.0 is the latest release and still asks for minimatch 10.
   # web-ext is its only consumer here.
   "multimatch>minimatch": "^11.0.8"
   "socket.io>socket.io-parser": "4.2.7"
   "undici@>=7.0.0 <7.29.0": "7.29.0"
+  # The latest cheerio, cheerio-select and svgo still ask for older majors of
+  # parse5 and css-what. css-select@6 is what svgo 4.1 depends on.
+  "cheerio@1>parse5": "8.1.1"
+  "parse5-htmlparser2-tree-adapter@7>parse5": "8.1.1"
+  "parse5-parser-stream@7>parse5": "8.1.1"
+  "cheerio-select@2>css-what": "8.1.0"
+  "css-select@5>css-what": "8.1.0"
+  "css-select@6>css-what": "8.1.0"
+  "svgo@4>css-what": "8.1.0"
