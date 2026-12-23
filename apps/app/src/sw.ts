@@ -231,8 +231,8 @@ self.addEventListener("activate", (event) => {
 // Clean up old caches from previous versions
 cleanupOutdatedCaches();
 
-// Precache static assets injected by workbox-build
-// self.__WB_MANIFEST is injected by workbox-build at build time
+// Precache static assets
+// self.__WB_MANIFEST is replaced by scripts/generate-sw.ts at build time
 precacheAndRoute(self.__WB_MANIFEST);
 
 // Authentication documents redirect on session state and are loaded rarely,
