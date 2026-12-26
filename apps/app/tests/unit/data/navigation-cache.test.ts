@@ -7,6 +7,7 @@ import {
   getShellReloadUrl,
   NAVIGATION_CACHE_NAME,
   normalizeNavigationResponse,
+  SERVER_ENDPOINT_NAVIGATION_PATTERN,
 } from "~/lib/pwa/navigation-cache";
 
 const ROOT_URL = "https://app.example.com/";
@@ -113,8 +114,17 @@ describe("service-worker navigation cache", () => {
       "serves %s from the cached shell first",
       (path) => {
         expect(AUTH_NAVIGATION_PATTERN.test(path)).toBe(false);
+        expect(SERVER_ENDPOINT_NAVIGATION_PATTERN.test(path)).toBe(false);
       },
     );
+
+    it.each([
+      "/api/demo/provision",
+      "/_serverFn/abc",
+      "/_serverFn/abc?payload=1",
+    ])("never keeps %s as an application document", (path) => {
+      expect(SERVER_ENDPOINT_NAVIGATION_PATTERN.test(path)).toBe(true);
+    });
   });
 
   describe("deleteNavigationCache", () => {

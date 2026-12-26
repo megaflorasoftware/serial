@@ -31,6 +31,10 @@ import {
 } from "~/server/auth/constants";
 import { ATPROTO_ROUTES } from "~/server/auth/atproto/config";
 import { atprotoPlugin } from "~/server/auth/atproto/plugin";
+import {
+  assertNoSubmittedIdToken,
+  getGenericOAuthConfig,
+} from "~/server/auth/generic-oauth";
 import { SESSION_EXPIRES_IN_SECONDS } from "~/server/auth/session";
 import {
   classifyAuthRequest,
@@ -208,24 +212,7 @@ function buildPolarPlugin() {
 function buildGenericOAuthPlugin() {
   if (!isOAuthConfigured()) return [];
 
-  return [
-    genericOAuth({
-      config: [
-        {
-          providerId: env.OAUTH_PROVIDER_ID!,
-          clientId: env.OAUTH_CLIENT_ID!,
-          clientSecret: env.OAUTH_CLIENT_SECRET!,
-          discoveryUrl: env.OAUTH_DISCOVERY_URL,
-          authorizationUrl: env.OAUTH_AUTHORIZATION_URL,
-          tokenUrl: env.OAUTH_TOKEN_URL,
-          userInfoUrl: env.OAUTH_USER_INFO_URL,
-          scopes: env.OAUTH_SCOPES?.split(" ") ?? undefined,
-          pkce: env.OAUTH_PKCE,
-          redirectURI: env.OAUTH_REDIRECT_URI,
-        },
-      ],
-    }),
-  ];
+  return [genericOAuth({ config: [getGenericOAuthConfig()] })];
 }
 
 function buildAtprotoPlugin() {
@@ -397,6 +384,8 @@ export const auth = betterAuth({
 
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
+      assertNoSubmittedIdToken(ctx.path, ctx.body);
+
       const attempt = classifyAuthRequest(ctx.path);
       if (!attempt) return;
 

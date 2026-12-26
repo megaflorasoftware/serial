@@ -26,6 +26,7 @@ import {
   NAVIGATION_CACHE_INVALIDATED_MESSAGE,
   NAVIGATION_CACHE_NAME,
   normalizeNavigationResponse,
+  SERVER_ENDPOINT_NAVIGATION_PATTERN,
 } from "~/lib/pwa/navigation-cache";
 import { waitForResultingClient } from "~/lib/pwa/resulting-client";
 
@@ -230,8 +231,8 @@ self.addEventListener("activate", (event) => {
 // Clean up old caches from previous versions
 cleanupOutdatedCaches();
 
-// Precache static assets injected by workbox-build
-// self.__WB_MANIFEST is injected by workbox-build at build time
+// Precache static assets
+// self.__WB_MANIFEST is replaced by scripts/generate-sw.ts at build time
 precacheAndRoute(self.__WB_MANIFEST);
 
 // Authentication documents redirect on session state and are loaded rarely,
@@ -255,15 +256,14 @@ registerRoute(
   ),
 );
 
-// Every other application document is served from the cache first. API
-// navigations (demo provisioning) are redirects, never documents to keep.
+// Every other application document is served from the cache first.
 registerRoute(
   new NavigationRoute(
     new ShellFirstNavigationStrategy({
       cacheName: NAVIGATION_CACHE_NAME,
       matchOptions: { ignoreVary: true },
     }),
-    { denylist: [AUTH_NAVIGATION_PATTERN, /^\/api\//] },
+    { denylist: [AUTH_NAVIGATION_PATTERN, SERVER_ENDPOINT_NAVIGATION_PATTERN] },
   ),
 );
 

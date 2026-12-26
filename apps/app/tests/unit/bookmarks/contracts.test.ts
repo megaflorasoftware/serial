@@ -27,6 +27,17 @@ describe("extension capture contract", () => {
     expect(parsed.thumbnailUrl).toBe("https://example.com/image.jpg");
   });
 
+  it.each([
+    "2024-01-01T10:00:00Z",
+    "2024-01-01T10:00:00.000+02:00",
+    "2024-01-01T10:00Z",
+    "2024-01-01T10:00+02:00",
+  ])("keeps the publish time %s", (publishedAt) => {
+    const parsed =
+      extensionCaptureCandidateSchema.shape.publishedAt.parse(publishedAt);
+    expect(parsed).toBe(publishedAt);
+  });
+
   it("rejects required capture metadata beyond its limits", () => {
     expect(
       extensionCaptureCandidateSchema.safeParse({

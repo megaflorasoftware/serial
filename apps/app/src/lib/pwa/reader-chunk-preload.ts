@@ -8,9 +8,8 @@ export type ReaderChunkPreloadStatus = "idle" | "loading" | "loaded";
  * controls it, so the new reader chunk is in neither the old precache nor
  * the runtime script cache until something imports it. Fetch it as soon as
  * there is offline-readable content to show and a live connection to fetch
- * it over. A failed import poisons the route for the session (the router
- * only recovers through a page reload), so the attempt must never start
- * while disconnected.
+ * it over. The page gets one attempt, so it must never start while
+ * disconnected.
  */
 export function shouldPreloadReaderChunk(input: {
   connectionState: ConnectionState;
@@ -31,9 +30,9 @@ export function hasAnyKey(record: Record<string, unknown>) {
   return false;
 }
 
-// Session-scoped: the router caches a loaded chunk, and a failed load cannot
-// be retried without a reload, so one attempt per page lifetime is all that
-// is useful.
+// Session-scoped: the router caches a loaded chunk and does not report a
+// failed import, so "loaded" records that the page's one attempt finished,
+// not that it succeeded.
 let status: ReaderChunkPreloadStatus = "idle";
 
 export function getReaderChunkPreloadStatus() {

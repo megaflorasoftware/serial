@@ -1,18 +1,9 @@
 import { createAuthClient } from "better-auth/react";
-import {
-  adminClient,
-  emailOTPClient,
-  genericOAuthClient,
-} from "better-auth/client/plugins";
+import { adminClient, emailOTPClient } from "better-auth/client/plugins";
 import { polarClient } from "@polar-sh/better-auth/client";
 import { getPublicConfigKey } from "~/lib/public-config";
 
-const plugins = [
-  adminClient(),
-  polarClient(),
-  emailOTPClient(),
-  genericOAuthClient(),
-];
+const plugins = [adminClient(), polarClient(), emailOTPClient()];
 
 export const authClient = createAuthClient({
   plugins,

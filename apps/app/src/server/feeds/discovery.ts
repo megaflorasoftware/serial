@@ -1,5 +1,6 @@
 import { discoverFeeds as discoverFeedsFromUrl } from "feedscout";
 
+import { PLATFORM_HANDLERS } from "./platformHandlers";
 import { captureLimiter } from "~/server/bookmarks/limits";
 import { captureException } from "~/server/logger";
 import { readFeedHttp } from "~/server/rss/feedHttp";
@@ -46,29 +47,46 @@ async function discoverYouTubeFeeds(url: string) {
   }
 }
 
-async function discoverFeedsWithoutLimits(
-  url: string,
-): Promise<DiscoveredFeed[]> {
-  const [youtubeResult, feedscoutResult] = await Promise.allSettled([
-    discoverYouTubeFeeds(url),
-    discoverFeedsFromUrl(url, {
-      methods: ["platform", "html", "headers", "guess"],
+async function discoverPageFeeds(url: string) {
+  // Given a URL, feedscout guesses at feed paths even when the page itself is
+  // unreachable. Reading the page here ends discovery at the failed read.
+  const page = await readFeedHttp(url);
+
+  return discoverFeedsFromUrl(
+    { url: page.url, content: page.text, headers: page.headers },
+    {
+      methods: {
+        platform: { handlers: PLATFORM_HANDLERS },
+        html: true,
+        headers: true,
+        // Guesses under site sections would fall past maxUris, so skip the
+        // extra pass over the page that looks for them.
+        guess: { sectionNames: [] },
+      },
       concurrency: 2,
       maxUris: 8,
       fetchFn: async (targetUrl, options) => {
         const response = await readFeedHttp(targetUrl, {
           headers: options?.headers,
-          method: options?.method,
+          method: options?.method === "HEAD" ? "HEAD" : "GET",
         });
         return {
           headers: response.headers,
           body: response.text,
           url: response.url,
           status: response.status,
-          statusText: response.statusText,
         };
       },
-    }),
+    },
+  );
+}
+
+async function discoverFeedsWithoutLimits(
+  url: string,
+): Promise<DiscoveredFeed[]> {
+  const [youtubeResult, feedscoutResult] = await Promise.allSettled([
+    discoverYouTubeFeeds(url),
+    discoverPageFeeds(url),
   ]);
   const discoveredFeeds: DiscoveredFeed[] = [];
 

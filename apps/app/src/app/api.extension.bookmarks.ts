@@ -14,6 +14,7 @@ import {
   setBookmarkTag,
   setBookmarkView,
 } from "~/server/bookmarks/service";
+import { tagNameSchema } from "~/lib/schemas/tag-name";
 import { InvalidBookmarkUrlError } from "~/server/bookmarks/url";
 import { authenticatedExtensionUser } from "~/server/auth/extensionRequest";
 import { db } from "~/server/db";
@@ -168,7 +169,7 @@ const extensionBookmarkMutationSchema = z.discriminatedUnion("action", [
   z.strictObject({
     action: z.literal("create-tag"),
     bookmarkId: z.string().min(1),
-    name: z.string().trim().min(2).max(256),
+    name: z.string().trim().max(256).pipe(tagNameSchema),
   }),
 ]);
 

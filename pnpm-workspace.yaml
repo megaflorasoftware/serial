@@ -5,8 +5,6 @@ packages:
 disallowWorkspaceCycles: true
 
 minimumReleaseAge: 10080
-minimumReleaseAgeExclude:
-  - "nanoid@3.3.17"
 trustPolicy: no-downgrade
 trustPolicyExclude:
   - semver
@@ -18,33 +16,36 @@ allowBuilds:
   core-js: false
   esbuild: true
   simple-git-hooks: false
-  spawn-sync: false
   unrs-resolver: true
 peerDependencyRules:
   allowedVersions:
     # Suppresses the unmet-peer warning only; resolution already links the plugin
-    # to the single sdk 0.49.0 copy. @polar-sh/better-auth 1.8.4 is the latest
-    # release and still declares ^0.47.0; its calls typecheck and pass against
-    # 0.49.0, which targets the 2026-04 spec.
+    # to the single sdk 0.49.0 copy. @polar-sh/better-auth 1.8.4 is the last 1.x
+    # release and declares ^0.47.0; its calls typecheck and pass against 0.49.0,
+    # which targets the 2026-04 spec. Later releases need sdk 1.x.
     "@polar-sh/better-auth>@polar-sh/sdk": "0.49"
 overrides:
   "@types/react": 19.2.17
   "@types/react-dom": 19.2.3
-  "adm-zip@<0.6.1": "0.6.1"
-  "axios@>=1.0.0 <1.20.0": "1.20.0"
   "brace-expansion@<1.1.21": "1.1.21"
-  "brace-expansion@>=2.0.0 <2.1.7": "2.1.7"
-  "brace-expansion@>=4.0.0 <5.0.12": "5.0.12"
-  "ajv>fast-uri": "3.1.8"
-  "devalue@>=5.0.0 <5.9.3": "5.9.3"
-  "feedsmith>fast-xml-parser": "5.10.1"
-  "js-yaml@>=3.0.0 <3.15.1": "3.15.1"
-  "js-yaml@>=4.0.0 <4.3.1": "4.3.1"
-  "postcss>nanoid": "3.3.17"
-  rolldown: "~1.1.4"
-  "shell-quote@<=1.8.4": "1.9.0"
-  "socket.io>socket.io-parser": "4.2.7"
-  "undici@>=7.0.0 <7.29.0": "7.29.0"
-  "web-ext-run>tmp": "0.2.7"
-  "wxt>@webext-core/isolated-element": "1.1.4"
-  "workbox-build>rollup": "~2.79.2"
+  # Sentry 10 still asks for glob 13. Sentry 11 asks for 14 itself, so this goes
+  # away with that upgrade.
+  "@sentry/bundler-plugins>glob": "^14.0.6"
+  # drizzle-kit declares this loader but never loads it, and it is deprecated.
+  "drizzle-kit>@esbuild-kit/esm-loader": "-"
+  # multimatch 8.0.0 is the latest release and still asks for minimatch 10.
+  # web-ext is its only consumer here.
+  "multimatch>minimatch": "^11.0.8"
+  # The latest cheerio, cheerio-select and svgo still ask for older majors of
+  # parse5, css-what and css-select.
+  "cheerio@1>parse5": "8.1.1"
+  "parse5-htmlparser2-tree-adapter@7>parse5": "8.1.1"
+  "parse5-parser-stream@7>parse5": "8.1.1"
+  "cheerio-select@2>css-what": "8.1.0"
+  "css-select@5>css-what": "8.1.0"
+  "svgo@4>css-select": "^7.0.0"
+  "svgo@4>css-what": "8.1.0"
+  # html-to-text, linkedom and cheerio still ask for htmlparser2 10, which only
+  # calls getFeed from domutils. cheerio-select 2 and css-select 5 use exports
+  # that domutils 4 removed, so they stay on 3, and cheerio stays with them.
+  "htmlparser2@10>domutils": "^4.1.2"

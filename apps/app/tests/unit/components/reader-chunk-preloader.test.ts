@@ -62,7 +62,7 @@ describe("ReaderChunkPreloader", () => {
     render();
     expect(mocks.loadRouteChunk).not.toHaveBeenCalled();
 
-    // Content without a connection: a failed import would poison the route.
+    // Content without a connection: the attempt would be spent on a failure.
     act(() =>
       feedItemsStore.setState({ retainedFeedItemBodyIds: { "item-1": true } }),
     );

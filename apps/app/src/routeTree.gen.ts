@@ -9,53 +9,42 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './app/__root'
-import { Route as SwDotjsRouteImport } from './app/sw[.]js'
-import { Route as SitemapRouteImport } from './app/sitemap'
-import { Route as MaintenanceRouteImport } from './app/maintenance'
-import { Route as AuthRouteImport } from './app/auth'
 import { Route as AppRouteImport } from './app/_app'
+import { Route as AuthRouteImport } from './app/auth'
+import { Route as MaintenanceRouteImport } from './app/maintenance'
+import { Route as SitemapRouteImport } from './app/sitemap'
+import { Route as SwDotjsRouteImport } from './app/sw[.]js'
 import { Route as AppIndexRouteImport } from './app/_app.index'
-import { Route as AuthVerifyEmailRouteImport } from './app/auth.verify-email'
-import { Route as AuthSignUpRouteImport } from './app/auth.sign-up'
-import { Route as AuthSignInRouteImport } from './app/auth.sign-in'
-import { Route as AuthResetRouteImport } from './app/auth.reset'
-import { Route as AuthConnectExtensionRouteImport } from './app/auth.connect-extension'
-import { Route as ApiHealthRouteImport } from './app/api/health'
-import { Route as AppViewsRouteImport } from './app/_app.views'
-import { Route as AppTagsRouteImport } from './app/_app.tags'
-import { Route as AppImportRouteImport } from './app/_app.import'
-import { Route as AppFeedsRouteImport } from './app/_app.feeds'
 import { Route as AppDebugRouteImport } from './app/_app.debug'
+import { Route as AppFeedsRouteImport } from './app/_app.feeds'
+import { Route as AppImportRouteImport } from './app/_app.import'
+import { Route as AppTagsRouteImport } from './app/_app.tags'
+import { Route as AppViewsRouteImport } from './app/_app.views'
+import { Route as ApiHealthRouteImport } from './app/api/health'
+import { Route as AuthConnectExtensionRouteImport } from './app/auth.connect-extension'
+import { Route as AuthResetRouteImport } from './app/auth.reset'
+import { Route as AuthSignInRouteImport } from './app/auth.sign-in'
+import { Route as AuthSignUpRouteImport } from './app/auth.sign-up'
+import { Route as AuthVerifyEmailRouteImport } from './app/auth.verify-email'
 import { Route as AppAdminIndexRouteImport } from './app/_app.admin.index'
-import { Route as ApiRpcSplatRouteImport } from './app/api/rpc.$'
-import { Route as ApiExtensionFeedsRouteImport } from './app/api.extension.feeds'
-import { Route as ApiExtensionBookmarksRouteImport } from './app/api.extension.bookmarks'
-import { Route as ApiExtensionBookmarkFeedDiscoveryRouteImport } from './app/api.extension.bookmark-feed-discovery'
-import { Route as ApiExtensionAuthSplatRouteImport } from './app/api/extension-auth.$'
-import { Route as ApiDemoProvisionRouteImport } from './app/api.demo.provision'
-import { Route as ApiAuthSplatRouteImport } from './app/api/auth.$'
-import { Route as AppWatchIdRouteImport } from './app/_app.watch.$id'
-import { Route as AppReadIdRouteImport } from './app/_app.read.$id'
-import { Route as AppAdminUsersRouteImport } from './app/_app.admin.users'
-import { Route as AppAdminStatsRouteImport } from './app/_app.admin.stats'
-import { Route as AppAdminSettingsRouteImport } from './app/_app.admin.settings'
-import { Route as AppAdminInvitesRouteImport } from './app/_app.admin.invites'
 import { Route as AppAdminInfoRouteImport } from './app/_app.admin.info'
+import { Route as AppAdminInvitesRouteImport } from './app/_app.admin.invites'
+import { Route as AppAdminSettingsRouteImport } from './app/_app.admin.settings'
+import { Route as AppAdminStatsRouteImport } from './app/_app.admin.stats'
+import { Route as AppAdminUsersRouteImport } from './app/_app.admin.users'
+import { Route as AppReadIdRouteImport } from './app/_app.read.$id'
+import { Route as AppWatchIdRouteImport } from './app/_app.watch.$id'
+import { Route as ApiAuthSplatRouteImport } from './app/api/auth.$'
+import { Route as ApiDemoProvisionRouteImport } from './app/api.demo.provision'
+import { Route as ApiExtensionAuthSplatRouteImport } from './app/api/extension-auth.$'
+import { Route as ApiExtensionBookmarkFeedDiscoveryRouteImport } from './app/api.extension.bookmark-feed-discovery'
+import { Route as ApiExtensionBookmarksRouteImport } from './app/api.extension.bookmarks'
+import { Route as ApiExtensionFeedsRouteImport } from './app/api.extension.feeds'
+import { Route as ApiRpcSplatRouteImport } from './app/api/rpc.$'
 import { Route as AppAdminUserIdRouteImport } from './app/_app.admin.user.$id'
 
-const SwDotjsRoute = SwDotjsRouteImport.update({
-  id: '/sw.js',
-  path: '/sw.js',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SitemapRoute = SitemapRouteImport.update({
-  id: '/sitemap',
-  path: '/sitemap',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const MaintenanceRoute = MaintenanceRouteImport.update({
-  id: '/maintenance',
-  path: '/maintenance',
+const AppRoute = AppRouteImport.update({
+  id: '/_app',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthRoute = AuthRouteImport.update({
@@ -63,8 +52,19 @@ const AuthRoute = AuthRouteImport.update({
   path: '/auth',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AppRoute = AppRouteImport.update({
-  id: '/_app',
+const MaintenanceRoute = MaintenanceRouteImport.update({
+  id: '/maintenance',
+  path: '/maintenance',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SitemapRoute = SitemapRouteImport.update({
+  id: '/sitemap',
+  path: '/sitemap',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SwDotjsRoute = SwDotjsRouteImport.update({
+  id: '/sw.js',
+  path: '/sw.js',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppIndexRoute = AppIndexRouteImport.update({
@@ -72,49 +72,9 @@ const AppIndexRoute = AppIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AppRoute,
 } as any)
-const AuthVerifyEmailRoute = AuthVerifyEmailRouteImport.update({
-  id: '/verify-email',
-  path: '/verify-email',
-  getParentRoute: () => AuthRoute,
-} as any)
-const AuthSignUpRoute = AuthSignUpRouteImport.update({
-  id: '/sign-up',
-  path: '/sign-up',
-  getParentRoute: () => AuthRoute,
-} as any)
-const AuthSignInRoute = AuthSignInRouteImport.update({
-  id: '/sign-in',
-  path: '/sign-in',
-  getParentRoute: () => AuthRoute,
-} as any)
-const AuthResetRoute = AuthResetRouteImport.update({
-  id: '/reset',
-  path: '/reset',
-  getParentRoute: () => AuthRoute,
-} as any)
-const AuthConnectExtensionRoute = AuthConnectExtensionRouteImport.update({
-  id: '/connect-extension',
-  path: '/connect-extension',
-  getParentRoute: () => AuthRoute,
-} as any)
-const ApiHealthRoute = ApiHealthRouteImport.update({
-  id: '/api/health',
-  path: '/api/health',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AppViewsRoute = AppViewsRouteImport.update({
-  id: '/views',
-  path: '/views',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppTagsRoute = AppTagsRouteImport.update({
-  id: '/tags',
-  path: '/tags',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppImportRoute = AppImportRouteImport.update({
-  id: '/import',
-  path: '/import',
+const AppDebugRoute = AppDebugRouteImport.update({
+  id: '/debug',
+  path: '/debug',
   getParentRoute: () => AppRoute,
 } as any)
 const AppFeedsRoute = AppFeedsRouteImport.update({
@@ -122,29 +82,104 @@ const AppFeedsRoute = AppFeedsRouteImport.update({
   path: '/feeds',
   getParentRoute: () => AppRoute,
 } as any)
-const AppDebugRoute = AppDebugRouteImport.update({
-  id: '/debug',
-  path: '/debug',
+const AppImportRoute = AppImportRouteImport.update({
+  id: '/import',
+  path: '/import',
   getParentRoute: () => AppRoute,
+} as any)
+const AppTagsRoute = AppTagsRouteImport.update({
+  id: '/tags',
+  path: '/tags',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppViewsRoute = AppViewsRouteImport.update({
+  id: '/views',
+  path: '/views',
+  getParentRoute: () => AppRoute,
+} as any)
+const ApiHealthRoute = ApiHealthRouteImport.update({
+  id: '/api/health',
+  path: '/api/health',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthConnectExtensionRoute = AuthConnectExtensionRouteImport.update({
+  id: '/connect-extension',
+  path: '/connect-extension',
+  getParentRoute: () => AuthRoute,
+} as any)
+const AuthResetRoute = AuthResetRouteImport.update({
+  id: '/reset',
+  path: '/reset',
+  getParentRoute: () => AuthRoute,
+} as any)
+const AuthSignInRoute = AuthSignInRouteImport.update({
+  id: '/sign-in',
+  path: '/sign-in',
+  getParentRoute: () => AuthRoute,
+} as any)
+const AuthSignUpRoute = AuthSignUpRouteImport.update({
+  id: '/sign-up',
+  path: '/sign-up',
+  getParentRoute: () => AuthRoute,
+} as any)
+const AuthVerifyEmailRoute = AuthVerifyEmailRouteImport.update({
+  id: '/verify-email',
+  path: '/verify-email',
+  getParentRoute: () => AuthRoute,
 } as any)
 const AppAdminIndexRoute = AppAdminIndexRouteImport.update({
   id: '/admin/',
   path: '/admin/',
   getParentRoute: () => AppRoute,
 } as any)
-const ApiRpcSplatRoute = ApiRpcSplatRouteImport.update({
-  id: '/api/rpc/$',
-  path: '/api/rpc/$',
+const AppAdminInfoRoute = AppAdminInfoRouteImport.update({
+  id: '/admin/info',
+  path: '/admin/info',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAdminInvitesRoute = AppAdminInvitesRouteImport.update({
+  id: '/admin/invites',
+  path: '/admin/invites',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAdminSettingsRoute = AppAdminSettingsRouteImport.update({
+  id: '/admin/settings',
+  path: '/admin/settings',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAdminStatsRoute = AppAdminStatsRouteImport.update({
+  id: '/admin/stats',
+  path: '/admin/stats',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAdminUsersRoute = AppAdminUsersRouteImport.update({
+  id: '/admin/users',
+  path: '/admin/users',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppReadIdRoute = AppReadIdRouteImport.update({
+  id: '/read/$id',
+  path: '/read/$id',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppWatchIdRoute = AppWatchIdRouteImport.update({
+  id: '/watch/$id',
+  path: '/watch/$id',
+  getParentRoute: () => AppRoute,
+} as any)
+const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
+  id: '/api/auth/$',
+  path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiExtensionFeedsRoute = ApiExtensionFeedsRouteImport.update({
-  id: '/api/extension/feeds',
-  path: '/api/extension/feeds',
+const ApiDemoProvisionRoute = ApiDemoProvisionRouteImport.update({
+  id: '/api/demo/provision',
+  path: '/api/demo/provision',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiExtensionBookmarksRoute = ApiExtensionBookmarksRouteImport.update({
-  id: '/api/extension/bookmarks',
-  path: '/api/extension/bookmarks',
+const ApiExtensionAuthSplatRoute = ApiExtensionAuthSplatRouteImport.update({
+  id: '/api/extension-auth/$',
+  path: '/api/extension-auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiExtensionBookmarkFeedDiscoveryRoute =
@@ -153,55 +188,20 @@ const ApiExtensionBookmarkFeedDiscoveryRoute =
     path: '/api/extension/bookmark-feed-discovery',
     getParentRoute: () => rootRouteImport,
   } as any)
-const ApiExtensionAuthSplatRoute = ApiExtensionAuthSplatRouteImport.update({
-  id: '/api/extension-auth/$',
-  path: '/api/extension-auth/$',
+const ApiExtensionBookmarksRoute = ApiExtensionBookmarksRouteImport.update({
+  id: '/api/extension/bookmarks',
+  path: '/api/extension/bookmarks',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiDemoProvisionRoute = ApiDemoProvisionRouteImport.update({
-  id: '/api/demo/provision',
-  path: '/api/demo/provision',
+const ApiExtensionFeedsRoute = ApiExtensionFeedsRouteImport.update({
+  id: '/api/extension/feeds',
+  path: '/api/extension/feeds',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
-  id: '/api/auth/$',
-  path: '/api/auth/$',
+const ApiRpcSplatRoute = ApiRpcSplatRouteImport.update({
+  id: '/api/rpc/$',
+  path: '/api/rpc/$',
   getParentRoute: () => rootRouteImport,
-} as any)
-const AppWatchIdRoute = AppWatchIdRouteImport.update({
-  id: '/watch/$id',
-  path: '/watch/$id',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppReadIdRoute = AppReadIdRouteImport.update({
-  id: '/read/$id',
-  path: '/read/$id',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppAdminUsersRoute = AppAdminUsersRouteImport.update({
-  id: '/admin/users',
-  path: '/admin/users',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppAdminStatsRoute = AppAdminStatsRouteImport.update({
-  id: '/admin/stats',
-  path: '/admin/stats',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppAdminSettingsRoute = AppAdminSettingsRouteImport.update({
-  id: '/admin/settings',
-  path: '/admin/settings',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppAdminInvitesRoute = AppAdminInvitesRouteImport.update({
-  id: '/admin/invites',
-  path: '/admin/invites',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppAdminInfoRoute = AppAdminInfoRouteImport.update({
-  id: '/admin/info',
-  path: '/admin/info',
-  getParentRoute: () => AppRoute,
 } as any)
 const AppAdminUserIdRoute = AppAdminUserIdRouteImport.update({
   id: '/admin/user/$id',
@@ -437,25 +437,11 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/sw.js': {
-      id: '/sw.js'
-      path: '/sw.js'
-      fullPath: '/sw.js'
-      preLoaderRoute: typeof SwDotjsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/sitemap': {
-      id: '/sitemap'
-      path: '/sitemap'
-      fullPath: '/sitemap'
-      preLoaderRoute: typeof SitemapRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/maintenance': {
-      id: '/maintenance'
-      path: '/maintenance'
-      fullPath: '/maintenance'
-      preLoaderRoute: typeof MaintenanceRouteImport
+    '/_app': {
+      id: '/_app'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AppRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/auth': {
@@ -465,11 +451,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_app': {
-      id: '/_app'
-      path: ''
-      fullPath: '/'
-      preLoaderRoute: typeof AppRouteImport
+    '/maintenance': {
+      id: '/maintenance'
+      path: '/maintenance'
+      fullPath: '/maintenance'
+      preLoaderRoute: typeof MaintenanceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sitemap': {
+      id: '/sitemap'
+      path: '/sitemap'
+      fullPath: '/sitemap'
+      preLoaderRoute: typeof SitemapRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sw.js': {
+      id: '/sw.js'
+      path: '/sw.js'
+      fullPath: '/sw.js'
+      preLoaderRoute: typeof SwDotjsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_app/': {
@@ -479,67 +479,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppIndexRouteImport
       parentRoute: typeof AppRoute
     }
-    '/auth/verify-email': {
-      id: '/auth/verify-email'
-      path: '/verify-email'
-      fullPath: '/auth/verify-email'
-      preLoaderRoute: typeof AuthVerifyEmailRouteImport
-      parentRoute: typeof AuthRoute
-    }
-    '/auth/sign-up': {
-      id: '/auth/sign-up'
-      path: '/sign-up'
-      fullPath: '/auth/sign-up'
-      preLoaderRoute: typeof AuthSignUpRouteImport
-      parentRoute: typeof AuthRoute
-    }
-    '/auth/sign-in': {
-      id: '/auth/sign-in'
-      path: '/sign-in'
-      fullPath: '/auth/sign-in'
-      preLoaderRoute: typeof AuthSignInRouteImport
-      parentRoute: typeof AuthRoute
-    }
-    '/auth/reset': {
-      id: '/auth/reset'
-      path: '/reset'
-      fullPath: '/auth/reset'
-      preLoaderRoute: typeof AuthResetRouteImport
-      parentRoute: typeof AuthRoute
-    }
-    '/auth/connect-extension': {
-      id: '/auth/connect-extension'
-      path: '/connect-extension'
-      fullPath: '/auth/connect-extension'
-      preLoaderRoute: typeof AuthConnectExtensionRouteImport
-      parentRoute: typeof AuthRoute
-    }
-    '/api/health': {
-      id: '/api/health'
-      path: '/api/health'
-      fullPath: '/api/health'
-      preLoaderRoute: typeof ApiHealthRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/_app/views': {
-      id: '/_app/views'
-      path: '/views'
-      fullPath: '/views'
-      preLoaderRoute: typeof AppViewsRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/tags': {
-      id: '/_app/tags'
-      path: '/tags'
-      fullPath: '/tags'
-      preLoaderRoute: typeof AppTagsRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/import': {
-      id: '/_app/import'
-      path: '/import'
-      fullPath: '/import'
-      preLoaderRoute: typeof AppImportRouteImport
+    '/_app/debug': {
+      id: '/_app/debug'
+      path: '/debug'
+      fullPath: '/debug'
+      preLoaderRoute: typeof AppDebugRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/feeds': {
@@ -549,12 +493,68 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppFeedsRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/debug': {
-      id: '/_app/debug'
-      path: '/debug'
-      fullPath: '/debug'
-      preLoaderRoute: typeof AppDebugRouteImport
+    '/_app/import': {
+      id: '/_app/import'
+      path: '/import'
+      fullPath: '/import'
+      preLoaderRoute: typeof AppImportRouteImport
       parentRoute: typeof AppRoute
+    }
+    '/_app/tags': {
+      id: '/_app/tags'
+      path: '/tags'
+      fullPath: '/tags'
+      preLoaderRoute: typeof AppTagsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/views': {
+      id: '/_app/views'
+      path: '/views'
+      fullPath: '/views'
+      preLoaderRoute: typeof AppViewsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/api/health': {
+      id: '/api/health'
+      path: '/api/health'
+      fullPath: '/api/health'
+      preLoaderRoute: typeof ApiHealthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth/connect-extension': {
+      id: '/auth/connect-extension'
+      path: '/connect-extension'
+      fullPath: '/auth/connect-extension'
+      preLoaderRoute: typeof AuthConnectExtensionRouteImport
+      parentRoute: typeof AuthRoute
+    }
+    '/auth/reset': {
+      id: '/auth/reset'
+      path: '/reset'
+      fullPath: '/auth/reset'
+      preLoaderRoute: typeof AuthResetRouteImport
+      parentRoute: typeof AuthRoute
+    }
+    '/auth/sign-in': {
+      id: '/auth/sign-in'
+      path: '/sign-in'
+      fullPath: '/auth/sign-in'
+      preLoaderRoute: typeof AuthSignInRouteImport
+      parentRoute: typeof AuthRoute
+    }
+    '/auth/sign-up': {
+      id: '/auth/sign-up'
+      path: '/sign-up'
+      fullPath: '/auth/sign-up'
+      preLoaderRoute: typeof AuthSignUpRouteImport
+      parentRoute: typeof AuthRoute
+    }
+    '/auth/verify-email': {
+      id: '/auth/verify-email'
+      path: '/verify-email'
+      fullPath: '/auth/verify-email'
+      preLoaderRoute: typeof AuthVerifyEmailRouteImport
+      parentRoute: typeof AuthRoute
     }
     '/_app/admin/': {
       id: '/_app/admin/'
@@ -563,88 +563,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAdminIndexRouteImport
       parentRoute: typeof AppRoute
     }
-    '/api/rpc/$': {
-      id: '/api/rpc/$'
-      path: '/api/rpc/$'
-      fullPath: '/api/rpc/$'
-      preLoaderRoute: typeof ApiRpcSplatRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/extension/feeds': {
-      id: '/api/extension/feeds'
-      path: '/api/extension/feeds'
-      fullPath: '/api/extension/feeds'
-      preLoaderRoute: typeof ApiExtensionFeedsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/extension/bookmarks': {
-      id: '/api/extension/bookmarks'
-      path: '/api/extension/bookmarks'
-      fullPath: '/api/extension/bookmarks'
-      preLoaderRoute: typeof ApiExtensionBookmarksRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/extension/bookmark-feed-discovery': {
-      id: '/api/extension/bookmark-feed-discovery'
-      path: '/api/extension/bookmark-feed-discovery'
-      fullPath: '/api/extension/bookmark-feed-discovery'
-      preLoaderRoute: typeof ApiExtensionBookmarkFeedDiscoveryRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/extension-auth/$': {
-      id: '/api/extension-auth/$'
-      path: '/api/extension-auth/$'
-      fullPath: '/api/extension-auth/$'
-      preLoaderRoute: typeof ApiExtensionAuthSplatRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/demo/provision': {
-      id: '/api/demo/provision'
-      path: '/api/demo/provision'
-      fullPath: '/api/demo/provision'
-      preLoaderRoute: typeof ApiDemoProvisionRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/auth/$': {
-      id: '/api/auth/$'
-      path: '/api/auth/$'
-      fullPath: '/api/auth/$'
-      preLoaderRoute: typeof ApiAuthSplatRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/_app/watch/$id': {
-      id: '/_app/watch/$id'
-      path: '/watch/$id'
-      fullPath: '/watch/$id'
-      preLoaderRoute: typeof AppWatchIdRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/read/$id': {
-      id: '/_app/read/$id'
-      path: '/read/$id'
-      fullPath: '/read/$id'
-      preLoaderRoute: typeof AppReadIdRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/admin/users': {
-      id: '/_app/admin/users'
-      path: '/admin/users'
-      fullPath: '/admin/users'
-      preLoaderRoute: typeof AppAdminUsersRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/admin/stats': {
-      id: '/_app/admin/stats'
-      path: '/admin/stats'
-      fullPath: '/admin/stats'
-      preLoaderRoute: typeof AppAdminStatsRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/admin/settings': {
-      id: '/_app/admin/settings'
-      path: '/admin/settings'
-      fullPath: '/admin/settings'
-      preLoaderRoute: typeof AppAdminSettingsRouteImport
+    '/_app/admin/info': {
+      id: '/_app/admin/info'
+      path: '/admin/info'
+      fullPath: '/admin/info'
+      preLoaderRoute: typeof AppAdminInfoRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/admin/invites': {
@@ -654,12 +577,89 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAdminInvitesRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/admin/info': {
-      id: '/_app/admin/info'
-      path: '/admin/info'
-      fullPath: '/admin/info'
-      preLoaderRoute: typeof AppAdminInfoRouteImport
+    '/_app/admin/settings': {
+      id: '/_app/admin/settings'
+      path: '/admin/settings'
+      fullPath: '/admin/settings'
+      preLoaderRoute: typeof AppAdminSettingsRouteImport
       parentRoute: typeof AppRoute
+    }
+    '/_app/admin/stats': {
+      id: '/_app/admin/stats'
+      path: '/admin/stats'
+      fullPath: '/admin/stats'
+      preLoaderRoute: typeof AppAdminStatsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/admin/users': {
+      id: '/_app/admin/users'
+      path: '/admin/users'
+      fullPath: '/admin/users'
+      preLoaderRoute: typeof AppAdminUsersRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/read/$id': {
+      id: '/_app/read/$id'
+      path: '/read/$id'
+      fullPath: '/read/$id'
+      preLoaderRoute: typeof AppReadIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/watch/$id': {
+      id: '/_app/watch/$id'
+      path: '/watch/$id'
+      fullPath: '/watch/$id'
+      preLoaderRoute: typeof AppWatchIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/api/auth/$': {
+      id: '/api/auth/$'
+      path: '/api/auth/$'
+      fullPath: '/api/auth/$'
+      preLoaderRoute: typeof ApiAuthSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/demo/provision': {
+      id: '/api/demo/provision'
+      path: '/api/demo/provision'
+      fullPath: '/api/demo/provision'
+      preLoaderRoute: typeof ApiDemoProvisionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/extension-auth/$': {
+      id: '/api/extension-auth/$'
+      path: '/api/extension-auth/$'
+      fullPath: '/api/extension-auth/$'
+      preLoaderRoute: typeof ApiExtensionAuthSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/extension/bookmark-feed-discovery': {
+      id: '/api/extension/bookmark-feed-discovery'
+      path: '/api/extension/bookmark-feed-discovery'
+      fullPath: '/api/extension/bookmark-feed-discovery'
+      preLoaderRoute: typeof ApiExtensionBookmarkFeedDiscoveryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/extension/bookmarks': {
+      id: '/api/extension/bookmarks'
+      path: '/api/extension/bookmarks'
+      fullPath: '/api/extension/bookmarks'
+      preLoaderRoute: typeof ApiExtensionBookmarksRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/extension/feeds': {
+      id: '/api/extension/feeds'
+      path: '/api/extension/feeds'
+      fullPath: '/api/extension/feeds'
+      preLoaderRoute: typeof ApiExtensionFeedsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/rpc/$': {
+      id: '/api/rpc/$'
+      path: '/api/rpc/$'
+      fullPath: '/api/rpc/$'
+      preLoaderRoute: typeof ApiRpcSplatRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/_app/admin/user/$id': {
       id: '/_app/admin/user/$id'

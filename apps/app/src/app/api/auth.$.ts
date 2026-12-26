@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { auth } from "~/server/auth";
 import { isTrustedCorsOrigin } from "~/server/auth/constants";
+import { resolveOAuthCallbackRequest } from "~/server/auth/generic-oauth";
 
 /**
  * Returns the request's Origin header if it is a trusted cross-origin caller
@@ -29,7 +30,7 @@ function withCorsHeaders(response: Response, request: Request): Response {
 }
 
 async function handleAuthRequest(request: Request) {
-  const response = await auth.handler(request);
+  const response = await auth.handler(resolveOAuthCallbackRequest(request));
   return withCorsHeaders(response, request);
 }
 
