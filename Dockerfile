@@ -79,6 +79,11 @@ RUN --mount=type=cache,target=/root/.npm \
 COPY --from=prepare /usr/src/app/out/json/ ./
 COPY --from=prepare /usr/src/app/out/pnpm-lock.yaml ./pnpm-lock.yaml
 
+# Reuse build-base's check of this lockfile against the supply-chain policies.
+# It makes a registry request per package, which can time out under QEMU. pnpm
+# checks again if the lockfile or the policies differ from the recorded ones.
+COPY --from=build-base /root/.cache/pnpm/lockfile-verified.jsonl /root/.cache/pnpm/lockfile-verified.jsonl
+
 # Install dependencies for the target platform.
 # --ignore-scripts skips native compilation which is
 # slow under QEMU and not needed at runtime.
